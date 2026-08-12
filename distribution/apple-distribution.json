@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "app": {
+    "name": "Drift Remote",
+    "bundleId": "app.driftremote",
+    "sku": "drift-remote-ios",
+    "primaryLocale": "en-US"
+  },
+  "team": {
+    "teamId": "743GT2AJ24",
+    "providerPublicId": "9735080289"
+  },
+  "channels": [
+    {
+      "id": "ios-testflight",
+      "platform": "ios",
+      "distribution": "testflight",
+      "bundleId": "app.driftremote",
+      "buildCommand": "make test",
+      "packageCommand": "scripts/archive.sh",
+      "store": {
+        "version": "1.0",
+        "copyright": "Copyright (c) 2026 Ari Mendelow",
+        "category": "ENTERTAINMENT",
+        "screenshots": [],
+        "privacy": {
+          "policyUrl": "https://arimendelow.github.io/drift-remote-privacy/",
+          "collectsData": false
+        },
+        "exportCompliance": {
+          "usesEncryption": false,
+          "exempt": false
+        }
+      },
+      "testflight": {
+        "groups": [
+          {
+            "name": "Drift Remote Internal",
+            "type": "internal",
+            "feedbackEnabled": true
+          }
+        ],
+        "build": {
+          "whatsNew": "This build is an exploratory hardware compatibility test. Pair to a second iPad or iPhone, then try pointer movement, tap-to-click, Back (Escape), Home (Command-H), and Play/Pause. On an iPhone target, enable AssistiveTouch first. Please report your controller model, target model and iOS version, video app, adapter and TV, which controls worked, and reconnect behavior.",
+          "autoNotifyEnabled": true,
+          "notifyTesters": false
+        },
+        "betaApp": {
+          "description": "Drift turns this iPhone or iPad into a simple Bluetooth remote for another Apple device connected to a TV. Pair from the other device’s Bluetooth settings; no receiver app or Wi-Fi is required.",
+          "feedbackEmail": "ari@mendelow.me",
+          "privacyPolicyUrl": "https://arimendelow.github.io/drift-remote-privacy/"
+        }
+      }
+    }
+  ]
+}

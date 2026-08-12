@@ -1,0 +1,98 @@
+name: DriftRemote
+options:
+  minimumXcodeGenVersion: 2.46.0
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+settings:
+  base:
+    DEVELOPMENT_TEAM: 743GT2AJ24
+    SWIFT_VERSION: 6.0
+    IPHONEOS_DEPLOYMENT_TARGET: 26.0
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: true
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: true
+    CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED: true
+targets:
+  DriftRemote:
+    type: application
+    platform: iOS
+    sources:
+      - path: DriftRemote
+        excludes:
+          - Resources/Info.plist
+    resources:
+      - path: DriftRemote/Resources
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.driftremote
+        PRODUCT_NAME: Drift Remote
+        PRODUCT_MODULE_NAME: DriftRemote
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_FILE: DriftRemote/Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SUPPORTS_MACCATALYST: false
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: false
+    entitlements:
+      path: DriftRemote/Resources/DriftRemote.entitlements
+      properties: {}
+  DriftRemoteTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - DriftRemoteTests
+    dependencies:
+      - target: DriftRemote
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.driftremote.tests
+        GENERATE_INFOPLIST_FILE: true
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Drift Remote.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Drift Remote"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+  DriftRemoteUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - DriftRemoteUITests
+    dependencies:
+      - target: DriftRemote
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.driftremote.uitests
+        GENERATE_INFOPLIST_FILE: true
+schemes:
+  DriftRemote iPhone:
+    build:
+      targets:
+        DriftRemote: all
+        DriftRemoteTests: [test]
+        DriftRemoteUITests: [test]
+    test:
+      gatherCoverageData: true
+      targets:
+        - name: DriftRemoteTests
+        - name: DriftRemoteUITests
+    run:
+      config: Debug
+    archive:
+      config: Release
+  DriftRemote iPad:
+    build:
+      targets:
+        DriftRemote: all
+        DriftRemoteTests: [test]
+        DriftRemoteUITests: [test]
+    test:
+      gatherCoverageData: true
+      targets:
+        - name: DriftRemoteTests
+        - name: DriftRemoteUITests
+    run:
+      config: Debug
+    archive:
+      config: Release

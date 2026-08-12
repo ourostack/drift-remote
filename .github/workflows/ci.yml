@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: ./scripts/bootstrap.sh
+      - name: Validate contracts
+        run: |
+          ./scripts/test-project-contract.sh
+          ./scripts/test-release-contract.sh
+          ./scripts/test-icon-contract.sh
+      - name: Build universal app
+        run: xcodebuild build -quiet -project DriftRemote.xcodeproj -scheme 'DriftRemote iPhone' -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
