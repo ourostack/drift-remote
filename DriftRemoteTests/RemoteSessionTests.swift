@@ -1,0 +1,26 @@
+import XCTest
+@testable import DriftRemote
+
+final class RemoteSessionTests: XCTestCase {
+    func testCapabilityFixtures() {
+        XCTAssertEqual(RemoteSession.fixture(named: "connectedMouseOnly")?.capabilities, [.pointer, .click])
+        XCTAssertEqual(RemoteSession.fixture(named: "connectedMouseKeyboard")?.capabilities, [.pointer, .click, .back, .home])
+        XCTAssertEqual(RemoteSession.fixture(named: "connectedMouseConsumer")?.capabilities, [.pointer, .click, .playPause])
+        XCTAssertEqual(RemoteSession.fixture(named: "connectedBoot")?.capabilities, [.pointer, .click, .back, .home])
+        XCTAssertEqual(RemoteSession.fixture(named: "connectedBoot")?.protocolMode, .boot)
+    }
+
+    func testExactFixtureCopy() {
+        XCTAssertEqual(RemoteSession.fixture(named: "readyToPair")?.title, "Ready to pair")
+        XCTAssertEqual(RemoteSession.fixture(named: "permissionDenied")?.detail, "Allow Bluetooth in Settings to use Drift.")
+        XCTAssertEqual(RemoteSession.fixture(named: "hidServiceRejected")?.title, "Bluetooth remote unavailable")
+    }
+
+    func testCandidateAvailabilityExplainsFailure() throws {
+        let mouseOnly = try XCTUnwrap(RemoteSession.fixture(named: "connectedMouseOnly"))
+        XCTAssertEqual(mouseOnly.availability(for: .back), .unavailableDevice)
+        let boot = try XCTUnwrap(RemoteSession.fixture(named: "connectedBoot"))
+        XCTAssertEqual(boot.availability(for: .playPause), .unavailableBoot)
+        XCTAssertEqual(boot.availability(for: .click), .available)
+    }
+}

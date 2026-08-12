@@ -1,5 +1,6 @@
 .DS_Store
 DerivedData/
+DriftRemote.xcodeproj/
 .build/
 build/
 *.xcuserstate

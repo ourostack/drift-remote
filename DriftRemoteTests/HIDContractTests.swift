@@ -1,0 +1,26 @@
+import XCTest
+@testable import DriftRemote
+
+final class HIDContractTests: XCTestCase {
+    func testCanonicalUUIDsAndStaticMetadata() {
+        XCTAssertEqual(HIDContract.hidServiceUUID, "00001812-0000-1000-8000-00805F9B34FB")
+        XCTAssertEqual(HIDContract.batteryServiceUUID, "0000180F-0000-1000-8000-00805F9B34FB")
+        XCTAssertTrue(HIDContract.allUUIDStrings.allSatisfy { $0.count == 36 })
+        XCTAssertEqual(HIDContract.hidInformation, Data([0x11, 0x01, 0x00, 0x02]))
+        XCTAssertEqual(HIDContract.reportMap.count, 171)
+        XCTAssertEqual(HIDContract.advertisedName, "Drift Remote")
+    }
+
+    func testNormativeReportPayloads() {
+        XCTAssertEqual(HIDReport.mouseNeutral.data, Data([0, 0, 0, 0]))
+        XCTAssertEqual(HIDReport.primaryClick.data, Data([1, 0, 0, 0]))
+        XCTAssertEqual(HIDReport.escape.data, Data([0, 0, 0x29, 0, 0, 0, 0, 0]))
+        XCTAssertEqual(HIDReport.home.data, Data([0x08, 0, 0x0B, 0, 0, 0, 0, 0]))
+        XCTAssertEqual(HIDReport.playPause.data, Data([0xCD, 0]))
+        XCTAssertEqual(HIDReport.consumerNeutral.data, Data([0, 0]))
+    }
+
+    func testMouseMotionUsesTwosComplement() {
+        XCTAssertEqual(HIDReport.mouse(x: -127, y: 127).data, Data([0, 0x81, 0x7F, 0]))
+    }
+}
