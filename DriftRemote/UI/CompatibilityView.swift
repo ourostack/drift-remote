@@ -29,7 +29,7 @@ struct CompatibilityView: View {
                 .padding(20)
             }
             .background(DriftStyle.background)
-            .navigationTitle("What this build can control")
+            .navigationTitle("What works")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

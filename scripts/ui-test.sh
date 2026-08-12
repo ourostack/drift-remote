@@ -7,6 +7,7 @@ ipad_id="${DRIFT_IPAD_DESTINATION_ID:-7EA5F4D6-A529-4150-A751-C7C33105F931}"
 result_root="$repo_root/TestResults"
 
 mkdir -p "$result_root"
+rm -rf "$result_root/ui-iphone.xcresult" "$result_root/ui-ipad.xcresult"
 for id in "$iphone_id" "$ipad_id"; do
   xcrun simctl boot "$id" >/dev/null 2>&1 || true
   xcrun simctl bootstatus "$id" -b

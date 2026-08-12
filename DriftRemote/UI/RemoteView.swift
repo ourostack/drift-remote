@@ -28,7 +28,7 @@ struct RemoteView: View {
                         helpEmphasized: coordinator.session.kind == .lookingLonger,
                         helpAction: { pairingHelp = true }
                     )
-                    .frame(height: 44)
+                    .frame(height: 54)
 
                     if !compact { Spacer().frame(height: 16) } else { Spacer().frame(height: 8) }
 
@@ -39,7 +39,7 @@ struct RemoteView: View {
                     Spacer().frame(height: compact ? 12 : 24)
 
                     ControlRow(coordinator: coordinator, compact: compact)
-                        .frame(height: (compact ? 56 : 64) + 16)
+                        .frame(height: compact ? 56 : 64)
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, compact ? 8 : 16)
@@ -47,8 +47,13 @@ struct RemoteView: View {
                 .shadow(color: .black.opacity(0.28), radius: 24, y: 12)
             }
         }
-        .accessibilityIdentifier("remote.root")
-        .accessibilityValue(coordinator.session.fixtureName)
+        .overlay(alignment: .topLeading) {
+            Color.clear
+                .frame(width: 1, height: 1)
+                .accessibilityElement()
+                .accessibilityIdentifier("remote.root")
+                .accessibilityValue(coordinator.session.fixtureName)
+        }
         .sheet(isPresented: $pairingHelp) {
             PairingHelpView(
                 target: $coordinator.selectedTarget,
@@ -101,7 +106,7 @@ private struct StatusHeader: View {
                     Text(session.detail)
                         .font(.system(size: 13, design: .rounded))
                         .foregroundStyle(DriftStyle.textSecondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                         .minimumScaleFactor(0.72)
                         .accessibilityIdentifier("remote.status.detail")
                 }
@@ -170,13 +175,6 @@ private struct TrackpadView: View {
                         .background(DriftStyle.surfacePressed)
                         .clipShape(Capsule())
                         .accessibilityIdentifier("permission.openSettings")
-                    } else if coordinator.session.isConnected {
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
-                            .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(DriftStyle.textSecondary.opacity(0.72))
-                        Text("Glide • Tap")
-                            .font(.system(size: 13, weight: .medium, design: .rounded))
-                            .foregroundStyle(DriftStyle.textSecondary.opacity(0.8))
                     }
                 }
             }
@@ -186,6 +184,7 @@ private struct TrackpadView: View {
                     .onChanged { value in handleChanged(value.location) }
                     .onEnded { _ in handleEnded() }
             )
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("remote.trackpad")
             .accessibilityLabel("Trackpad")
             .accessibilityHint("Glide to move the pointer. Tap to click.")
@@ -244,16 +243,15 @@ private struct ControlRow: View {
 
     var body: some View {
         HStack(spacing: 28) {
-            RemoteControlButton(title: "Back", symbol: "arrow.uturn.backward", action: .back, compact: compact, coordinator: coordinator)
-            RemoteControlButton(title: "Home", symbol: "circle.grid.2x2.fill", action: .home, compact: compact, coordinator: coordinator)
-            RemoteControlButton(title: "Play/Pause", symbol: "playpause.fill", action: .playPause, compact: compact, coordinator: coordinator)
+            RemoteControlButton(symbol: "arrow.uturn.backward", action: .back, compact: compact, coordinator: coordinator)
+            RemoteControlButton(symbol: "circle.grid.2x2.fill", action: .home, compact: compact, coordinator: coordinator)
+            RemoteControlButton(symbol: "playpause.fill", action: .playPause, compact: compact, coordinator: coordinator)
         }
         .frame(maxWidth: .infinity)
     }
 }
 
 private struct RemoteControlButton: View {
-    let title: String
     let symbol: String
     let action: RemoteAction
     let compact: Bool
@@ -264,32 +262,24 @@ private struct RemoteControlButton: View {
     private var availability: ActionAvailability { coordinator.session.availability(for: action.capability) }
 
     var body: some View {
-        VStack(spacing: 4) {
-            Button {
-                coordinator.perform(action)
-            } label: {
-                Image(systemName: symbol)
-                    .font(.system(size: compact ? 20 : 22, weight: .semibold))
-                    .foregroundStyle(availability == .available ? DriftStyle.textPrimary : DriftStyle.textSecondary.opacity(0.42))
-                    .frame(width: compact ? 56 : 64, height: compact ? 56 : 64)
-                    .background(pressed ? DriftStyle.surfacePressed : DriftStyle.surface)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(DriftStyle.stroke, lineWidth: 1))
-                    .scaleEffect(reduceMotion ? 1 : (pressed ? 0.96 : 1))
-                    .opacity(reduceMotion && pressed ? 0.82 : 1)
-            }
-            .buttonStyle(PressTrackingStyle(isPressed: $pressed, reduceMotion: reduceMotion))
-            .accessibilityIdentifier("remote.control.\(action.capability.rawValue)")
-            .accessibilityLabel(accessibilityLabel)
-            .accessibilityHint(accessibilityHint)
-            .accessibilityValue(accessibilityValue)
-
-            Text("Beta")
-                .font(.system(size: 12, weight: .medium, design: .rounded))
-                .foregroundStyle(availability == .available ? DriftStyle.textSecondary : DriftStyle.textSecondary.opacity(0.42))
-                .frame(height: 16)
-                .lineLimit(1)
+        Button {
+            coordinator.perform(action)
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: compact ? 20 : 22, weight: .semibold))
+                .foregroundStyle(availability == .available ? DriftStyle.textPrimary : DriftStyle.textSecondary.opacity(0.42))
+                .frame(width: compact ? 56 : 64, height: compact ? 56 : 64)
+                .background(pressed ? DriftStyle.surfacePressed : DriftStyle.surface)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(DriftStyle.stroke, lineWidth: 1))
+                .scaleEffect(reduceMotion ? 1 : (pressed ? 0.96 : 1))
+                .opacity(reduceMotion && pressed ? 0.82 : 1)
         }
+        .buttonStyle(PressTrackingStyle(isPressed: $pressed, reduceMotion: reduceMotion))
+        .accessibilityIdentifier(controlIdentifier)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityHint(accessibilityHint)
+        .accessibilityValue(accessibilityValue)
     }
 
     private var accessibilityLabel: String {
@@ -298,6 +288,15 @@ private struct RemoteControlButton: View {
         case .home: "Home, Beta"
         case .playPause: "Play or pause, Beta"
         case .click: "Click"
+        }
+    }
+
+    private var controlIdentifier: String {
+        switch action {
+        case .back: "remote.control.back"
+        case .home: "remote.control.home"
+        case .playPause: "remote.control.playPause"
+        case .click: "remote.control.click"
         }
     }
 

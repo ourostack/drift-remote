@@ -23,7 +23,7 @@ for entry in "iphone:$iphone_id" "ipad:$ipad_id"; do
   for fixture in "${fixtures[@]}"; do
     xcrun simctl terminate "$id" "$bundle_id" >/dev/null 2>&1 || true
     xcrun simctl launch "$id" "$bundle_id" -drift-fixture "$fixture" -AppleLanguages '(en)' -AppleLocale en_US >/dev/null
-    sleep 1
+    sleep 2
     xcrun simctl io "$id" screenshot "$output/$device-portrait-$fixture-standard.png" >/dev/null
   done
 done

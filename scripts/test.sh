@@ -7,6 +7,7 @@ ipad_id="${DRIFT_IPAD_DESTINATION_ID:-7EA5F4D6-A529-4150-A751-C7C33105F931}"
 result_root="$repo_root/TestResults"
 
 mkdir -p "$result_root"
+rm -rf "$result_root/unit-iphone.xcresult" "$result_root/unit-ipad.xcresult"
 "$repo_root/scripts/test-project-contract.sh"
 "$repo_root/scripts/test-release-contract.sh"
 "$repo_root/scripts/test-icon-contract.sh"

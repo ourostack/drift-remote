@@ -12,7 +12,7 @@ final class RemoteUITests: XCTestCase {
     func testConnectedRemoteHasTrackpadAndControls() {
         let app = launch("connected")
         XCTAssertEqual(app.staticTexts["remote.status.title"].label, "Connected")
-        XCTAssertTrue(app.otherElements["remote.trackpad"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["remote.trackpad"].exists)
         XCTAssertTrue(app.buttons["remote.control.back"].exists)
         XCTAssertTrue(app.buttons["remote.control.home"].exists)
         XCTAssertTrue(app.buttons["remote.control.playPause"].exists)
@@ -40,5 +40,21 @@ final class RemoteUITests: XCTestCase {
         let app = launch("pairingHelp")
         XCTAssertTrue(app.navigationBars["Pair another device"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.segmentedControls["pairing.target"].exists)
+    }
+
+    func testConnectedLandscapeLayout() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+
+        let app = launch("connected")
+        XCTAssertTrue(app.descendants(matching: .any)["remote.trackpad"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["remote.control.back"].isHittable)
+        XCTAssertTrue(app.buttons["remote.control.home"].isHittable)
+        XCTAssertTrue(app.buttons["remote.control.playPause"].isHittable)
+
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "landscape-connected"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 }
