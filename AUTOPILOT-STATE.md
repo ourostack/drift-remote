@@ -14,12 +14,12 @@
 - Objective: ship the first post-TestFlight input fixes through internal TestFlight.
 - Branch: `root/post-testflight-input-fixes` from fresh `origin/main` at `b0d7aad`.
 - Planning: `$DESK/drift-remote/post-testflight-input-fixes/drift-remote/2026-08-13-post-int-smoke-fixes/planning.md`.
-- Gate: Units 0–6 are complete; the clean pushed implementation candidate is entering Unit 7 cold review before any PR mutation.
-- Evidence: the final tree passes 54/54 unit and 12/12 UI tests on each pinned simulator, 538/538 added executable lines are covered, Debug/Release device builds succeed with no app-target warning, all 22 current screenshots were inspected, and the fresh visual gate is `SHIP` with no BLOCKER/MAJOR finding.
+- Gate: PR #2 is open at exact reviewed head `d68cb33`; CI and pre-merge sanity remain before merge.
+- Evidence: cold review converged after one MAJOR restoration fix. The exact tree passes 57/57 unit and 12/12 UI tests on each pinned simulator, 600/600 added executable lines are covered, Debug/Release device builds succeed with no app-target warning, all 22 current screenshots were inspected, and the fresh visual gate is `SHIP` with no BLOCKER/MAJOR finding.
 
 ## Next action
 
-- Commit/push the final visual/accessibility slice, then run the Unit 7 cold adversarial implementation review at that exact SHA.
+- Wait for PR #2 CI, run the required fresh pre-merge sanity check, then merge exact head `d68cb33` if still current.
 
 ## Rules during autopilot
 
