@@ -927,6 +927,11 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertFalse(controller.latestSnapshot.isAdvertising)
         controller.advertisingDidStart(error: NSError(domain: "unit", code: 1))
         XCTAssertFalse(controller.latestSnapshot.isAdvertising)
+        XCTAssertEqual(manager.startAdvertisingCount, 1)
+
+        controller.setApplicationActive(false)
+        controller.setApplicationActive(true)
+        XCTAssertEqual(manager.startAdvertisingCount, 2, "foregrounding retries an observed advertising failure")
 
         controller.restore(services: [battery, hid], advertisementData: nil)
         XCTAssertFalse(controller.latestSnapshot.isAdvertising)
@@ -1215,6 +1220,9 @@ final class HIDPeripheralControllerTests: XCTestCase {
         controller.stop()
         controller.start()
         let before = controller.latestSnapshot
+
+        XCTAssertFalse(controller.callbackSourceIsCurrent(systemManagers[0]))
+        XCTAssertTrue(controller.callbackSourceIsCurrent(systemManagers[1]))
 
         controller.peripheralManager(
             systemManagers[0],
