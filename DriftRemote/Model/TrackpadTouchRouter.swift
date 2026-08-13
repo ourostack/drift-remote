@@ -149,6 +149,11 @@ struct TrackpadTouchRouter {
             state = activeTouches.isEmpty ? .idle : .suppressed
             return releases
         }
+        if !activeTouches.isEmpty, activeTouches[id] == nil {
+            let releases = map(oneTouchEngine.cancel())
+            state = .suppressed
+            return releases
+        }
         if activeTouches.isEmpty {
             let cancelled = frame.events.contains { $0.id == id && $0.phase == .cancelled }
             let elapsed = normalizedElapsed(from: beganAt, to: frame.timestamp)
@@ -157,11 +162,7 @@ struct TrackpadTouchRouter {
             return map(intents)
         }
         if activeTouches.count == 1 {
-            guard let location = activeTouches[id] else {
-                let releases = map(oneTouchEngine.cancel())
-                state = .suppressed
-                return releases
-            }
+            let location = activeTouches[id]!
             return map(oneTouchEngine.move(to: location))
         }
         let releases = map(oneTouchEngine.cancel())
