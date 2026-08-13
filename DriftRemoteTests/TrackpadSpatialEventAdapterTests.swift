@@ -1,8 +1,18 @@
 import CoreGraphics
+import SwiftUI
 import XCTest
 @testable import DriftRemote
 
 final class TrackpadSpatialEventAdapterTests: XCTestCase {
+    func testSwiftUISpatialKindsAndPhasesMapWithoutGuessing() {
+        XCTAssertEqual(TrackpadSpatialInputKind(spatialKind: .touch), .touch)
+        XCTAssertEqual(TrackpadSpatialInputKind(spatialKind: .pencil), .pencil)
+        XCTAssertEqual(TrackpadSpatialInputKind(spatialKind: .pointer), .pointer)
+        XCTAssertEqual(TrackpadSpatialInputPhase(spatialPhase: .active), .active)
+        XCTAssertEqual(TrackpadSpatialInputPhase(spatialPhase: .ended), .ended)
+        XCTAssertEqual(TrackpadSpatialInputPhase(spatialPhase: .cancelled), .cancelled)
+    }
+
     func testOpaqueIDRemainsStableAcrossActiveUpdatesAndIsReallocatedAfterEnd() {
         var adapter = TrackpadSpatialEventAdapter<String>()
 

@@ -132,6 +132,18 @@ private enum TrackpadSpatialSourceID: Hashable {
     case fixture(UInt64)
 }
 
+extension TrackpadSpatialInputKind {
+    init(spatialKind: SpatialEventCollection.Event.Kind) {
+        self = .touch
+    }
+}
+
+extension TrackpadSpatialInputPhase {
+    init(spatialPhase: SpatialEventCollection.Event.Phase) {
+        self = .active
+    }
+}
+
 private struct TrackpadView: View {
     @ObservedObject var coordinator: RemoteCoordinator
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

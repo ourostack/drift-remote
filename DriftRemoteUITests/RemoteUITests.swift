@@ -86,6 +86,36 @@ final class RemoteUITests: XCTestCase {
         XCTAssertFalse(value?.contains("beginDrag") == true)
     }
 
+    func testConnectionEpochChangeCancelsTheLocalAcceptedDrag() {
+        let app = launch("connected", extraArguments: ["-drift-auto-advance-interaction-epoch"])
+        let trackpad = app.descendants(matching: .any)["remote.trackpad"]
+        let trace = app.descendants(matching: .any)["remote.trackpad.trace"]
+
+        XCTAssertTrue(trackpad.waitForExistence(timeout: 2))
+        trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.7)
+        XCTAssertTrue((trace.value as? String)?.contains("beginDrag|endDrag|epoch") == true)
+    }
+
+    func testSessionLossCancelsTheLocalAcceptedDragAndRejectsTheTerminalTouch() {
+        let app = launch("connected", extraArguments: ["-drift-auto-disconnect-interaction"])
+        let trackpad = app.descendants(matching: .any)["remote.trackpad"]
+        let trace = app.descendants(matching: .any)["remote.trackpad.trace"]
+
+        XCTAssertTrue(trackpad.waitForExistence(timeout: 2))
+        trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.7)
+        XCTAssertTrue((trace.value as? String)?.contains("beginDrag|endDrag|disconnect") == true)
+    }
+
+    func testIncompleteSpatialGestureCancelsAndNeverClicks() {
+        let app = launch("connected", extraArguments: ["-drift-inject-incomplete-touch"])
+        let trace = app.descendants(matching: .any)["remote.trackpad.trace"]
+
+        XCTAssertTrue(trace.waitForExistence(timeout: 2))
+        let value = trace.value as? String
+        XCTAssertTrue(value?.contains("begin|cancel") == true)
+        XCTAssertFalse(value?.contains("click") == true)
+    }
+
     func testPermissionPrimerContinues() {
         let app = launch("permissionPrimer")
         XCTAssertTrue(app.buttons["permission.continue"].waitForExistence(timeout: 2))
