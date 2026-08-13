@@ -114,7 +114,7 @@ extension RemoteCapability {
     }
 }
 
-enum HIDDiagnosticLabel: String, CaseIterable, Sendable {
+enum HIDDiagnosticLabel: String, CaseIterable, Codable, Sendable {
     case controllerStarted
     case managerChanged
     case databaseInstallStarted
@@ -138,7 +138,7 @@ enum HIDDiagnosticLabel: String, CaseIterable, Sendable {
     case controllerStopped
 }
 
-enum HIDDiagnosticSemantic: String, Sendable {
+enum HIDDiagnosticSemantic: String, Codable, Sendable {
     case motion
     case action
     case requiredNeutral
@@ -151,7 +151,7 @@ enum HIDDiagnosticSemantic: String, Sendable {
     case serviceCallback
 }
 
-struct HIDDiagnosticEntry: Equatable, Sendable {
+struct HIDDiagnosticEntry: Equatable, Codable, Sendable {
     let sequence: UInt64
     let elapsedDeciseconds: UInt32
     let connectionEpoch: UInt64

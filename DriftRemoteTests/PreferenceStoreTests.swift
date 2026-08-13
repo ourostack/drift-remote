@@ -112,7 +112,7 @@ final class PreferenceStoreTests: XCTestCase {
         XCTAssertEqual(store.selectedTarget, .ipad)
         XCTAssertFalse(store.hadConnectedBefore)
         XCTAssertEqual(store.compatibility, Dictionary(uniqueKeysWithValues: CompatibilityCheck.allCases.map { ($0, .unverified) }))
-        XCTAssertEqual(backend.storage["drift.compatibility.schemaVersion"] as? Int, 2)
+        XCTAssertEqual(backend.storage["drift.compatibility.schemaVersion"] as? Int, 3)
     }
 
     func testLegacyMigrationPreservesStillValidChecksAndResetsChangedOnes() {
@@ -135,7 +135,7 @@ final class PreferenceStoreTests: XCTestCase {
         XCTAssertEqual(store.compatibility[.drag], .unverified)
         XCTAssertNil(backend.storage["drift.compatibility.home"])
         XCTAssertNil(backend.storage["drift.compatibility.drag"])
-        XCTAssertEqual(backend.storage["drift.compatibility.schemaVersion"] as? Int, 2)
+        XCTAssertEqual(backend.storage["drift.compatibility.schemaVersion"] as? Int, 3)
         XCTAssertEqual(backend.storage["drift.unrelated"] as? String, "keep")
     }
 
@@ -167,7 +167,7 @@ final class PreferenceStoreTests: XCTestCase {
         store.resetCompatibility()
         XCTAssertEqual(store.compatibility.values.filter { $0 != .unverified }.count, 0)
         XCTAssertTrue(CompatibilityCheck.allCases.allSatisfy { backend.storage["drift.compatibility.\($0.rawValue)"] == nil })
-        XCTAssertEqual(backend.storage["drift.compatibility.schemaVersion"] as? Int, 2)
+        XCTAssertEqual(backend.storage["drift.compatibility.schemaVersion"] as? Int, 3)
         XCTAssertEqual(backend.storage["drift.unrelated"] as? String, "keep")
     }
 
@@ -182,6 +182,6 @@ final class PreferenceStoreTests: XCTestCase {
         XCTAssertFalse(store.onboardingCompleted)
         XCTAssertEqual(store.selectedTarget, .ipad)
         XCTAssertEqual(store.compatibility[.click], .unverified)
-        XCTAssertEqual(backend.storage["drift.compatibility.schemaVersion"] as? Int, 2)
+        XCTAssertEqual(backend.storage["drift.compatibility.schemaVersion"] as? Int, 3)
     }
 }

@@ -116,6 +116,7 @@ private struct CompatibilityRow: View {
         case .pointer: "Pointer"
         case .click: "Click"
         case .drag: "Drag"
+        case .scroll: "Scroll"
         case .back: "Back"
         case .home: "Home"
         case .playPause: "Play/Pause"
@@ -126,6 +127,7 @@ private struct CompatibilityRow: View {
         switch check {
         case .pointer, .click: "Bluetooth pointer"
         case .drag: "Hold, then move"
+        case .scroll: "Two-finger • Beta"
         case .back: "Escape • Beta"
         case .home: "Consumer AC Home • Beta"
         case .playPause: "Consumer play/pause • Beta"

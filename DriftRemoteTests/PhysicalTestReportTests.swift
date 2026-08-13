@@ -1,6 +1,7 @@
 import XCTest
 @testable import DriftRemote
 
+@MainActor
 final class PhysicalTestReportTests: XCTestCase {
     func testFreshReportHasExactTypedUnknownDefaultsAndControllerContext() {
         let store = PhysicalTestReportStore(
