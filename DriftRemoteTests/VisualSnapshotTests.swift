@@ -27,4 +27,32 @@ final class VisualSnapshotTests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+
+    func testAccessibilityHelpAndCompatibilityLayoutsRender() throws {
+        XCTAssertTrue(CompatibilityLayout.stacksVertically(for: .accessibility5))
+        XCTAssertFalse(CompatibilityLayout.stacksVertically(for: .large))
+        var target = TargetKind.iphone
+        let targetBinding = Binding(
+            get: { target },
+            set: { target = $0 }
+        )
+        let helpRenderer = ImageRenderer(
+            content: PairingHelpView(target: targetBinding, onCompatibility: {})
+                .frame(width: 393, height: 852)
+                .environment(\.dynamicTypeSize, .accessibility5)
+        )
+        XCTAssertNotNil(helpRenderer.uiImage)
+
+        let coordinator = RemoteCoordinator(
+            preferences: DriftPreferences(backend: MemoryPreferenceBackend()),
+            fixtureName: "compatibilityMixed",
+            haptic: { _ in }
+        )
+        let compatibilityRenderer = ImageRenderer(
+            content: CompatibilityView(coordinator: coordinator)
+                .frame(width: 393, height: 852)
+                .environment(\.dynamicTypeSize, .accessibility5)
+        )
+        XCTAssertNotNil(compatibilityRenderer.uiImage)
+    }
 }

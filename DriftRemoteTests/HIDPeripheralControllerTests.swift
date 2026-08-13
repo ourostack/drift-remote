@@ -169,6 +169,18 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertFalse(stopping.controller.endDrag())
     }
 
+    func testTerminalManagerStatesDiscardInstalledDatabaseBeforeRecovery() throws {
+        for state in [CBManagerState.unauthorized, .unsupported, .resetting] {
+            let harness = try makeHarness()
+            let priorAdds = harness.manager.addedServices.count
+
+            harness.controller.managerStateDidChange(state)
+            harness.controller.managerStateDidChange(.poweredOn)
+
+            XCTAssertEqual(harness.manager.addedServices.count, priorAdds + 1)
+        }
+    }
+
     func testRestorationReconstructsRepeatedReportRolesAndBaselines() async throws {
         let harness = try makeHarness()
         let central = UUID()

@@ -46,6 +46,12 @@ struct CompatibilityView: View {
     }
 }
 
+enum CompatibilityLayout {
+    static func stacksVertically(for dynamicTypeSize: DynamicTypeSize) -> Bool {
+        dynamicTypeSize.isAccessibilitySize
+    }
+}
+
 private struct CompatibilityRow: View {
     let check: CompatibilityCheck
     let result: CompatibilityResult
@@ -54,7 +60,7 @@ private struct CompatibilityRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if dynamicTypeSize.isAccessibilitySize {
+            if CompatibilityLayout.stacksVertically(for: dynamicTypeSize) {
                 VStack(alignment: .leading, spacing: 6) {
                     titleAndSubtitle
                     resultLabel
@@ -66,7 +72,7 @@ private struct CompatibilityRow: View {
                     resultLabel
                 }
             }
-            if dynamicTypeSize.isAccessibilitySize {
+            if CompatibilityLayout.stacksVertically(for: dynamicTypeSize) {
                 VStack(spacing: 8) { resultButtons }
             } else {
                 HStack(spacing: 8) { resultButtons }
