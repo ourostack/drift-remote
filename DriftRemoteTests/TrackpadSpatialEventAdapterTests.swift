@@ -1,0 +1,76 @@
+import CoreGraphics
+import XCTest
+@testable import DriftRemote
+
+final class TrackpadSpatialEventAdapterTests: XCTestCase {
+    func testOpaqueIDRemainsStableAcrossActiveUpdatesAndIsReallocatedAfterEnd() {
+        var adapter = TrackpadSpatialEventAdapter<String>()
+
+        XCTAssertEqual(adapter.process([touch("opaque", 0, 0, 0)]), [])
+        XCTAssertEqual(adapter.activeTouchCount, 1)
+        XCTAssertEqual(adapter.process([touch("opaque", 0.1, 9, 0)]), [.motion(CGVector(dx: 9, dy: 0))])
+        XCTAssertEqual(adapter.process([touch("opaque", 0.2, 9, 0, .ended)]), [])
+        XCTAssertEqual(adapter.activeTouchCount, 0)
+
+        XCTAssertEqual(adapter.process([touch("opaque", 1, 4, 4)]), [])
+        XCTAssertEqual(adapter.process([touch("opaque", 1.1, 4, 4, .ended)]), [.click])
+    }
+
+    func testTwoTouchInputRoutesOnlyScrollAndIgnoresPencilAndPointerEvents() {
+        var adapter = TrackpadSpatialEventAdapter<String>()
+
+        XCTAssertEqual(adapter.process([
+            touch("one", 0, -1, 0),
+            touch("two", 0, 1, 0),
+            input("pencil", 0, 30, 30, .pencil),
+            input("pointer", 0, 40, 40, .pointer)
+        ]), [])
+        XCTAssertEqual(adapter.activeTouchCount, 2)
+        XCTAssertEqual(adapter.process([
+            touch("one", 0.016, -1, 12),
+            touch("two", 0.016, 1, 12)
+        ]), [.scroll(1)])
+    }
+
+    func testUnknownTerminalEventIsIgnoredAndCancellationResetsAcceptedDragExactlyOnce() {
+        var adapter = TrackpadSpatialEventAdapter<String>()
+
+        XCTAssertEqual(adapter.process([touch("unknown", 0, 0, 0, .ended)]), [])
+        XCTAssertEqual(adapter.activeTouchCount, 0)
+        XCTAssertEqual(adapter.process([touch("finger", 1, 0, 0)]), [])
+        XCTAssertEqual(adapter.hold(at: 1.4), [.beginDrag])
+        adapter.resolveDragStart(accepted: true)
+        XCTAssertEqual(adapter.cancelAndReset(), [.endDrag])
+        XCTAssertEqual(adapter.cancelAndReset(), [])
+
+        XCTAssertEqual(adapter.process([touch("fresh", 2, 0, 0)]), [])
+        XCTAssertEqual(adapter.process([touch("fresh", 2.1, 0, 0, .ended)]), [.click])
+    }
+
+    private func touch(
+        _ id: String,
+        _ timestamp: TimeInterval,
+        _ x: CGFloat,
+        _ y: CGFloat,
+        _ phase: TrackpadSpatialInputPhase = .active
+    ) -> TrackpadSpatialInput<String> {
+        input(id, timestamp, x, y, .touch, phase)
+    }
+
+    private func input(
+        _ id: String,
+        _ timestamp: TimeInterval,
+        _ x: CGFloat,
+        _ y: CGFloat,
+        _ kind: TrackpadSpatialInputKind,
+        _ phase: TrackpadSpatialInputPhase = .active
+    ) -> TrackpadSpatialInput<String> {
+        TrackpadSpatialInput(
+            id: id,
+            timestamp: timestamp,
+            kind: kind,
+            location: CGPoint(x: x, y: y),
+            phase: phase
+        )
+    }
+}

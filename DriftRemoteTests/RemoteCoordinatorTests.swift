@@ -53,6 +53,19 @@ final class RemoteCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.session.kind, .bluetoothOff)
     }
 
+    func testConnectionEpochChangeCancelsActiveDragEvenWhenInputRemainsAccepted() {
+        let fake = FakePeripheralController()
+        let coordinator = makeCoordinator(fake: fake)
+        fake.emitConnected(capabilities: [.pointer, .click, .drag, .scroll], connectionEpoch: 1)
+        XCTAssertTrue(coordinator.beginDrag())
+
+        fake.emitConnected(capabilities: [.pointer, .click, .drag, .scroll], connectionEpoch: 2)
+
+        XCTAssertEqual(fake.endDragCount, 1)
+        coordinator.endDrag()
+        XCTAssertEqual(fake.endDragCount, 1)
+    }
+
     func testForegroundResumesCanonicalTransportSnapshot() {
         let fake = FakePeripheralController()
         fake.resumeSnapshot = HIDConnectionSnapshotV1(
@@ -277,8 +290,9 @@ private final class FakePeripheralController: HIDPeripheralControlling {
         latestSnapshot = snapshot
         delegate?.peripheralController(self, didPublish: snapshot)
     }
-    func emitConnected(capabilities: [RemoteCapability]) {
+    func emitConnected(capabilities: [RemoteCapability], connectionEpoch: UInt64 = 1) {
         emit(.testSnapshot(
+            connectionEpoch: connectionEpoch,
             targetControl: .active,
             hasActiveCentral: true,
             activeSubscribedRoles: [.reportMouse, .reportKeyboard, .consumer],

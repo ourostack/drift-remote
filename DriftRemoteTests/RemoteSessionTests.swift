@@ -121,6 +121,9 @@ final class RemoteSessionTests: XCTestCase {
 
 extension HIDConnectionSnapshotV1 {
     static func testSnapshot(
+        sequence: UInt64 = 1,
+        connectionEpoch: UInt64 = 1,
+        databaseGeneration: UInt64 = 1,
         managerState: HIDManagerState = .poweredOn,
         databasePhase: HIDDatabasePhase = .ready,
         targetControl: HIDTargetControl = .active,
@@ -130,9 +133,9 @@ extension HIDConnectionSnapshotV1 {
         acceptsUserInput: Bool = false
     ) -> HIDConnectionSnapshotV1 {
         HIDConnectionSnapshotV1(
-            sequence: 1,
-            connectionEpoch: 1,
-            databaseGeneration: 1,
+            sequence: sequence,
+            connectionEpoch: connectionEpoch,
+            databaseGeneration: databaseGeneration,
             managerState: managerState,
             databasePhase: databasePhase,
             databaseOrigin: databasePhase == .ready ? .installed : .none,

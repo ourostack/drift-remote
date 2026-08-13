@@ -74,6 +74,18 @@ final class RemoteUITests: XCTestCase {
         XCTAssertTrue((trace.value as? String)?.contains("beginDrag|endDrag|cancel") == true)
     }
 
+    func testInjectedTwoTouchFixtureUsesProductionRouterAndTracesOnlyScroll() {
+        let app = launch("connected", extraArguments: ["-drift-inject-two-touch-scroll"])
+        let trace = app.descendants(matching: .any)["remote.trackpad.trace"]
+
+        XCTAssertTrue(trace.waitForExistence(timeout: 2))
+        let value = trace.value as? String
+        XCTAssertTrue(value?.contains("scroll") == true)
+        XCTAssertFalse(value?.contains("motion") == true)
+        XCTAssertFalse(value?.contains("click") == true)
+        XCTAssertFalse(value?.contains("beginDrag") == true)
+    }
+
     func testPermissionPrimerContinues() {
         let app = launch("permissionPrimer")
         XCTAssertTrue(app.buttons["permission.continue"].waitForExistence(timeout: 2))
