@@ -28,6 +28,7 @@ enum RemoteHapticEvent: Equatable {
 @MainActor
 final class RemoteCoordinator: ObservableObject {
     @Published private(set) var session: RemoteSession
+    @Published private(set) var interactionEpoch: UInt64 = 0
     @Published private(set) var compatibility: [CompatibilityCheck: CompatibilityResult]
     @Published var selectedTarget: TargetKind {
         didSet { preferences.selectedTarget = selectedTarget }
@@ -90,7 +91,10 @@ final class RemoteCoordinator: ObservableObject {
         }
     }
 
-    func sendScroll(_ detents: Int8) {}
+    func sendScroll(_ detents: Int8) {
+        guard detents != 0, session.availability(for: .scroll) == .available else { return }
+        if !fixtureMode { _ = peripheral?.sendScroll(detents: detents) }
+    }
 
     func beginDrag() -> Bool {
         guard session.availability(for: .drag) == .available, !dragActive else { return false }
@@ -227,7 +231,12 @@ final class RemoteCoordinator: ObservableObject {
 @MainActor
 extension RemoteCoordinator: HIDPeripheralControllerDelegate {
     func peripheralController(_ controller: any HIDPeripheralEventSource, didPublish snapshot: HIDConnectionSnapshotV1) {
-        if !snapshot.acceptsUserInput { cancelTrackpadInteraction() }
+        if snapshot.connectionEpoch != interactionEpoch {
+            cancelTrackpadInteraction()
+            interactionEpoch = snapshot.connectionEpoch
+        } else if !snapshot.acceptsUserInput {
+            cancelTrackpadInteraction()
+        }
         lookupTask?.cancel()
         session = RemoteSession(snapshot: snapshot, hadConnectedBefore: preferences.hadConnectedBefore)
         if snapshot.acceptsUserInput {

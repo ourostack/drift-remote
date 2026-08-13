@@ -127,20 +127,24 @@ private struct StatusHeader: View {
     }
 }
 
+private enum TrackpadSpatialSourceID: Hashable {
+    case system(SpatialEventCollection.Event.ID)
+    case fixture(UInt64)
+}
+
 private struct TrackpadView: View {
     @ObservedObject var coordinator: RemoteCoordinator
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @State private var engine = TrackpadInteractionEngine()
-    @State private var touchActive = false
-    @State private var beganAt = ContinuousClock.now
+    @State private var adapter = TrackpadSpatialEventAdapter<TrackpadSpatialSourceID>()
     @State private var holdTask: Task<Void, Never>?
     @State private var generation: UInt = 0
     @State private var trace: [String] = []
     @State private var glowPoint: CGPoint?
+    @State private var injectedFixture = false
 
     var body: some View {
-        GeometryReader { proxy in
+        GeometryReader { _ in
             ZStack {
                 RoundedRectangle(cornerRadius: 36, style: .continuous)
                     .fill(DriftStyle.surface)
@@ -190,9 +194,12 @@ private struct TrackpadView: View {
             }
             .contentShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
             .gesture(
-                DragGesture(minimumDistance: 0, coordinateSpace: .local)
-                    .onChanged { value in handleChanged(value.location) }
-                    .onEnded { _ in handleEnded() }
+                SpatialEventGesture(coordinateSpace: .local)
+                    .onChanged(handleSpatialEvents)
+                    .onEnded { events in
+                        handleSpatialEvents(events)
+                        finishSpatialGesture()
+                    }
             )
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("remote.trackpad")
@@ -204,52 +211,75 @@ private struct TrackpadView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { cancelInteraction(traceEvent: "cancel") }
         }
+        .onChange(of: coordinator.interactionEpoch) { _, _ in
+            cancelInteraction(traceEvent: "epoch")
+        }
+        .onChange(of: coordinator.session.isConnected) { _, connected in
+            if !connected { cancelInteraction(traceEvent: "disconnect") }
+        }
+        .onAppear { injectTwoTouchFixtureIfRequested() }
         .onDisappear { cancelInteraction(traceEvent: "disappear") }
     }
 
-    private func handleChanged(_ location: CGPoint) {
-        glowPoint = location
-        guard coordinator.session.isConnected else { return }
-        if !touchActive {
-            touchActive = true
-            beganAt = .now
+    private func handleSpatialEvents(_ events: SpatialEventCollection) {
+        handleSpatialInputs(events.map { event in
+            TrackpadSpatialInput(
+                id: TrackpadSpatialSourceID.system(event.id),
+                timestamp: event.timestamp,
+                kind: inputKind(for: event.kind),
+                location: event.location,
+                phase: inputPhase(for: event.phase)
+            )
+        })
+    }
+
+    private func handleSpatialInputs(_ inputs: [TrackpadSpatialInput<TrackpadSpatialSourceID>]) {
+        let touchInputs = inputs.filter { $0.kind == .touch }
+        guard coordinator.session.isConnected else {
+            if touchInputs.contains(where: { $0.phase != .active }) {
+                coordinator.unavailableTrackpadTap()
+            }
+            _ = adapter.cancelAndReset()
+            return
+        }
+
+        let previousTouchCount = adapter.activeTouchCount
+        let frameTimestamp = touchInputs.map(\.timestamp).max()
+        if let latestActive = touchInputs.last(where: { $0.phase == .active }) {
+            glowPoint = latestActive.location
+        }
+
+        let intents = adapter.process(inputs)
+        let currentTouchCount = adapter.activeTouchCount
+        if previousTouchCount == 0, currentTouchCount > 0 {
             generation &+= 1
-            engine.begin(at: location)
             appendTrace("begin")
-            scheduleHold(for: generation)
-            return
+            if currentTouchCount == 1, let frameTimestamp {
+                scheduleHold(for: generation, beganAt: frameTimestamp)
+            }
         }
-        let intents = engine.move(to: location)
-        if intents.contains(where: { if case .motion = $0 { true } else { false } }) { holdTask?.cancel() }
-        process(intents)
-    }
-
-    private func handleEnded() {
-        generation &+= 1
-        holdTask?.cancel()
-        defer {
+        if currentTouchCount != 1 || intents.contains(where: \.isPointerMotion) {
+            holdTask?.cancel()
             holdTask = nil
-            touchActive = false
-            withAnimation(.easeOut(duration: 0.18)) { glowPoint = nil }
         }
-        guard coordinator.session.isConnected, touchActive else {
-            _ = engine.cancel()
-            coordinator.unavailableTrackpadTap()
-            return
+        process(intents)
+        if currentTouchCount == 0 {
+            finishTouchSequence()
         }
-        process(engine.end(elapsed: elapsedSeconds()))
     }
 
-    private func scheduleHold(for scheduledGeneration: UInt) {
+    private func scheduleHold(for scheduledGeneration: UInt, beganAt timestamp: TimeInterval) {
         holdTask?.cancel()
         holdTask = Task { @MainActor in
             do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
-            guard touchActive, generation == scheduledGeneration, coordinator.session.isConnected else { return }
-            process(engine.hold(elapsed: elapsedSeconds()))
+            guard adapter.activeTouchCount == 1,
+                  generation == scheduledGeneration,
+                  coordinator.session.isConnected else { return }
+            process(adapter.hold(at: timestamp + 0.4))
         }
     }
 
-    private func process(_ intents: [TrackpadInteractionIntent]) {
+    private func process(_ intents: [TrackpadRouterIntent]) {
         for intent in intents {
             switch intent {
             case let .motion(delta):
@@ -258,7 +288,7 @@ private struct TrackpadView: View {
             case .beginDrag:
                 appendTrace("beginDrag")
                 let accepted = coordinator.beginDrag()
-                engine.resolveDragStart(accepted: accepted)
+                adapter.resolveDragStart(accepted: accepted)
                 if accepted {
                     scheduleFixtureCancellationIfRequested(for: generation)
                 } else {
@@ -273,6 +303,9 @@ private struct TrackpadView: View {
             case .endDrag:
                 appendTrace("endDrag")
                 coordinator.endDrag()
+            case let .scroll(detents):
+                appendTrace("scroll")
+                coordinator.sendScroll(detents)
             }
         }
     }
@@ -281,17 +314,26 @@ private struct TrackpadView: View {
         generation &+= 1
         holdTask?.cancel()
         holdTask = nil
-        let wasActive = touchActive
-        process(engine.cancel())
+        let wasActive = adapter.activeTouchCount > 0
+        process(adapter.cancelAndReset())
         coordinator.cancelTrackpadInteraction()
-        touchActive = false
         if wasActive { appendTrace(traceEvent) }
         withAnimation(.easeOut(duration: 0.18)) { glowPoint = nil }
     }
 
-    private func elapsedSeconds() -> TimeInterval {
-        let elapsed = beganAt.duration(to: .now)
-        return Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+    private func finishSpatialGesture() {
+        if adapter.activeTouchCount > 0 {
+            cancelInteraction(traceEvent: "cancel")
+        } else {
+            finishTouchSequence()
+        }
+    }
+
+    private func finishTouchSequence() {
+        generation &+= 1
+        holdTask?.cancel()
+        holdTask = nil
+        withAnimation(.easeOut(duration: 0.18)) { glowPoint = nil }
     }
 
     private func appendTrace(_ event: String) {
@@ -304,10 +346,49 @@ private struct TrackpadView: View {
         guard ProcessInfo.processInfo.arguments.contains("-drift-auto-cancel-active-drag") else { return }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(100))
-            guard touchActive, generation == scheduledGeneration else { return }
+            guard adapter.activeTouchCount > 0, generation == scheduledGeneration else { return }
             cancelInteraction(traceEvent: "cancel")
         }
         #endif
+    }
+
+    private func inputKind(for kind: SpatialEventCollection.Event.Kind) -> TrackpadSpatialInputKind {
+        if kind == .touch { return .touch }
+        if kind == .pencil { return .pencil }
+        return .pointer
+    }
+
+    private func inputPhase(for phase: SpatialEventCollection.Event.Phase) -> TrackpadSpatialInputPhase {
+        if phase == .active { return .active }
+        if phase == .ended { return .ended }
+        return .cancelled
+    }
+
+    private func injectTwoTouchFixtureIfRequested() {
+        #if DEBUG
+        guard !injectedFixture,
+              ProcessInfo.processInfo.arguments.contains("-drift-inject-two-touch-scroll") else { return }
+        injectedFixture = true
+        handleSpatialInputs([
+            .init(id: .fixture(1), timestamp: 0, kind: .touch, location: CGPoint(x: -1, y: 0), phase: .active),
+            .init(id: .fixture(2), timestamp: 0, kind: .touch, location: CGPoint(x: 1, y: 0), phase: .active)
+        ])
+        handleSpatialInputs([
+            .init(id: .fixture(1), timestamp: 0.016, kind: .touch, location: CGPoint(x: -1, y: 12), phase: .active),
+            .init(id: .fixture(2), timestamp: 0.016, kind: .touch, location: CGPoint(x: 1, y: 12), phase: .active)
+        ])
+        handleSpatialInputs([
+            .init(id: .fixture(1), timestamp: 0.032, kind: .touch, location: CGPoint(x: -1, y: 12), phase: .ended),
+            .init(id: .fixture(2), timestamp: 0.032, kind: .touch, location: CGPoint(x: 1, y: 12), phase: .ended)
+        ])
+        #endif
+    }
+}
+
+private extension TrackpadRouterIntent {
+    var isPointerMotion: Bool {
+        if case .motion = self { return true }
+        return false
     }
 }
 
