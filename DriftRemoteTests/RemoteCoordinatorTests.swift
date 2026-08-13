@@ -77,7 +77,7 @@ final class RemoteCoordinatorTests: XCTestCase {
         coordinator.scenePhaseChanged(.background)
         coordinator.scenePhaseChanged(.active)
 
-        XCTAssertEqual(fake.lifecycleCalls, [false, true])
+        XCTAssertEqual(fake.lifecycleCalls, [true, false, true])
         XCTAssertEqual(coordinator.session.kind, .connected)
         XCTAssertEqual(coordinator.session.protocolMode, .boot)
         XCTAssertEqual(coordinator.session.capabilities, [.pointer, .click, .drag, .back])
@@ -85,7 +85,7 @@ final class RemoteCoordinatorTests: XCTestCase {
 
     func testOnboardedCoordinatorWaitsForInitialActiveSceneBeforeStartingBluetooth() {
         let fake = FakePeripheralController()
-        let coordinator = makeCoordinator(fake: fake)
+        let coordinator = makeCoordinator(fake: fake, activate: false)
 
         XCTAssertEqual(fake.startCount, 0)
         coordinator.scenePhaseChanged(.background)
@@ -171,15 +171,20 @@ final class RemoteCoordinatorTests: XCTestCase {
 
     private func makeCoordinator(
         fake: FakePeripheralController,
+        activate: Bool = true,
         haptics: @escaping (RemoteHapticEvent) -> Void = { _ in }
     ) -> RemoteCoordinator {
         let backend = MemoryPreferenceBackend(storage: ["drift.onboardingCompleted": true])
-        return RemoteCoordinator(
+        let coordinator = RemoteCoordinator(
             preferences: DriftPreferences(backend: backend),
             fixtureName: nil,
             peripheralFactory: { fake },
             haptic: haptics
         )
+        if activate {
+            coordinator.scenePhaseChanged(.active)
+        }
+        return coordinator
     }
 }
 

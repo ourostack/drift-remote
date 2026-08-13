@@ -193,6 +193,26 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(harness.manager.notifications.last?.centralID, second)
     }
 
+    func testOriginUnsubscribeCompletesBackpressuredTakeover() throws {
+        let harness = try makeHarness()
+        let first = UUID()
+        let second = UUID()
+        harness.controller.subscribe(centralID: first, characteristic: harness.reportMouse)
+        XCTAssertTrue(harness.controller.beginDrag())
+        harness.manager.notifications.removeAll()
+        harness.manager.acceptsNotifications = false
+
+        harness.controller.subscribe(centralID: second, characteristic: harness.reportMouse)
+        harness.controller.unsubscribe(centralID: first, characteristic: harness.reportMouse)
+
+        XCTAssertFalse(harness.controller.latestSnapshot.acceptsUserInput)
+        harness.manager.acceptsNotifications = true
+        harness.controller.managerReady()
+        XCTAssertEqual(harness.manager.notifications.map(\.centralID), [second])
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [HIDReport.mouseNeutral.data])
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+    }
+
     func testSuspendAndModeChangeAttemptOriginReleaseBeforeTransition() throws {
         let harness = try makeHarness()
         let central = UUID()
@@ -474,6 +494,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
         controller.serviceDidAdd(unrelatedHID, error: nil)
         XCTAssertEqual(manager.startAdvertisingCount, 0)
         controller.serviceDidAdd(secondHID, error: nil)
+        controller.advertisingDidStart(error: nil)
 
         XCTAssertEqual(controller.latestSnapshot.databaseGeneration, secondGeneration)
         XCTAssertEqual(controller.latestSnapshot.databasePhase, .ready)
@@ -691,11 +712,11 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertFalse(controller.latestSnapshot.isAdvertising)
         controller.advertisingDidStart(error: NSError(domain: "unit", code: 1))
         XCTAssertFalse(controller.latestSnapshot.isAdvertising)
-        controller.advertisingDidStart(error: nil)
-        XCTAssertTrue(controller.latestSnapshot.isAdvertising)
 
         controller.restore(services: [battery, hid], advertisementData: nil)
         XCTAssertFalse(controller.latestSnapshot.isAdvertising)
+        controller.advertisingDidStart(error: nil)
+        XCTAssertTrue(controller.latestSnapshot.isAdvertising)
         controller.restore(
             services: [battery, hid],
             advertisementData: [
@@ -703,6 +724,28 @@ final class HIDPeripheralControllerTests: XCTestCase {
                 CBAdvertisementDataServiceUUIDsKey: [CBUUID(string: HIDContract.hidServiceUUID)]
             ]
         )
+        XCTAssertTrue(controller.latestSnapshot.isAdvertising)
+        controller.stop()
+    }
+
+    func testAdvertisingDelegateForwardsCurrentCompletionAndRejectsStaleCompletion() throws {
+        let manager = FakePeripheralManager()
+        let controller = HIDPeripheralController(managerFactory: { _ in manager })
+        controller.start()
+        controller.advertisingDidStart(error: nil)
+        XCTAssertTrue(controller.diagnosticJournal.contains {
+            $0.label == .staleWorkDropped && $0.semantic == .serviceCallback
+        })
+
+        controller.setApplicationActive(true)
+        controller.managerStateDidChange(.poweredOn)
+        let battery = try XCTUnwrap(manager.addedServices.last)
+        controller.serviceDidAdd(battery, error: nil)
+        let hid = try XCTUnwrap(manager.addedServices.last)
+        controller.serviceDidAdd(hid, error: nil)
+
+        let systemManager = CBPeripheralManager(delegate: nil, queue: .main)
+        controller.peripheralManagerDidStartAdvertising(systemManager, error: nil)
         XCTAssertTrue(controller.latestSnapshot.isAdvertising)
         controller.stop()
     }
@@ -834,6 +877,30 @@ final class HIDPeripheralControllerTests: XCTestCase {
         })
     }
 
+    func testReentrantRoleRemovalDuringAcceptedNeutralCompletesPendingTakeover() throws {
+        let scheduler = ManualActionScheduler()
+        let harness = try makeHarness(scheduler: scheduler)
+        let first = UUID()
+        let second = UUID()
+        harness.controller.subscribe(centralID: first, characteristic: harness.reportMouse)
+        harness.controller.subscribe(centralID: first, characteristic: harness.keyboard)
+        XCTAssertTrue(harness.controller.sendBack())
+        harness.controller.subscribe(centralID: second, characteristic: harness.reportMouse)
+        harness.manager.onAcceptedNotification = { [weak manager = harness.manager] notification in
+            guard notification.characteristic === harness.keyboard else { return }
+            manager?.onAcceptedNotification = nil
+            harness.controller.unsubscribe(centralID: first, characteristic: harness.keyboard)
+        }
+
+        scheduler.runAll()
+
+        XCTAssertEqual(Array(harness.manager.notifications.suffix(2).map(\.centralID)), [first, second])
+        XCTAssertEqual(Array(harness.manager.notifications.suffix(2).map(\.data)), [
+            HIDReport.keyboardNeutral.data, HIDReport.mouseNeutral.data
+        ])
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+    }
+
     func testAcceptedBatterySubscriptionPublishesCurrentLogicalValue() throws {
         let harness = try makeHarness()
         let central = UUID()
@@ -866,11 +933,13 @@ final class HIDPeripheralControllerTests: XCTestCase {
         let manager = FakePeripheralManager()
         let controller = HIDPeripheralController(managerFactory: { _ in manager }, monotonicNow: { clock.now })
         controller.start()
+        controller.setApplicationActive(true)
         controller.managerStateDidChange(.poweredOn)
         let battery = try XCTUnwrap(manager.addedServices.last)
         controller.serviceDidAdd(battery, error: nil)
         let hid = try XCTUnwrap(manager.addedServices.last)
         controller.serviceDidAdd(hid, error: nil)
+        controller.advertisingDidStart(error: nil)
 
         for _ in 0..<20 {
             clock.now += 0.11
@@ -916,6 +985,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
         controller.serviceDidAdd(battery, error: nil)
         let hid = try XCTUnwrap(manager.addedServices.last)
         controller.serviceDidAdd(hid, error: nil)
+        controller.advertisingDidStart(error: nil)
         return try Harness(controller: controller, manager: manager, batteryService: battery, hidService: hid)
     }
 }
