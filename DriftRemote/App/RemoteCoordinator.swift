@@ -174,7 +174,11 @@ final class RemoteCoordinator: ObservableObject {
             peripheral?.setApplicationActive(false)
             session = RemoteSession.fixture(named: "controllerSuspended")!
         case .active:
-            if peripheral == nil { beginBluetooth() } else { peripheral?.setApplicationActive(true) }
+            if peripheral == nil, preferences.onboardingCompleted {
+                beginBluetooth()
+            } else {
+                peripheral?.setApplicationActive(true)
+            }
         @unknown default:
             assertionFailure("Unhandled scene phase")
         }

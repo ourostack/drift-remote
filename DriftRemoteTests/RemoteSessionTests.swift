@@ -72,6 +72,14 @@ final class RemoteSessionTests: XCTestCase {
             .permissionDenied
         )
         XCTAssertEqual(
+            RemoteSession(snapshot: .testSnapshot(managerState: .unsupported), hadConnectedBefore: true).kind,
+            .unsupportedHardware
+        )
+        XCTAssertEqual(
+            RemoteSession(snapshot: .testSnapshot(managerState: .unknown), hadConnectedBefore: true).kind,
+            .preparing
+        )
+        XCTAssertEqual(
             RemoteSession(snapshot: .testSnapshot(managerState: .resetting), hadConnectedBefore: true).kind,
             .resetting
         )

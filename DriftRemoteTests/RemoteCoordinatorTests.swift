@@ -116,6 +116,26 @@ final class RemoteCoordinatorTests: XCTestCase {
         XCTAssertEqual(fake.lifecycleCalls, [true])
     }
 
+    func testActiveSceneStartsBluetoothAfterOnboardingCompletes() {
+        let fake = FakePeripheralController()
+        let backend = MemoryPreferenceBackend()
+        let preferences = DriftPreferences(backend: backend)
+        let coordinator = RemoteCoordinator(
+            preferences: preferences,
+            fixtureName: nil,
+            peripheralFactory: { fake },
+            haptic: { _ in }
+        )
+
+        coordinator.scenePhaseChanged(.active)
+        XCTAssertEqual(fake.startCount, 0)
+
+        preferences.onboardingCompleted = true
+        coordinator.scenePhaseChanged(.active)
+        XCTAssertEqual(fake.startCount, 1)
+        XCTAssertEqual(fake.lifecycleCalls, [true])
+    }
+
     func testWaitingSnapshotStartsTheExistingLookingTransition() {
         let fake = FakePeripheralController()
         let coordinator = makeCoordinator(fake: fake)

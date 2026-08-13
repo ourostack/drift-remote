@@ -260,6 +260,9 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     private var actionBarrier: WorkStamp?
     private var pendingActionNeutral: PendingActionNeutral?
     private var pendingRoleEpochRefresh = false
+    private var isDraining = false
+    private var drainRequested = false
+    private var destructiveTransitionInProgress = false
     private var logicalValues: [CharacteristicRole: Data] = [:]
     private var dragOrigin: DragOrigin?
     private var keyboardLED: UInt8 = 0
@@ -292,7 +295,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func start() {
-        guard !started else { return }
+        guard !started, !destructiveTransitionInProgress else { return }
         started = true
         applicationActive = false
         targetRequestedActive = true
@@ -307,9 +310,9 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func stop() {
-        guard started else { return }
-        neutralizeHeldInputsBeforeDestructiveTransition()
+        guard started, let canNotify = beginDestructiveTransition() else { return }
         started = false
+        neutralizeHeldInputsBeforeDestructiveTransition(canNotify: canNotify)
         manager?.stopAdvertising()
         manager?.removeAllServices()
         isAdvertising = false
@@ -328,40 +331,50 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         managerState = .unknown
         publishSnapshot()
         appendJournal(.controllerStopped)
+        endDestructiveTransition()
     }
 
     func reset() {
-        guard started else { return }
-        neutralizeHeldInputsBeforeDestructiveTransition()
+        guard started, let canNotify = beginDestructiveTransition() else { return }
+        databasePhase = .absent
+        neutralizeHeldInputsBeforeDestructiveTransition(canNotify: canNotify)
         manager?.stopAdvertising()
         manager?.removeAllServices()
         isAdvertising = false
         advertisingRequestGeneration = nil
         advanceDatabaseAndEpoch()
-        databasePhase = .absent
         databaseOrigin = .none
         expectedServiceAdd = nil
         purgeConnectionState(clearSubscriptions: true)
         publishSnapshot()
+        endDestructiveTransition()
         if managerState == .poweredOn, let manager { beginInstall(on: manager) }
     }
 
     func republishReadiness() {
-        guard started else { return }
+        guard started, !destructiveTransitionInProgress else { return }
         publishSnapshot()
     }
 
     func setApplicationActive(_ active: Bool) {
-        guard started else { return }
+        guard started, !destructiveTransitionInProgress else { return }
         guard applicationActive != active else { return }
-        if !active { neutralizeHeldInputsBeforeDestructiveTransition() }
-        applicationActive = active
+        if active {
+            applicationActive = true
+        } else {
+            guard let canNotify = beginDestructiveTransition() else { return }
+            applicationActive = false
+            neutralizeHeldInputsBeforeDestructiveTransition(canNotify: canNotify)
+            endDestructiveTransition()
+        }
         appendJournal(active ? .resumed : .suspended, isActive: active)
         startConnectionEpoch(selecting: activeCentralID, preserveSubscriptions: true)
+        if active, databasePhase == .ready, !isAdvertising { requestAdvertising() }
     }
 
     @discardableResult
     func sendMotion(x: Int8, y: Int8) -> Bool {
+        guard !destructiveTransitionInProgress else { return false }
         let role = currentMouseRole
         guard readinessPayload().acceptsUserInput, let target = currentTarget(for: role) else { return false }
         let data = mode == .report
@@ -372,6 +385,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
 
     @discardableResult
     func sendClick() -> Bool {
+        guard !destructiveTransitionInProgress else { return false }
         let role = currentMouseRole
         guard readinessPayload().acceptsUserInput, let target = currentTarget(for: role) else { return false }
         let press = mode == .report ? HIDReport.primaryClick.data : HIDReport.bootPrimaryClick.data
@@ -380,6 +394,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
 
     @discardableResult
     func sendBack() -> Bool {
+        guard !destructiveTransitionInProgress else { return false }
         let role = currentKeyboardRole
         guard readinessPayload().acceptsUserInput, let target = currentTarget(for: role) else { return false }
         return enqueueOrSend(HIDReport.escape.data, target: target, neutral: HIDReport.keyboardNeutral.data, semantic: .action)
@@ -387,18 +402,21 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
 
     @discardableResult
     func sendHome() -> Bool {
+        guard !destructiveTransitionInProgress else { return false }
         guard mode == .report, readinessPayload().acceptsUserInput, let target = currentTarget(for: .consumer) else { return false }
         return enqueueOrSend(HIDReport.home.data, target: target, neutral: HIDReport.consumerNeutral.data, semantic: .action)
     }
 
     @discardableResult
     func sendPlayPause() -> Bool {
+        guard !destructiveTransitionInProgress else { return false }
         guard mode == .report, readinessPayload().acceptsUserInput, let target = currentTarget(for: .consumer) else { return false }
         return enqueueOrSend(HIDReport.playPause.data, target: target, neutral: HIDReport.consumerNeutral.data, semantic: .action)
     }
 
     @discardableResult
     func beginDrag() -> Bool {
+        guard !destructiveTransitionInProgress else { return false }
         guard readinessPayload().acceptsUserInput, dragOrigin == nil else { return false }
         let role = currentMouseRole
         guard let target = currentTarget(for: role) else { return false }
@@ -414,6 +432,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
 
     @discardableResult
     func sendDragMotion(x: Int8, y: Int8) -> Bool {
+        guard !destructiveTransitionInProgress else { return false }
         guard readinessPayload().acceptsUserInput, let origin = dragOrigin, !origin.releasePending,
               stampIsCurrent(origin.target.stamp, centralID: origin.target.centralID, role: origin.target.role) else { return false }
         let data = origin.mode == .report
@@ -424,6 +443,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
 
     @discardableResult
     func endDrag() -> Bool {
+        guard !destructiveTransitionInProgress else { return false }
         guard var origin = dragOrigin, !origin.releasePending else { return false }
         origin.releasePending = true
         dragOrigin = origin
@@ -441,16 +461,19 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
-        guard callbackIsCurrent(peripheral) else { return }
+        guard callbackSourceIsCurrent(peripheral) else { return }
         managerStateDidChange(peripheral.state)
     }
 
     func managerStateDidChange(_ state: CBManagerState) {
-        guard started else { return }
+        guard started, !destructiveTransitionInProgress else { return }
         let next = HIDManagerState(state)
         guard next != managerState else { return }
-        if next != .poweredOn { neutralizeHeldInputsBeforeDestructiveTransition() }
+        guard let canNotify = beginDestructiveTransition() else { return }
         managerState = next
+        if next != .poweredOn {
+            neutralizeHeldInputsBeforeDestructiveTransition(canNotify: canNotify)
+        }
         increment(&connectionEpoch)
         appendJournal(.managerChanged, managerState: next)
 
@@ -470,10 +493,12 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
             batteryService = nil
             hidService = nil
             publishSnapshot()
+            endDestructiveTransition()
             return
         }
 
         publishSnapshot()
+        endDestructiveTransition()
         if databasePhase == .ready, databaseOrigin == .restored {
             if !isAdvertising { requestAdvertising() }
             startConnectionEpoch(selecting: activeCentralID, preserveSubscriptions: true)
@@ -483,12 +508,12 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, didAdd service: CBService, error: Error?) {
-        guard callbackIsCurrent(peripheral) else { return }
+        guard callbackSourceIsCurrent(peripheral) else { return }
         serviceDidAdd(service, error: error)
     }
 
     func serviceDidAdd(_ service: CBService, error: Error?) {
-        guard started else { return }
+        guard started, !destructiveTransitionInProgress else { return }
         guard databasePhase == .installing,
               let expectedServiceAdd,
               expectedServiceAdd.generation == databaseGeneration,
@@ -523,12 +548,12 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func peripheralManagerDidStartAdvertising(_ peripheral: CBPeripheralManager, error: Error?) {
-        guard callbackIsCurrent(peripheral) else { return }
+        guard callbackSourceIsCurrent(peripheral) else { return }
         advertisingDidStart(error: error)
     }
 
     func advertisingDidStart(error: Error?) {
-        guard started else { return }
+        guard started, !destructiveTransitionInProgress else { return }
         guard advertisingRequestGeneration == databaseGeneration,
               databasePhase == .ready else {
             appendJournal(.staleWorkDropped, semantic: .serviceCallback)
@@ -540,11 +565,12 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, central: CBCentral, didSubscribeTo characteristic: CBCharacteristic) {
+        guard callbackSourceIsCurrent(peripheral) else { return }
         subscribe(centralID: central.identifier, central: central, characteristic: characteristic)
     }
 
     func subscribe(centralID: UUID, central: CBCentral? = nil, characteristic: CBCharacteristic) {
-        guard started else { return }
+        guard started, !destructiveTransitionInProgress else { return }
         guard let role = roles[ObjectIdentifier(characteristic)], subscriptions[centralID]?[role] == nil else { return }
         increment(&subscriptionCounter)
         subscriptions[centralID, default: [:]][role] = subscriptionCounter
@@ -588,11 +614,12 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, central: CBCentral, didUnsubscribeFrom characteristic: CBCharacteristic) {
+        guard callbackSourceIsCurrent(peripheral) else { return }
         unsubscribe(centralID: central.identifier, characteristic: characteristic)
     }
 
     func unsubscribe(centralID: UUID, characteristic: CBCharacteristic) {
-        guard started else { return }
+        guard started, !destructiveTransitionInProgress else { return }
         guard let role = roles[ObjectIdentifier(characteristic)], subscriptions[centralID]?[role] != nil else { return }
         subscriptions[centralID]?.removeValue(forKey: role)
         increment(&subscriptionCounter)
@@ -628,7 +655,11 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
 
         if pendingTakeover != nil, centralID == activeCentralID, role == currentMouseRole {
             neutralizeDragLocally()
-            finalizeTakeover()
+            if pendingActionNeutral == nil {
+                finalizeTakeover()
+            } else {
+                publishSnapshot()
+            }
             return
         }
 
@@ -646,16 +677,17 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func peripheralManagerIsReady(toUpdateSubscribers peripheral: CBPeripheralManager) {
-        guard callbackIsCurrent(peripheral) else { return }
+        guard callbackSourceIsCurrent(peripheral) else { return }
         managerReady()
     }
 
     func managerReady() {
-        guard started else { return }
+        guard started, !destructiveTransitionInProgress else { return }
         drain()
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
+        guard callbackSourceIsCurrent(peripheral) else { return }
         guard let role = roles[ObjectIdentifier(request.characteristic)] else {
             peripheral.respond(to: request, withResult: .requestNotSupported)
             return
@@ -674,6 +706,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
+        guard callbackSourceIsCurrent(peripheral) else { return }
         guard let first = requests.first else { return }
         var assembled: [CharacteristicRole: Data] = [:]
         var orderedRoles: [CharacteristicRole] = []
@@ -716,7 +749,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, willRestoreState dict: [String: Any]) {
-        guard callbackIsCurrent(peripheral) else { return }
+        guard callbackSourceIsCurrent(peripheral) else { return }
         if let restored = dict[CBPeripheralManagerRestoredStateServicesKey] as? [CBMutableService] {
             restore(
                 services: restored,
@@ -726,8 +759,8 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func restore(services: [CBMutableService], advertisementData: [String: Any]? = nil) {
-        guard started else { return }
-        neutralizeHeldInputsBeforeDestructiveTransition()
+        guard started, let canNotify = beginDestructiveTransition() else { return }
+        neutralizeHeldInputsBeforeDestructiveTransition(canNotify: canNotify)
         increment(&databaseGeneration)
         increment(&connectionEpoch)
         expectedServiceAdd = nil
@@ -740,6 +773,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
             databaseOrigin = .none
             appendJournal(.restorationDiscarded)
             publishSnapshot()
+            endDestructiveTransition()
             if managerState == .poweredOn, let manager { beginInstall(on: manager) }
             return
         }
@@ -748,6 +782,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         databaseOrigin = .restored
         appendJournal(.restorationAdopted)
         publishSnapshot()
+        endDestructiveTransition()
         #if !targetEnvironment(simulator)
         for characteristic in characteristics.values {
             for central in characteristic.subscribedCentrals ?? [] {
@@ -759,19 +794,19 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func writeControlPoint(_ byte: UInt8) {
-        guard started else { return }
+        guard started, !destructiveTransitionInProgress else { return }
         guard byte <= 1 else { return }
         applyWrite(byte, to: .controlPoint)
     }
 
     func writeProtocolMode(_ byte: UInt8) {
-        guard started else { return }
+        guard started, !destructiveTransitionInProgress else { return }
         guard byte <= 1 else { return }
         applyWrite(byte, to: .protocolMode)
     }
 
     func batteryChanged(_ byte: UInt8) {
-        guard started else { return }
+        guard started, !destructiveTransitionInProgress else { return }
         logicalValues[.battery] = Data([byte])
         guard notificationsAllowed else { return }
         for centralID in subscriptions.keys.sorted(by: { $0.uuidString < $1.uuidString }) {
@@ -782,15 +817,27 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     private var currentMouseRole: CharacteristicRole { mode == .report ? .mouse : .bootMouse }
     private var currentKeyboardRole: CharacteristicRole { mode == .report ? .keyboardInput : .bootKeyboardInput }
     private var notificationsAllowed: Bool {
-        started && applicationActive && targetRequestedActive && managerState == .poweredOn && databasePhase == .ready
+        started && !destructiveTransitionInProgress && applicationActive && targetRequestedActive && managerState == .poweredOn && databasePhase == .ready
     }
 
     private func uuid(_ value: String) -> CBUUID { CBUUID(string: value) }
 
-    private func callbackIsCurrent(_ peripheral: CBPeripheralManager) -> Bool {
-        guard started, let manager else { return false }
+    func callbackSourceIsCurrent(_ peripheral: CBPeripheralManager) -> Bool {
+        guard started, !destructiveTransitionInProgress, let manager else { return false }
         guard let source = manager.callbackSource else { return true }
         return source === peripheral
+    }
+
+    private func beginDestructiveTransition() -> Bool? {
+        guard !destructiveTransitionInProgress else { return nil }
+        let canNotify = notificationsAllowed
+        destructiveTransitionInProgress = true
+        return canNotify
+    }
+
+    private func endDestructiveTransition() {
+        precondition(destructiveTransitionInProgress)
+        destructiveTransitionInProgress = false
     }
 
     private func requestAdvertising() {
@@ -814,13 +861,14 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     private func beginInstall(on peripheral: any PeripheralManaging) {
-        neutralizeHeldInputsBeforeDestructiveTransition()
+        guard started, let canNotify = beginDestructiveTransition() else { return }
+        databasePhase = .installing
+        neutralizeHeldInputsBeforeDestructiveTransition(canNotify: canNotify)
         peripheral.stopAdvertising()
         peripheral.removeAllServices()
         isAdvertising = false
         advertisingRequestGeneration = nil
         advanceDatabaseAndEpoch()
-        databasePhase = .installing
         databaseOrigin = .none
         expectedServiceAdd = nil
         purgeConnectionState(clearSubscriptions: true)
@@ -861,21 +909,25 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
             identity: ObjectIdentifier(batteryService)
         )
         publishSnapshot()
+        endDestructiveTransition()
         peripheral.add(batteryService)
     }
 
     private func rejectDatabase(error: Error) {
+        guard started, let canNotify = beginDestructiveTransition() else { return }
+        databasePhase = .rejected
+        neutralizeHeldInputsBeforeDestructiveTransition(canNotify: canNotify)
         manager?.stopAdvertising()
         manager?.removeAllServices()
         isAdvertising = false
         advertisingRequestGeneration = nil
         advanceDatabaseAndEpoch()
-        databasePhase = .rejected
         databaseOrigin = .none
         expectedServiceAdd = nil
         purgeConnectionState(clearSubscriptions: true)
         appendJournal(.databaseRejected)
         publishSnapshot()
+        endDestructiveTransition()
     }
 
     private func makeCharacteristic(
@@ -1030,6 +1082,19 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     private func drain() {
+        if isDraining {
+            drainRequested = true
+            return
+        }
+        isDraining = true
+        drainRequested = false
+        defer {
+            isDraining = false
+            if drainRequested {
+                drainRequested = false
+                drain()
+            }
+        }
         guard actionBarrier == nil, notificationsAllowed, let manager else { return }
         while let report = queue.first {
             guard stampIsCurrent(report.target.stamp, centralID: report.target.centralID, role: report.target.role) else {
@@ -1094,7 +1159,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     private func sendRequiredNeutral(_ data: Data, target: ReportTarget) {
-        guard started else { return }
+        guard started, !destructiveTransitionInProgress else { return }
         guard actionBarrier == target.stamp else {
             appendJournal(.staleWorkDropped, role: target.role.publicRole, semantic: .requiredNeutral)
             return
@@ -1211,17 +1276,25 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         case .controlPoint:
             let active = byte == 1
             guard targetRequestedActive != active else { return }
-            if !active { neutralizeHeldInputsBeforeDestructiveTransition() }
-            targetRequestedActive = active
+            if active {
+                targetRequestedActive = true
+            } else {
+                guard let canNotify = beginDestructiveTransition() else { return }
+                targetRequestedActive = false
+                neutralizeHeldInputsBeforeDestructiveTransition(canNotify: canNotify)
+                endDestructiveTransition()
+            }
             appendJournal(active ? .resumed : .suspended, isActive: active)
             startConnectionEpoch(selecting: activeCentralID, preserveSubscriptions: true)
         case .protocolMode:
             let newMode: HIDProtocolMode = byte == 0 ? .boot : .report
             guard newMode != mode else { return }
-            neutralizeHeldInputsBeforeDestructiveTransition()
+            guard let canNotify = beginDestructiveTransition() else { return }
             mode = newMode
+            neutralizeHeldInputsBeforeDestructiveTransition(canNotify: canNotify)
             let selected = activeCentralID.flatMap { subscriptions[$0]?[currentMouseRole] != nil ? $0 : nil }
                 ?? mostRecentCentralSubscribed(to: currentMouseRole)
+            endDestructiveTransition()
             appendJournal(.modeChanged, protocolMode: mode)
             startConnectionEpoch(selecting: selected, preserveSubscriptions: true)
         case .keyboardOutput:
@@ -1233,14 +1306,14 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         }
     }
 
-    private func neutralizeHeldInputsBeforeDestructiveTransition() {
-        releaseActionBeforeDestructiveTransition()
-        releaseDragBeforeDestructiveTransition()
+    private func neutralizeHeldInputsBeforeDestructiveTransition(canNotify: Bool) {
+        releaseActionBeforeDestructiveTransition(canNotify: canNotify)
+        releaseDragBeforeDestructiveTransition(canNotify: canNotify)
     }
 
-    private func releaseActionBeforeDestructiveTransition() {
+    private func releaseActionBeforeDestructiveTransition(canNotify: Bool) {
         guard let pending = pendingActionNeutral else { return }
-        if notificationsAllowed,
+        if canNotify,
            stampIsCurrent(
                pending.target.stamp,
                centralID: pending.target.centralID,
@@ -1260,9 +1333,9 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         queue.removeAll { $0.semantic == .requiredNeutral }
     }
 
-    private func releaseDragBeforeDestructiveTransition() {
+    private func releaseDragBeforeDestructiveTransition(canNotify: Bool) {
         guard let origin = dragOrigin else { return }
-        if notificationsAllowed,
+        if canNotify,
            stampIsCurrent(origin.target.stamp, centralID: origin.target.centralID, role: origin.target.role),
            let manager {
             _ = manager.notify(

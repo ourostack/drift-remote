@@ -125,6 +125,10 @@ struct RemoteSession: Equatable {
                 kind = .preparing
                 title = "Preparing remote"
                 detail = "Setting up Bluetooth on this device."
+            } else if !snapshot.hasActiveCentral, !snapshot.isAdvertising {
+                kind = .preparing
+                title = "Preparing remote"
+                detail = "Starting the Bluetooth remote. Keep Drift open."
             } else if snapshot.targetControl == .suspended, snapshot.hasActiveCentral {
                 kind = .targetSleeping
                 title = "Target paused the remote"
