@@ -1339,6 +1339,20 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(controller.latestSnapshot.databasePhase, .installing)
     }
 
+    func testStartOwnsManagerBeforePublishedSnapshotCanReentrantlyStopController() {
+        let manager = FakePeripheralManager()
+        let controller = HIDPeripheralController(managerFactory: { _ in manager })
+        let recorder = PeripheralSnapshotRecorder()
+        recorder.onSnapshot = { [weak controller] in controller?.stop() }
+        controller.delegate = recorder
+
+        controller.start()
+
+        XCTAssertEqual(manager.stopAdvertisingCount, 1)
+        XCTAssertEqual(manager.removeAllServicesCount, 1)
+        XCTAssertEqual(controller.diagnosticJournal.last?.label, .controllerStopped)
+    }
+
     func testSupersededSystemManagerRestorationCallbackIsIgnoredAfterRestart() {
         var systemManagers: [CBPeripheralManager] = []
         let controller = HIDPeripheralController(managerFactory: { _ in
@@ -1454,9 +1468,11 @@ private final class FakePeripheralManager: PeripheralManaging {
 @MainActor
 private final class PeripheralSnapshotRecorder: HIDPeripheralControllerDelegate {
     var snapshots: [HIDConnectionSnapshotV1] = []
+    var onSnapshot: (() -> Void)?
 
     func peripheralController(_ controller: any HIDPeripheralEventSource, didPublish snapshot: HIDConnectionSnapshotV1) {
         snapshots.append(snapshot)
+        onSnapshot?()
     }
 }
 
