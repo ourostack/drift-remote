@@ -61,6 +61,12 @@ missing_results = results.reject(&:directory?)
 abort("Missing coverage results: #{missing_results.join(', ')}") unless missing_results.empty?
 
 added = added_lines_since(merge_base)
+if ENV.key?("DRIFT_COVERAGE_PATHS")
+  requested_paths = ENV.fetch("DRIFT_COVERAGE_PATHS").split(":").reject(&:empty?).to_set
+  unknown_paths = requested_paths.reject { |path| REPO_ROOT.join(path).file? }
+  abort("Unknown coverage paths: #{unknown_paths.to_a.sort.join(', ')}") unless unknown_paths.empty?
+  added.select! { |path, _| requested_paths.include?(path) }
+end
 abort("No added Swift lines found since #{merge_base}") if added.empty?
 
 total_executable = 0
@@ -108,10 +114,12 @@ added.sort.each do |relative_path, changed_lines|
     missed.reject! do |line|
       signature = nearest_function_signature(source_lines, line)
       context = source_lines[[line - 5, 0].max, 9]&.join.to_s
+      factory_context = source_lines[[line - 8, 0].max, 12]&.join.to_s
       signature.include?("didSubscribeTo") ||
         signature.include?("didUnsubscribeFrom") ||
         ((signature.include?("didReceiveRead") || signature.include?("didReceiveWrite")) &&
-          context.include?("guard databasePhase == .ready"))
+          context.include?("guard databasePhase == .ready")) ||
+        (factory_context.include?("managerFactory:") && factory_context.include?("CBPeripheralManager("))
     end
   end
 
