@@ -188,6 +188,48 @@ final class PhysicalTestReportTests: XCTestCase {
         XCTAssertEqual(store.load().adapterTV.count, 160)
     }
 
+    func testCanonicalJSONPinsLockedSemanticFieldOrderAndEveryEnumRoundTrips() throws {
+        var representative = PhysicalTestReportV1(
+            controllerClass: .ipad,
+            controllerOS: .init(major: 26, minor: 5, patch: 0)
+        )
+        representative.targetClass = .iphone
+        representative.targetOS = .version(.init(major: 26, minor: 4, patch: 1))
+        representative.accountCorrelation = .different
+        representative.association = .fresh
+        representative.connect = .worked
+        representative.reconnect = .failed
+        representative.interruptionRecovery = .unknown
+        representative.videoLaunch = .worked
+        representative.playback = .failed
+        representative.sleepWake = .unknown
+        representative.videoApp = "Safari"
+        representative.adapterTV = "USB-C adapter / hotel TV"
+        let expected = #"{"schemaVersion":1,"controllerClass":"ipad","controllerOS":{"major":26,"minor":5,"patch":0},"targetClass":"iphone","targetOS":{"kind":"version","major":26,"minor":4,"patch":1},"accountCorrelation":"different","association":"fresh","connect":"worked","reconnect":"failed","interruptionRecovery":"unknown","videoLaunch":"worked","playback":"failed","sleepWake":"unknown","videoApp":"Safari","adapterTV":"USB-C adapter / hotel TV"}"#
+
+        XCTAssertEqual(String(decoding: try representative.canonicalJSONData(), as: UTF8.self), expected)
+
+        var second = PhysicalTestReportV1(controllerClass: .iphone, controllerOS: .init(major: 1, minor: 2, patch: 3))
+        second.targetClass = .ipad
+        second.accountCorrelation = .same
+        second.association = .returning
+        var third = PhysicalTestReportV1(controllerClass: .iphone, controllerOS: .init(major: 0, minor: 0, patch: 0))
+        third.targetClass = .unknown
+        third.targetOS = .unknown
+        third.accountCorrelation = .unknown
+        third.association = .unknown
+
+        for report in [representative, second, third] {
+            let bytes = try report.canonicalJSONData()
+            XCTAssertEqual(try JSONDecoder().decode(PhysicalTestReportV1.self, from: bytes), report.normalized())
+        }
+        XCTAssertEqual(Set([representative, second, third].map(\.controllerClass.rawValue)), Set(ControllerDeviceClass.allCases.map(\.rawValue)))
+        XCTAssertEqual(Set([representative, second, third].map(\.targetClass.rawValue)), Set(TargetDeviceClass.allCases.map(\.rawValue)))
+        XCTAssertEqual(Set([representative, second, third].map(\.accountCorrelation.rawValue)), Set(AccountCorrelation.allCases.map(\.rawValue)))
+        XCTAssertEqual(Set([representative, second, third].map(\.association.rawValue)), Set(AssociationKind.allCases.map(\.rawValue)))
+        XCTAssertEqual(Set(representative.workflowResults.map(\.rawValue)), Set(WorkflowResult.allCases.map(\.rawValue)))
+    }
+
     func testResetRemovesOnlyReportBlob() throws {
         let backend = MemoryPreferenceBackend(storage: [
             PhysicalTestReportStore.storageKey: Data([1]),
@@ -324,5 +366,70 @@ final class AutomaticDiagnosticReportTests: XCTestCase {
         let decoded = try JSONDecoder().decode(LocalTestReportBundle.self, from: wholeData)
         XCTAssertEqual(decoded.userProvidedObservations.physical.videoApp, physical.videoApp)
         XCTAssertEqual(decoded.userProvidedObservations.physical.adapterTV, physical.adapterTV)
+    }
+
+    func testLiteralAutomaticBundleTextAndBothSharePayloadBytesAreFrozen() throws {
+        let snapshot = HIDConnectionSnapshotV1.testSnapshot()
+        let history = [
+            HIDDiagnosticEntry(
+                sequence: 2, elapsedDeciseconds: 1, connectionEpoch: 1, databaseGeneration: 1,
+                label: .staleWorkDropped, role: .reportMouse, managerState: .poweredOn,
+                protocolMode: .report, semantic: .motion, isActive: true, count: 7
+            ),
+            HIDDiagnosticEntry(
+                sequence: 1, elapsedDeciseconds: 0, connectionEpoch: 1, databaseGeneration: 1,
+                label: .controllerStarted, role: nil, managerState: nil,
+                protocolMode: nil, semantic: nil, isActive: nil, count: nil
+            )
+        ]
+        let automatic = AutomaticDiagnosticReportV1(
+            appVersion: "1.0", buildNumber: "3", controllerClass: .iphone,
+            controllerOS: .init(major: 26, minor: 4, patch: 1), snapshot: snapshot, history: history
+        )
+        let automaticJSON = #"{"appVersion":"1.0","buildNumber":"3","controllerClass":"iphone","controllerOS":{"major":26,"minor":4,"patch":1},"history":[{"connectionEpoch":1,"databaseGeneration":1,"elapsedDeciseconds":0,"label":"controllerStarted","sequence":1},{"connectionEpoch":1,"count":7,"databaseGeneration":1,"elapsedDeciseconds":1,"isActive":true,"label":"staleWorkDropped","managerState":"poweredOn","protocolMode":"report","role":"reportMouse","semantic":"motion","sequence":2}],"schemaVersion":1,"snapshot":{"acceptsUserInput":false,"activeSubscribedRoles":[],"anonymousCentralCount":0,"baselinePendingRoles":[],"capabilities":[],"connectionEpoch":1,"databaseGeneration":1,"databaseOrigin":"installed","databasePhase":"ready","hasActiveCentral":false,"isAdvertising":true,"managerState":"poweredOn","protocolMode":"report","schemaVersion":1,"sequence":1,"targetControl":"active"}}"#
+        XCTAssertEqual(String(decoding: try automatic.canonicalJSONData(), as: UTF8.self), automaticJSON)
+
+        let physical = PhysicalTestReportV1(
+            controllerClass: .iphone,
+            controllerOS: .init(major: 26, minor: 4, patch: 1)
+        )
+        let compatibility = Dictionary(
+            uniqueKeysWithValues: CompatibilityCheck.allCases.map { ($0, CompatibilityResult.unverified) }
+        )
+        let bundle = LocalTestReportBundle(physical: physical, compatibility: compatibility, automatic: automatic)
+        let physicalJSON = #"{"schemaVersion":1,"controllerClass":"iphone","controllerOS":{"major":26,"minor":4,"patch":1},"targetClass":"unknown","targetOS":{"kind":"unknown"},"accountCorrelation":"unknown","association":"unknown","connect":"unknown","reconnect":"unknown","interruptionRecovery":"unknown","videoLaunch":"unknown","playback":"unknown","sleepWake":"unknown","videoApp":"","adapterTV":""}"#
+        let compatibilityJSON = #"[{"check":"pointer","result":"unverified"},{"check":"click","result":"unverified"},{"check":"drag","result":"unverified"},{"check":"scroll","result":"unverified"},{"check":"back","result":"unverified"},{"check":"home","result":"unverified"},{"check":"playPause","result":"unverified"}]"#
+        let bundleJSON = "{\"schemaVersion\":1,\"userProvidedObservations\":{\"physical\":\(physicalJSON),\"compatibility\":\(compatibilityJSON)},\"automaticDiagnostics\":\(automaticJSON)}"
+        let text = """
+        DRIFT REMOTE TEST REPORT
+
+        USER-PROVIDED OBSERVATIONS
+        \(physicalJSON)
+
+        COMPATIBILITY RESULTS
+        pointer: unverified
+        click: unverified
+        drag: unverified
+        scroll: unverified
+        back: unverified
+        home: unverified
+        playPause: unverified
+
+        AUTOMATIC DIAGNOSTICS
+        \(automaticJSON)
+        """
+        let expectedJSONData = Data(bundleJSON.utf8)
+        let expectedTextData = Data(text.utf8)
+
+        XCTAssertEqual(try bundle.jsonData(), expectedJSONData)
+        XCTAssertEqual(try bundle.textData(), expectedTextData)
+        XCTAssertEqual(
+            try bundle.shareItem(format: .json),
+            LocalReportShareItem(filename: "Drift-Remote-Test-Report.json", data: expectedJSONData)
+        )
+        XCTAssertEqual(
+            try bundle.shareItem(format: .text),
+            LocalReportShareItem(filename: "Drift-Remote-Test-Report.txt", data: expectedTextData)
+        )
     }
 }
