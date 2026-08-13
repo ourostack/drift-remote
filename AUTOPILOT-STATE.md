@@ -11,15 +11,15 @@
 
 ## Current item
 
-- Objective: ship the first post-TestFlight input fixes through internal TestFlight.
-- Branch: `root/post-testflight-input-fixes` from fresh `origin/main` at `b0d7aad`.
+- Objective: shipped the first post-TestFlight input fixes through internal TestFlight.
+- Source: PR #2 merged to `origin/main` at `b557986`.
 - Planning: `$DESK/drift-remote/post-testflight-input-fixes/drift-remote/2026-08-13-post-int-smoke-fixes/planning.md`.
-- Gate: PR #2 is open at head `999f400`; CI is green and pre-merge sanity converged with only this state-only SHA correction.
-- Evidence: cold review converged after one MAJOR restoration fix. The exact tree passes 57/57 unit and 12/12 UI tests on each pinned simulator, 600/600 added executable lines are covered, Debug/Release device builds succeed with no app-target warning, all 22 current screenshots were inspected, and the fresh visual gate is `SHIP` with no BLOCKER/MAJOR finding.
+- Gate: terminal. CI, cold implementation review, exact-head pre-merge review, merge, signed merged-main archive, App Store validation, upload, processing, internal-group attachment, tester entitlement, and metadata read-back all passed.
+- Evidence: build 2 is `VALID`, `IN_BETA_TESTING`, unexpired, non-encrypted, and explicitly related to `Drift Remote Internal`; the existing tester state is `INSTALLED` with exact app/group entitlement. The merged tree passes 57/57 unit and 12/12 UI tests on each pinned simulator, 600/600 added executable lines are covered, device builds and signed archive succeed, and the 22-image visual gate is `SHIP` with no BLOCKER/MAJOR finding.
 
 ## Next action
 
-- Merge PR #2 at its exact current head after this state-only correction passes CI.
+- Ari can install version 1.0 build 2 from TestFlight and physically retest automatic connection, Home, and hold-to-drag on the iPhone→iPad setup.
 
 ## Rules during autopilot
 
@@ -36,15 +36,18 @@ Read this file, the planning/doing docs above, and the active task card. Then fe
 
 ## Terminal evidence
 
-- Implementation verification complete; cold review, merge, publication, and consuming-surface verification remain pending.
+- PR #2: merged at `b557986` after green CI and converged exact-head review.
+- App Store Connect: version 1.0 build 2 is `VALID`, `IN_BETA_TESTING`, and attached to `Drift Remote Internal`; tester app/group entitlement is present.
+- Physical boundary: build 2 is available for retest; Home/drag remain pending hardware verdict and are not represented as physical successes.
 
 ## Continuation scan
 
 | candidate | classification | evidence | disposition |
 | --- | --- | --- | --- |
-| Cold candidate review and PR merge | ready | verified build-2 candidate | active current item |
-| Merged-main archive and TestFlight publication | blocked-by-sequence | requires reviewed merge | next after merge |
+| Build-2 implementation/review/merge | complete | PR #2 merged with green CI and converged review | terminal |
+| Merged-main archive and TestFlight publication | complete | Apple reports `VALID` and `IN_BETA_TESTING`; group/tester relationships verified | terminal |
+| Physical build-2 Home/drag retest | human-only follow-up | requires Ari's two physical devices | handoff, not autonomous continuation |
 
 ## Stop condition
 
-Not met: active ready work remains.
+Met: no ready in-scope autonomous work remains.
