@@ -84,13 +84,13 @@ final class PhysicalTestReportTests: XCTestCase {
         let backend = MemoryPreferenceBackend(storage: [PhysicalTestReportStore.storageKey: original])
         let store = PhysicalTestReportStore(
             backend: backend,
-            controllerContext: { .init(controllerClass: .iphone, controllerOS: .init(major: 26, minor: 4, patch: 1)) }
+            controllerContext: { .init(controllerClass: .iphone, controllerOS: .init(major: 26, minor: 4, patch: 1)) },
+            encoder: { _ in Data(repeating: 0, count: PhysicalTestReportStore.maximumEncodedBytes + 1) }
         )
         XCTAssertEqual(store.load().controllerClass, .iphone)
         XCTAssertEqual(backend.storage[PhysicalTestReportStore.storageKey] as? Data, original)
 
-        var report = PhysicalTestReportV1(controllerClass: .iphone, controllerOS: .init(major: 26, minor: 4, patch: 1))
-        report.videoApp = String(repeating: "🛫", count: 30_000)
+        let report = PhysicalTestReportV1(controllerClass: .iphone, controllerOS: .init(major: 26, minor: 4, patch: 1))
         XCTAssertThrowsError(try store.save(report))
         XCTAssertEqual(backend.storage[PhysicalTestReportStore.storageKey] as? Data, original)
     }

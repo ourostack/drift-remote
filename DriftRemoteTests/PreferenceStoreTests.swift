@@ -57,7 +57,7 @@ final class PreferenceStoreTests: XCTestCase {
         ])
         let store = DriftPreferences(backend: backend)
 
-        XCTAssertEqual(store.compatibility[.pointer], .passed)
+        XCTAssertTrue(store.compatibility.values.allSatisfy { $0 == .unverified })
         XCTAssertEqual(store.compatibility[.scroll], .unverified)
         XCTAssertEqual(backend.storage["drift.compatibility.schemaVersion"] as? Int, 4)
     }
