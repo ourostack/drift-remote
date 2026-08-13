@@ -83,6 +83,15 @@ final class RemoteCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.session.capabilities, [.pointer, .click, .drag, .back])
     }
 
+    func testWaitingSnapshotStartsTheExistingLookingTransition() {
+        let fake = FakePeripheralController()
+        let coordinator = makeCoordinator(fake: fake)
+
+        fake.emit(.testSnapshot())
+
+        XCTAssertEqual(coordinator.session.kind, .readyToPair)
+    }
+
     func testFixtureDragIsDeterministicAndCancellationResetsMotion() {
         var haptics: [RemoteHapticEvent] = []
         let coordinator = RemoteCoordinator(

@@ -113,6 +113,45 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(harness.manager.notifications.last?.centralID, second)
     }
 
+    func testPendingCandidateUnsubscribeKeepsOldCentralGatedUntilReleaseAndRebaseline() throws {
+        let harness = try makeHarness()
+        let first = UUID()
+        let candidate = UUID()
+        harness.controller.subscribe(centralID: first, characteristic: harness.reportMouse)
+        XCTAssertTrue(harness.controller.beginDrag())
+        harness.manager.notifications.removeAll()
+        harness.manager.acceptsNotifications = false
+
+        harness.controller.subscribe(centralID: candidate, characteristic: harness.reportMouse)
+        harness.controller.unsubscribe(centralID: candidate, characteristic: harness.reportMouse)
+
+        XCTAssertFalse(harness.controller.latestSnapshot.acceptsUserInput)
+        XCTAssertFalse(harness.controller.sendDragMotion(x: 2, y: 1))
+        XCTAssertFalse(harness.controller.sendMotion(x: 2, y: 1))
+
+        harness.manager.acceptsNotifications = true
+        harness.controller.managerReady()
+        XCTAssertEqual(harness.manager.notifications.map(\.centralID), [first, first])
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [
+            HIDReport.mouseNeutral.data, HIDReport.mouseNeutral.data
+        ])
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+    }
+
+    func testTakeoverWithoutDragSwitchesImmediatelyAndBaselinesCandidate() throws {
+        let harness = try makeHarness()
+        let first = UUID()
+        let second = UUID()
+        harness.controller.subscribe(centralID: first, characteristic: harness.reportMouse)
+        harness.manager.notifications.removeAll()
+
+        harness.controller.subscribe(centralID: second, characteristic: harness.reportMouse)
+
+        XCTAssertEqual(harness.manager.notifications.map(\.centralID), [second])
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [HIDReport.mouseNeutral.data])
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+    }
+
     func testOriginUnsubscribeNeutralizesLocallyAndAllowsFallback() throws {
         let harness = try makeHarness()
         let first = UUID()
@@ -181,6 +220,25 @@ final class HIDPeripheralControllerTests: XCTestCase {
 
             XCTAssertEqual(harness.manager.addedServices.count, priorAdds + 1)
         }
+    }
+
+    func testRestoredGraphOwnedBeforePoweredOnSurvivesPowerOnAndStartsFreshEpoch() throws {
+        let donor = try makeHarness()
+        let manager = FakePeripheralManager()
+        let controller = HIDPeripheralController(managerFactory: { _ in manager })
+        controller.start()
+        controller.restore(services: [donor.batteryService, donor.hidService])
+        let restoredEpoch = controller.latestSnapshot.connectionEpoch
+
+        controller.managerStateDidChange(.poweredOn)
+
+        XCTAssertEqual(controller.latestSnapshot.databasePhase, .ready)
+        XCTAssertEqual(controller.latestSnapshot.databaseOrigin, .restored)
+        XCTAssertGreaterThan(controller.latestSnapshot.connectionEpoch, restoredEpoch)
+        XCTAssertTrue(manager.addedServices.isEmpty)
+        XCTAssertEqual(manager.removeAllServicesCount, 0)
+        controller.stop()
+        donor.controller.stop()
     }
 
     func testRestorationReconstructsRepeatedReportRolesAndBaselines() async throws {
@@ -312,6 +370,34 @@ final class HIDPeripheralControllerTests: XCTestCase {
         harness.controller.managerStateDidChange(.poweredOn)
         XCTAssertEqual(harness.manager.addedServices.count, priorCount + 1)
         XCTAssertEqual(harness.manager.removeAllServicesCount, priorRemovals + 1)
+    }
+
+    func testResetNeutralizesAndBeginsANewGeneratedInstall() throws {
+        let harness = try makeHarness()
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        XCTAssertTrue(harness.controller.beginDrag())
+        harness.manager.notifications.removeAll()
+        let priorGeneration = harness.controller.latestSnapshot.databaseGeneration
+        let priorEpoch = harness.controller.latestSnapshot.connectionEpoch
+        let priorAdds = harness.manager.addedServices.count
+        let priorRemovals = harness.manager.removeAllServicesCount
+
+        harness.controller.reset()
+
+        XCTAssertEqual(harness.manager.notifications.last?.data, HIDReport.mouseNeutral.data)
+        XCTAssertEqual(harness.controller.latestSnapshot.databasePhase, .installing)
+        XCTAssertEqual(harness.controller.latestSnapshot.databaseOrigin, .none)
+        XCTAssertGreaterThan(harness.controller.latestSnapshot.databaseGeneration, priorGeneration)
+        XCTAssertGreaterThan(harness.controller.latestSnapshot.connectionEpoch, priorEpoch)
+        XCTAssertFalse(harness.controller.latestSnapshot.acceptsUserInput)
+        XCTAssertEqual(harness.manager.addedServices.count, priorAdds + 1)
+        XCTAssertEqual(harness.manager.removeAllServicesCount, priorRemovals + 2)
+
+        harness.controller.stop()
+        let stoppedEpoch = harness.controller.latestSnapshot.connectionEpoch
+        harness.controller.reset()
+        XCTAssertEqual(harness.controller.latestSnapshot.connectionEpoch, stoppedEpoch)
     }
 
     func testConstructibleCoreBluetoothDelegateBridgesForward() throws {
@@ -462,6 +548,38 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
     }
 
+    func testActiveKeyboardUnsubscribeStartsFreshMouseOnlyBaseline() throws {
+        let harness = try makeHarness()
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        harness.controller.subscribe(centralID: central, characteristic: harness.keyboard)
+        harness.manager.notifications.removeAll()
+        let priorEpoch = harness.controller.latestSnapshot.connectionEpoch
+
+        harness.controller.unsubscribe(centralID: central, characteristic: harness.keyboard)
+
+        XCTAssertGreaterThan(harness.controller.latestSnapshot.connectionEpoch, priorEpoch)
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [HIDReport.mouseNeutral.data])
+        XCTAssertEqual(harness.controller.latestSnapshot.capabilities, [.pointer, .click, .drag, .scroll])
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+    }
+
+    func testUnsubscribedBatteryDropsItsQueuedStaleUpdate() throws {
+        let harness = try makeHarness()
+        let central = UUID()
+        harness.manager.acceptsNotifications = false
+        harness.controller.subscribe(centralID: central, characteristic: harness.battery)
+        XCTAssertEqual(harness.controller.pendingReportCount, 1)
+
+        harness.controller.unsubscribe(centralID: central, characteristic: harness.battery)
+        harness.manager.acceptsNotifications = true
+        harness.controller.managerReady()
+
+        XCTAssertEqual(harness.controller.pendingReportCount, 0)
+        XCTAssertTrue(harness.manager.notifications.isEmpty)
+        XCTAssertEqual(harness.controller.diagnosticJournal.last?.label, .staleWorkDropped)
+    }
+
     func testDelayedNeutralCannotCrossModeEpoch() throws {
         let scheduler = ManualActionScheduler()
         let harness = try makeHarness(scheduler: scheduler)
@@ -549,6 +667,39 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertFalse(harness.controller.latestSnapshot.hasActiveCentral)
         XCTAssertFalse(harness.controller.latestSnapshot.acceptsUserInput)
         XCTAssertFalse(harness.controller.sendMotion(x: 1, y: 1))
+    }
+
+    func testReentrantUnsubscribeCannotLetAcceptedActionNeutralMutateNewEpoch() throws {
+        let scheduler = ManualActionScheduler()
+        let harness = try makeHarness(scheduler: scheduler)
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        harness.controller.subscribe(centralID: central, characteristic: harness.keyboard)
+        XCTAssertTrue(harness.controller.sendBack())
+        harness.manager.onAcceptedNotification = { [weak manager = harness.manager] _ in
+            manager?.onAcceptedNotification = nil
+            harness.controller.unsubscribe(centralID: central, characteristic: harness.keyboard)
+        }
+
+        scheduler.runAll()
+
+        XCTAssertFalse(harness.controller.latestSnapshot.activeSubscribedRoles.contains(.reportKeyboard))
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+        XCTAssertTrue(harness.controller.diagnosticJournal.contains {
+            $0.label == .staleWorkDropped && $0.semantic == .requiredNeutral
+        })
+    }
+
+    func testAcceptedBatterySubscriptionPublishesCurrentLogicalValue() throws {
+        let harness = try makeHarness()
+        let central = UUID()
+
+        harness.controller.batteryChanged(37)
+        harness.controller.subscribe(centralID: central, characteristic: harness.battery)
+
+        XCTAssertEqual(harness.manager.notifications.last?.centralID, central)
+        XCTAssertEqual(harness.manager.notifications.last?.data, Data([37]))
+        XCTAssertEqual(harness.controller.pendingReportCount, 0)
     }
 
     func testBootModeCapabilitiesNeverIncludeScrollOrConsumerActions() throws {

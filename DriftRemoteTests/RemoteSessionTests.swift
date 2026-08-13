@@ -72,6 +72,10 @@ final class RemoteSessionTests: XCTestCase {
             .permissionDenied
         )
         XCTAssertEqual(
+            RemoteSession(snapshot: .testSnapshot(managerState: .resetting), hadConnectedBefore: true).kind,
+            .resetting
+        )
+        XCTAssertEqual(
             RemoteSession(snapshot: .testSnapshot(databasePhase: .rejected), hadConnectedBefore: true).kind,
             .hidServiceRejected
         )
