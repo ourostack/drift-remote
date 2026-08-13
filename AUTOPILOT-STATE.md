@@ -2,52 +2,46 @@
 
 ## Exit condition
 
-- Home uses the standards-based Consumer AC Home report and the hold-to-drag interaction always sends a safe mouse-button release.
-- The no-dialog connection behavior is explained from source/spec evidence without attributing it to Apple Account sync.
-- All focused/full unit and UI tests, iPhone/iPad app-target builds, accessibility checks, screenshots, visual review, archive, and release checks are green with no app-target compiler warnings; expected Xcode no-AppIntents notices are recorded.
-- An independent cold review approves the code and visual evidence; the PR is merged and verified remotely.
-- Version 1.0 build 2 is processed, attached to `Drift Remote Internal`, and available in internal TestFlight.
-- Run-owned branch/worktree/release artifacts are clean and the continuation scan has no ready in-scope item.
+- Version 1.0 build 3 contains the reviewed epoch-safe Bluetooth state, anonymous local diagnostics and physical-test report, foreground connected-session keep-awake, and deterministic two-finger scrolling.
+- Focused/full unit and UI suites, diff coverage, warning-free Debug/Release builds, immutable visual/accessibility review, cold implementation review, CI, merge, signed archive, and App Store validation all pass.
+- Private Apple technical, Apple distribution-policy, and Bluetooth SIG guidance requests have a truthful submitted, human-auth-blocked, or unavailable record.
+- Build 3 is uploaded and attached only if written Apple and SIG guidance clears this exact developer-only internal stage. Otherwise a validated artifact is retained in `BLOCKED_WAITING_EXTERNAL` state without pretending delivery completed.
 
 ## Current item
 
-- Objective: shipped the first post-TestFlight input fixes through internal TestFlight.
-- Source: PR #2 merged to `origin/main` at `b557986`.
-- Planning: `$DESK/drift-remote/post-testflight-input-fixes/drift-remote/2026-08-13-post-int-smoke-fixes/planning.md`.
-- Gate: terminal. CI, cold implementation review, exact-head pre-merge review, both PR merges, signed merged-main archive, App Store validation, upload, processing, internal-group attachment, tester entitlement, metadata read-back, remote-main verification, and run-owned branch/worktree cleanup all passed.
-- Evidence: build 2 is `VALID`, `IN_BETA_TESTING`, unexpired, non-encrypted, and explicitly related to `Drift Remote Internal`; the existing tester state is `INSTALLED` with exact app/group entitlement. The merged tree passes 57/57 unit and 12/12 UI tests on each pinned simulator, 600/600 added executable lines are covered, device builds and signed archive succeed, and the 22-image visual gate is `SHIP` with no BLOCKER/MAJOR finding.
+- Objective: chain Drift Remote's build-3 reliability, diagnostics, scroll, launch-feasibility, review, merge, and conditional release roadmap.
+- Baseline: `origin/main` at `239f578`; version 1.0 build 2 remains `VALID` and `IN_BETA_TESTING` in `Drift Remote Internal`.
+- Branch/worktree: `root/roadmap-chain` in `/Users/arimendelow/Projects/drift-remote-roadmap-chain`.
+- Doing: `/Users/arimendelow/desk/drift-remote/roadmap-chain/drift-remote/2026-08-13-roadmap-chain/doing.md`.
+- Gate: Unit 0a baseline/standards continuity, followed by Unit 0b private authoritative guidance requests.
 
 ## Next action
 
-- Ari can install version 1.0 build 2 and physically retest automatic connection, Home, and hold-to-drag on the iPhone→iPad setup.
+- Commit and push this continuity/source record, record its exact SHA in Desk, then attempt the three no-spend private guidance channels before Unit 1a.
 
 ## Rules during autopilot
 
-- Preserve the free, local-only, no-account/no-network/no-tracking product boundary.
-- Use Consumer AC Home (`0x0223`), not proprietary Apple Globe/Fn emulation.
-- Hold for 0.4 seconds within 8 points to arm drag; one haptic confirms button-down; all termination paths send button-up.
-- Preserve version 1.0; increment only the internal build number to 2.
-- Physical HID success remains Ari's TestFlight verdict; never relabel simulator evidence as physical validation.
-- Human stops are limited to a genuinely human-only Apple credential/2FA action or an unrecoverable destructive shared-state action.
+- Preserve the free, local-only, no-account/no-network/no-tracking product boundary and the minimal main surface.
+- Treat Apple Account relationship only as self-attested physical-test metadata, never a mechanism or identifier.
+- Keep all automatic diagnostics anonymous, bounded, memory-only, and separate from bounded user-authored notes.
+- Do not create a Bluetooth SIG membership, accept new legal terms, consume a paid/limited Apple incident, post publicly, pay a fee, or invite another tester without Ari's explicit approval.
+- Do not add Device Information/PnP ID using an invented or borrowed vendor identity.
+- Development may reach a reviewed, merged, signed, validated build-3 artifact. Upload is fail-closed pending written Apple and SIG clearance recorded in `docs/distribution-feasibility.md`.
+- Physical Core Bluetooth, HDMI, TV, video-app, Home, drag, and scroll results remain Ari-owned evidence and are never inferred from simulator tests.
 
 ## Recovery
 
-Read this file, the planning/doing docs above, and the active task card. Then fetch `origin/main`, inspect `git status`, `gh pr list --repo arimendelow/drift-remote`, App Store Connect delivery state, and resume the exact current gate/unit.
+Read this file, the doing document above, `docs/distribution-feasibility.md`, and the active Desk task card. Then fetch `origin/main`, inspect product and Desk status, read any private guidance responses, and resume the first incomplete doing unit without widening distribution authority.
 
-## Terminal evidence
+## Current evidence
 
-- PR #2: merged at `b557986` after green CI and converged exact-head review.
-- State-only PR #3: merged at `1cd8019` after green CI, canonical state audit, and converged exact-head review.
-- App Store Connect: version 1.0 build 2 is `VALID`, `IN_BETA_TESTING`, and attached to `Drift Remote Internal`; tester app/group entitlement is present.
-- Physical boundary: build 2 is available for retest; Home/drag remain pending hardware verdict and are not represented as physical successes.
-- Cleanup: run-owned implementation/state/release worktrees and remote/local implementation/state branches were removed; canonical `main` equals `origin/main` and no run-owned open PR remains.
-
-## Continuation scan
-
-| candidate | classification | evidence | disposition |
-| --- | --- | --- | --- |
-| Physical build-2 Home/drag retest | hard exception | requires Ari's two physical devices and direct observation of the target | ready for Ari's TestFlight retest |
+- Baseline unit suite: 57/57 passed on each pinned iPhone and iPad simulator.
+- Baseline UI suite: 12/12 passed on each pinned iPhone and iPad simulator.
+- Baseline generic iOS Simulator Debug and generic iOS device Release builds pass without app-target warnings.
+- Build 1 physical evidence: automatic connection, pointer movement, and click worked on Ari's iPhone-to-iPad setup.
+- Build 2 physical evidence: Home and hold-to-drag remain pending retest.
+- Standards decision: HOGP 1.2 requires Device Information/PnP ID; Drift has no verified assigned vendor identity, and upload waits for authoritative Apple/SIG guidance.
 
 ## Stop condition
 
-Hard no: no ready autonomous product or closeout work remains; the physical retest is a human-only hard exception.
+Continue every safe autonomous unit. Stop only at a genuinely human-only authentication/physical-evidence boundary, an unauthorized legal/payment action, or the written-authority upload gate; preserve all completed work and the exact resumption trigger.
