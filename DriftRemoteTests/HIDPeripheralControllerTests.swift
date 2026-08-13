@@ -4,6 +4,17 @@ import XCTest
 
 @MainActor
 final class HIDPeripheralControllerTests: XCTestCase {
+    func testCoreBluetoothManagerAdapterHasSafeSimulatorBoundary() {
+        let manager = CBPeripheralManager(delegate: nil, queue: .main)
+        let characteristic = CBMutableCharacteristic(
+            type: CBUUID(string: HIDContract.reportUUID),
+            properties: [.notify],
+            value: nil,
+            permissions: []
+        )
+        XCTAssertFalse(manager.notify(Data([0]), characteristic: characteristic, centralID: UUID(), central: nil))
+    }
+
     func testReportModeDragPressMotionAndIdempotentRelease() throws {
         let harness = try makeHarness()
         let central = UUID()
@@ -66,6 +77,23 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertTrue(harness.controller.hasPendingDragRelease)
     }
 
+    func testDelayedActionNeutralCannotConsumeDragReleaseReservation() async throws {
+        let harness = try makeHarness()
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        harness.controller.subscribe(centralID: central, characteristic: harness.keyboard)
+        XCTAssertTrue(harness.controller.sendBack())
+        harness.manager.acceptsNotifications = false
+
+        XCTAssertTrue(harness.controller.beginDrag())
+        XCTAssertTrue((0..<54).allSatisfy { _ in harness.controller.sendBack() })
+        try await Task.sleep(for: .milliseconds(40))
+        XCTAssertEqual(harness.controller.pendingReportCount, 56)
+        XCTAssertTrue(harness.controller.endDrag())
+        XCTAssertTrue(harness.controller.hasPendingDragRelease)
+        XCTAssertEqual(harness.controller.pendingReportCount, 57)
+    }
+
     func testDragOriginBlocksCentralTakeoverUntilRelease() throws {
         let harness = try makeHarness()
         let first = UUID()
@@ -90,8 +118,8 @@ final class HIDPeripheralControllerTests: XCTestCase {
         let first = UUID()
         let second = UUID()
         harness.controller.subscribe(centralID: first, characteristic: harness.reportMouse)
-        harness.controller.subscribe(centralID: second, characteristic: harness.reportMouse)
         XCTAssertTrue(harness.controller.beginDrag())
+        harness.controller.subscribe(centralID: second, characteristic: harness.reportMouse)
         harness.controller.unsubscribe(centralID: first, characteristic: harness.reportMouse)
         XCTAssertFalse(harness.controller.endDrag())
 
@@ -141,7 +169,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertFalse(stopping.controller.endDrag())
     }
 
-    func testRestorationReconstructsRepeatedReportRolesAndBaselines() throws {
+    func testRestorationReconstructsRepeatedReportRolesAndBaselines() async throws {
         let harness = try makeHarness()
         let central = UUID()
         harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
@@ -158,7 +186,9 @@ final class HIDPeripheralControllerTests: XCTestCase {
         ])
         harness.manager.notifications.removeAll()
         XCTAssertTrue(harness.controller.sendBack())
+        try await Task.sleep(for: .milliseconds(40))
         XCTAssertTrue(harness.controller.sendHome())
+        try await Task.sleep(for: .milliseconds(40))
         XCTAssertTrue(harness.controller.sendPlayPause())
         XCTAssertTrue(harness.manager.notifications.contains { $0.characteristic === harness.keyboard && $0.data == HIDReport.escape.data })
         XCTAssertTrue(harness.manager.notifications.contains { $0.characteristic === harness.consumer && $0.data == HIDReport.home.data })

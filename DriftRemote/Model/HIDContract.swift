@@ -49,6 +49,7 @@ enum HIDContract {
 enum HIDReport: Equatable {
     case mouseNeutral
     case primaryClick
+    case mouseReport(buttons: UInt8, x: Int8, y: Int8)
     case mouse(x: Int8, y: Int8)
     case keyboardNeutral
     case escape
@@ -57,12 +58,14 @@ enum HIDReport: Equatable {
     case playPause
     case bootMouseNeutral
     case bootPrimaryClick
+    case bootMouseReport(buttons: UInt8, x: Int8, y: Int8)
 
     var data: Data {
         switch self {
         case .mouseNeutral: Data([0, 0, 0, 0])
         case .primaryClick: Data([1, 0, 0, 0])
-        case let .mouse(x, y): Data([0, UInt8(bitPattern: x), UInt8(bitPattern: y), 0])
+        case let .mouseReport(buttons, x, y): Data([buttons & 0x07, UInt8(bitPattern: x), UInt8(bitPattern: y), 0])
+        case let .mouse(x, y): HIDReport.mouseReport(buttons: 0, x: x, y: y).data
         case .keyboardNeutral: Data(repeating: 0, count: 8)
         case .escape: Data([0, 0, 0x29, 0, 0, 0, 0, 0])
         case .home: Data([0x23, 0x02])
@@ -70,6 +73,7 @@ enum HIDReport: Equatable {
         case .playPause: Data([0xCD, 0])
         case .bootMouseNeutral: Data([0, 0, 0])
         case .bootPrimaryClick: Data([1, 0, 0])
+        case let .bootMouseReport(buttons, x, y): Data([buttons & 0x07, UInt8(bitPattern: x), UInt8(bitPattern: y)])
         }
     }
 }
