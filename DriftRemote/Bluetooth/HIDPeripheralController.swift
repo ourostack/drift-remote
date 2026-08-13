@@ -553,7 +553,6 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         }
 
         if pendingTakeover?.centralID == centralID {
-            pendingTakeover = nil
             queue.removeAll { $0.target.centralID == centralID }
             publishSnapshot()
             return
@@ -845,17 +844,22 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     private func finalizeTakeover() {
-        guard let candidate = pendingTakeover?.centralID,
-              subscriptions[candidate]?[currentMouseRole] != nil else {
-            pendingTakeover = nil
+        guard let candidate = pendingTakeover?.centralID else {
             publishSnapshot()
             return
         }
         pendingTakeover = nil
         neutralizeDragLocally()
-        activeCentralID = candidate
-        appendJournal(.activeCentralChanged, isActive: true)
-        startConnectionEpoch(selecting: candidate, preserveSubscriptions: true)
+        let selected = if subscriptions[candidate]?[currentMouseRole] != nil {
+            candidate
+        } else if let activeCentralID, subscriptions[activeCentralID]?[currentMouseRole] != nil {
+            activeCentralID
+        } else {
+            mostRecentCentralSubscribed(to: currentMouseRole)
+        }
+        activeCentralID = selected
+        appendJournal(.activeCentralChanged, isActive: selected != nil)
+        startConnectionEpoch(selecting: selected, preserveSubscriptions: true)
     }
 
     private func mostRecentCentralSubscribed(to role: CharacteristicRole) -> UUID? {
