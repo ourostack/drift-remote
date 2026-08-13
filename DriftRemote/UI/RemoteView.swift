@@ -122,7 +122,7 @@ private struct StatusHeader: View {
                     .overlay(Circle().stroke(DriftStyle.stroke, lineWidth: 1))
             }
             .accessibilityIdentifier("remote.help")
-            .accessibilityLabel("Pairing help")
+            .accessibilityLabel("Connection help")
         }
     }
 }
@@ -377,7 +377,7 @@ private struct RemoteControlButton: View {
     private var accessibilityHint: String {
         switch action {
         case .back: "Sends Escape to the other device."
-        case .home: "Sends Command H to the other device."
+        case .home: "Sends the standard Home command to the other device."
         case .playPause: "Sends the standard play pause command."
         case .click: "Clicks on the other device."
         }

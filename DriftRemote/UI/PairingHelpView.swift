@@ -25,8 +25,8 @@ struct PairingHelpView: View {
 
                     VStack(spacing: 16) {
                         PairingStep(number: 1, text: "Keep Drift open on this device.")
-                        PairingStep(number: 2, text: "On the \(target.label) you want to control, open Settings › Bluetooth.")
-                        PairingStep(number: 3, text: "Choose Drift Remote, then return to your video app.")
+                        PairingStep(number: 2, text: "Wake and unlock the \(target.label) you want to control. Drift may connect automatically.")
+                        PairingStep(number: 3, text: "If it doesn’t, open Settings › Bluetooth there and choose Drift Remote.")
                     }
 
                     Divider().overlay(DriftStyle.stroke)
@@ -34,7 +34,7 @@ struct PairingHelpView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Still not connecting?")
                             .font(.system(size: 17, weight: .semibold, design: .rounded))
-                        Text("On the other device, forget Drift Remote in Bluetooth settings. Turn Bluetooth off and back on, reopen Drift here, then pair again.")
+                        Text("Wake the other device and reopen Drift. If it still doesn’t connect, forget Drift Remote in Bluetooth Settings, toggle Bluetooth, then try again.")
                             .font(.system(size: 16, design: .rounded))
                             .foregroundStyle(DriftStyle.textSecondary)
                     }
@@ -49,7 +49,7 @@ struct PairingHelpView: View {
             }
             .background(DriftStyle.background)
             .foregroundStyle(DriftStyle.textPrimary)
-            .navigationTitle("Pair another device")
+            .navigationTitle("Connect another device")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

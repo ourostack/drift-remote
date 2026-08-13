@@ -64,7 +64,7 @@ struct RemoteSession: Equatable {
         return RemoteSession(
             kind: .connected,
             title: "Connected",
-            detail: "Glide to move. Tap to click.",
+            detail: "Glide to move. Tap to click. Hold to drag.",
             capabilities: capabilities,
             protocolMode: mode,
             fixtureName: fixtureName
@@ -78,7 +78,7 @@ struct RemoteSession: Equatable {
         case "preparing":
             .init(kind: .preparing, title: "Preparing remote", detail: "Setting up Bluetooth on this device.", fixtureName: name)
         case "readyToPair":
-            .init(kind: .readyToPair, title: "Ready to pair", detail: "On the other device, open Settings › Bluetooth and choose Drift Remote.", fixtureName: name)
+            .init(kind: .readyToPair, title: "Ready to connect", detail: "Keep Drift open. Your other device may connect automatically.", fixtureName: name)
         case "connected", "compatibilityMixed":
             connected(keyboard: true, consumer: true, mode: .report, fixtureName: name)
         case "connectedMouseOnly":
@@ -92,7 +92,7 @@ struct RemoteSession: Equatable {
         case "disconnected", "pairingHelp":
             .init(kind: .looking, title: "Looking for your device", detail: "Wake the other device and keep Drift open.", fixtureName: name)
         case "lookingLonger":
-            .init(kind: .lookingLonger, title: "Still looking", detail: "Open Pairing Help to reconnect or pair again.", fixtureName: name)
+            .init(kind: .lookingLonger, title: "Still looking", detail: "Open Connection Help if you need the Bluetooth Settings fallback.", fixtureName: name)
         case "bluetoothOff":
             .init(kind: .bluetoothOff, title: "Bluetooth is off", detail: "Turn it on in Settings to use Drift.", fixtureName: name)
         case "permissionDenied":
