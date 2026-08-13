@@ -38,6 +38,7 @@ final class RemoteCoordinator: ObservableObject {
     private var peripheral: (any HIDPeripheralControlling)?
     private let peripheralFactory: @MainActor () -> any HIDPeripheralControlling
     private let haptic: (RemoteHapticEvent) -> Void
+    private let idleTimerOwner: IdleTimerPolicyOwner
     private var lookupTask: Task<Void, Never>?
     private var pointerEngine = PointerEngine()
     private var dragActive = false
@@ -48,11 +49,13 @@ final class RemoteCoordinator: ObservableObject {
         preferences: DriftPreferences = DriftPreferences(),
         fixtureName: String? = RemoteCoordinator.launchFixture,
         peripheralFactory: @escaping @MainActor () -> any HIDPeripheralControlling = { HIDPeripheralController() },
-        haptic: ((RemoteHapticEvent) -> Void)? = nil
+        haptic: ((RemoteHapticEvent) -> Void)? = nil,
+        idleTimerOwner: IdleTimerPolicyOwner = IdleTimerPolicyOwner()
     ) {
         self.preferences = preferences
         self.peripheralFactory = peripheralFactory
         self.haptic = haptic ?? Haptics.play
+        self.idleTimerOwner = idleTimerOwner
         self.selectedTarget = Self.launchTarget ?? preferences.selectedTarget
         self.compatibility = preferences.compatibility
 
@@ -73,6 +76,10 @@ final class RemoteCoordinator: ObservableObject {
 
     var opensPairingHelpInitially: Bool { session.fixtureName == "pairingHelp" }
     var opensCompatibilityInitially: Bool { session.fixtureName == "compatibilityMixed" }
+
+    func viewAppeared() {}
+    func viewDisappeared() {}
+    func stop() {}
 
     func continuePermission() {
         guard !fixtureMode else {
