@@ -90,6 +90,8 @@ final class RemoteCoordinator: ObservableObject {
         }
     }
 
+    func sendScroll(_ detents: Int8) {}
+
     func beginDrag() -> Bool {
         guard session.availability(for: .drag) == .available, !dragActive else { return false }
         #if DEBUG

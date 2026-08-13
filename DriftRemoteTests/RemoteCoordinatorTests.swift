@@ -66,6 +66,19 @@ final class RemoteCoordinatorTests: XCTestCase {
         XCTAssertEqual(fake.endDragCount, 1)
     }
 
+    func testScrollRoutesOnlyWhileTheCanonicalSessionAdvertisesScroll() {
+        let fake = FakePeripheralController()
+        let coordinator = makeCoordinator(fake: fake)
+        fake.emitConnected(capabilities: [.pointer, .click, .drag, .scroll])
+
+        coordinator.sendScroll(2)
+        XCTAssertEqual(fake.scrollDetents, [2])
+
+        fake.emitConnected(capabilities: [.pointer, .click, .drag])
+        coordinator.sendScroll(-1)
+        XCTAssertEqual(fake.scrollDetents, [2])
+    }
+
     func testForegroundResumesCanonicalTransportSnapshot() {
         let fake = FakePeripheralController()
         fake.resumeSnapshot = HIDConnectionSnapshotV1(
@@ -249,6 +262,7 @@ private final class FakePeripheralController: HIDPeripheralControlling {
     var acceptsDrag = true
     var beginDragCount = 0
     var dragMotion: [PointerPacket] = []
+    var scrollDetents: [Int8] = []
     var endDragCount = 0
     var lifecycleCalls: [Bool] = []
     var resumeSnapshot: HIDConnectionSnapshotV1?
@@ -260,7 +274,7 @@ private final class FakePeripheralController: HIDPeripheralControlling {
     func start() { startCount += 1 }
     func stop() { dragActive = false }
     func sendMotion(x: Int8, y: Int8) -> Bool { true }
-    func sendScroll(detents: Int8) -> Bool { true }
+    func sendScroll(detents: Int8) -> Bool { scrollDetents.append(detents); return true }
     func sendClick() -> Bool { actions.append(.click); return acceptsActions }
     func sendBack() -> Bool { actions.append(.back); return acceptsActions }
     func sendHome() -> Bool { actions.append(.home); return acceptsActions }
