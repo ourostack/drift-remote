@@ -14,12 +14,12 @@
 - Objective: ship the first post-TestFlight input fixes through internal TestFlight.
 - Branch: `root/post-testflight-input-fixes` from fresh `origin/main` at `b0d7aad`.
 - Planning: `$DESK/drift-remote/post-testflight-input-fixes/drift-remote/2026-08-13-post-int-smoke-fixes/planning.md`.
-- Gate: planning reviewer convergence pending.
-- Evidence: Ari's iPhone controlled a distinct iPad automatically; Home failed; drag was absent. Source marks HID reports encryption-required, Home currently sends Command-H, and motion always carries button byte zero.
+- Gate: reviewed doing document is `READY_FOR_EXECUTION`; Unit 0 baseline is complete and Unit 1a is active.
+- Evidence: planning converged after two rounds; doing scrutiny converged after granularity, validation, ambiguity, quality, and alternating tinfoil/stranger passes. The frozen baseline records 14/14 unit tests on each simulator and build 1 `VALID` in the exact internal group.
 
 ## Next action
 
-- Run the independent planning reviewer, address findings, convert the converged plan to a reviewed doing doc, then execute strict TDD.
+- Add and run the focused failing AC Home/capability tests for Unit 1a before changing production behavior.
 
 ## Rules during autopilot
 
