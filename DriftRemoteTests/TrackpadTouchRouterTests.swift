@@ -177,6 +177,23 @@ final class TrackpadTouchRouterTests: XCTestCase {
         XCTAssertEqual(router.process(frame(1.1, ended(4, 0, 0))), [.click])
     }
 
+    func testBrokenTransientPairCannotBecomeAReplacementScrollPair() {
+        var router = TrackpadTouchRouter()
+        XCTAssertEqual(router.process(frame(0, began(1, 0, 0))), [])
+        XCTAssertEqual(router.hold(at: 0.4), [.beginDrag])
+        router.resolveDragStart(accepted: true)
+
+        XCTAssertEqual(
+            router.process(frame(0.5, began(2, -1, 0), ended(2, -1, 0), began(3, 1, 0))),
+            [.endDrag]
+        )
+        XCTAssertEqual(router.process(frame(0.52, moved(1, -1, 12), moved(3, 1, 12))), [])
+        XCTAssertEqual(router.process(frame(0.54, ended(1, -1, 12), ended(3, 1, 12))), [])
+
+        XCTAssertEqual(router.process(frame(1, began(4, 0, 0))), [])
+        XCTAssertEqual(router.process(frame(1.1, ended(4, 0, 0))), [.click])
+    }
+
     func testExplicitCancellationReleasesAcceptedDragExactlyOnce() {
         var router = TrackpadTouchRouter()
         _ = router.process(frame(0, began(1, 0, 0)))
