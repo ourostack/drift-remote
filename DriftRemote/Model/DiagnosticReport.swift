@@ -70,8 +70,8 @@ struct LocalTestReportBundle: Equatable, Codable, Sendable {
     }
 
     func textData() throws -> Data {
-        let physicalJSON = try Self.utf8String(userProvidedObservations.physical.canonicalJSONData())
-        let automaticJSON = try Self.utf8String(automaticDiagnostics.canonicalJSONData())
+        let physicalJSON = Self.utf8String(try userProvidedObservations.physical.canonicalJSONData())
+        let automaticJSON = Self.utf8String(try automaticDiagnostics.canonicalJSONData())
         let compatibility = userProvidedObservations.compatibility
             .map { "\($0.check.rawValue): \($0.result.rawValue)" }
             .joined(separator: "\n")
@@ -99,11 +99,8 @@ struct LocalTestReportBundle: Equatable, Codable, Sendable {
         }
     }
 
-    private static func utf8String(_ data: Data) throws -> String {
-        guard let value = String(data: data, encoding: .utf8) else {
-            throw CocoaError(.fileReadInapplicableStringEncoding)
-        }
-        return value
+    private static func utf8String(_ data: Data) -> String {
+        String(decoding: data, as: UTF8.self)
     }
 }
 
