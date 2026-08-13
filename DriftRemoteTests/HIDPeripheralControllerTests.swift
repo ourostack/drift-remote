@@ -867,6 +867,50 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(harness.manager.removeAllServicesCount, priorRemovals)
     }
 
+    func testRejectedDatabaseForgetsEveryCharacteristicIdentity() throws {
+        let harness = try makeHarness()
+        harness.controller.reset()
+        let battery = try XCTUnwrap(harness.manager.addedServices.last)
+        harness.controller.serviceDidAdd(battery, error: nil)
+        let hid = try XCTUnwrap(harness.manager.addedServices.last)
+        let characteristics = try XCTUnwrap(hid.characteristics as? [CBMutableCharacteristic])
+        let staleMouse = try XCTUnwrap(characteristics.first { characteristic in
+            let descriptor = characteristic.descriptors?.first {
+                $0.uuid == CBUUID(string: HIDContract.reportReferenceUUID)
+            }
+            return (descriptor?.value as? Data)?.first == 1
+        })
+        harness.controller.serviceDidAdd(hid, error: NSError(domain: "test", code: 1))
+        let rejected = harness.controller.latestSnapshot
+
+        harness.controller.subscribe(centralID: UUID(), characteristic: staleMouse)
+
+        XCTAssertEqual(harness.controller.latestSnapshot, rejected)
+        XCTAssertEqual(harness.controller.latestSnapshot.databasePhase, .rejected)
+        XCTAssertFalse(harness.controller.latestSnapshot.hasActiveCentral)
+    }
+
+    func testMalformedPoweredOffRestorationDoesNotExposePartiallyValidatedRoles() throws {
+        let harness = try makeHarness()
+        let characteristics = try XCTUnwrap(harness.hidService.characteristics as? [CBMutableCharacteristic])
+        let finalCharacteristic = try XCTUnwrap(characteristics.last)
+        finalCharacteristic.descriptors = [
+            CBMutableDescriptor(
+                type: CBUUID(string: HIDContract.reportReferenceUUID),
+                value: Data([0x7F, 0x01])
+            )
+        ]
+        harness.controller.managerStateDidChange(.poweredOff)
+
+        harness.controller.restore(services: [harness.batteryService, harness.hidService])
+        let discarded = harness.controller.latestSnapshot
+        harness.controller.subscribe(centralID: UUID(), characteristic: harness.reportMouse)
+
+        XCTAssertEqual(harness.controller.latestSnapshot, discarded)
+        XCTAssertEqual(harness.controller.latestSnapshot.databasePhase, .absent)
+        XCTAssertFalse(harness.controller.latestSnapshot.hasActiveCentral)
+    }
+
     func testResetNeutralizesAndBeginsANewGeneratedInstall() throws {
         let harness = try makeHarness()
         let central = UUID()
@@ -1347,6 +1391,57 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertTrue(harness.controller.diagnosticJournal.contains {
             $0.label == .staleWorkDropped && $0.semantic == .requiredNeutral
         })
+    }
+
+    func testDeferredActiveMouseRemovalSelectsSubscribedFallbackAfterActionNeutral() throws {
+        let scheduler = ManualActionScheduler()
+        let harness = try makeHarness(scheduler: scheduler)
+        let fallback = UUID()
+        let active = UUID()
+        harness.controller.subscribe(centralID: fallback, characteristic: harness.reportMouse)
+        harness.controller.subscribe(centralID: active, characteristic: harness.reportMouse)
+        harness.controller.subscribe(centralID: active, characteristic: harness.keyboard)
+        XCTAssertTrue(harness.controller.sendBack())
+        harness.manager.notifications.removeAll()
+
+        harness.controller.unsubscribe(centralID: active, characteristic: harness.reportMouse)
+        scheduler.runAll()
+
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+        XCTAssertEqual(harness.controller.latestSnapshot.activeSubscribedRoles, [.reportMouse])
+        XCTAssertTrue(harness.controller.sendMotion(x: 2, y: -1))
+        XCTAssertEqual(harness.manager.notifications.last?.centralID, fallback)
+    }
+
+    func testStaleUnsubscribeFromPriorSameIdentifierConnectionCannotRemoveReplacement() throws {
+        let harness = try makeHarness()
+        let centralID = UUID()
+        let firstConnection = NSObject()
+        let replacementConnection = NSObject()
+        harness.controller.subscribe(
+            centralID: centralID,
+            connectionSource: firstConnection,
+            characteristic: harness.reportMouse
+        )
+        let firstEpoch = harness.controller.latestSnapshot.connectionEpoch
+        harness.manager.notifications.removeAll()
+
+        harness.controller.subscribe(
+            centralID: centralID,
+            connectionSource: replacementConnection,
+            characteristic: harness.reportMouse
+        )
+        XCTAssertGreaterThan(harness.controller.latestSnapshot.connectionEpoch, firstEpoch)
+        harness.controller.unsubscribe(
+            centralID: centralID,
+            connectionSource: firstConnection,
+            characteristic: harness.reportMouse
+        )
+
+        XCTAssertEqual(harness.controller.latestSnapshot.activeSubscribedRoles, [.reportMouse])
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+        XCTAssertTrue(harness.controller.sendMotion(x: 1, y: 1))
+        XCTAssertEqual(harness.manager.notifications.last?.centralID, centralID)
     }
 
     func testReentrantRoleRemovalDuringAcceptedNeutralCompletesPendingTakeover() throws {
