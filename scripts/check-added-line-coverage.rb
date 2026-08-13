@@ -54,20 +54,43 @@ end
 Dir.chdir(REPO_ROOT)
 base_ref = ENV.fetch("DRIFT_COVERAGE_BASE", "origin/main")
 merge_base = run!("git", "merge-base", base_ref, "HEAD").strip
+added = added_lines_since(merge_base)
+scope_name = ENV["DRIFT_COVERAGE_SCOPE"]
+explicit_paths = ENV["DRIFT_COVERAGE_PATHS"]
+abort("DRIFT_COVERAGE_SCOPE and DRIFT_COVERAGE_PATHS are mutually exclusive") if scope_name && explicit_paths
+
+requested_paths = if scope_name
+  abort("Invalid coverage scope: #{scope_name}") unless scope_name.match?(/\A[a-z0-9_-]+\z/)
+  manifest = REPO_ROOT.join("scripts", "coverage-scopes", "#{scope_name}.txt")
+  abort("Unknown coverage scope: #{scope_name}") unless manifest.file?
+  entries = manifest.readlines(chomp: true).map(&:strip).reject { |line| line.empty? || line.start_with?("#") }
+  abort("Empty coverage scope: #{scope_name}") if entries.empty?
+  abort("Duplicate paths in coverage scope: #{scope_name}") unless entries.uniq.length == entries.length
+  entries.to_set
+elsif explicit_paths
+  explicit_paths.split(":").reject(&:empty?).to_set
+end
+
+if requested_paths
+  unknown_paths = requested_paths.reject { |path| REPO_ROOT.join(path).file? }
+  abort("Unknown coverage paths: #{unknown_paths.to_a.sort.join(', ')}") unless unknown_paths.empty?
+  absent_paths = requested_paths - added.keys.to_set
+  abort("Coverage paths absent from diff: #{absent_paths.to_a.sort.join(', ')}") unless absent_paths.empty?
+  added.select! { |path, _| requested_paths.include?(path) }
+end
+abort("No added Swift lines found since #{merge_base}") if added.empty?
+
+if ENV["DRIFT_COVERAGE_VALIDATE_SCOPE_ONLY"] == "1"
+  label = scope_name || "explicit"
+  puts "PASS: coverage scope #{label} resolved #{added.length} changed paths"
+  exit
+end
+
 results = ENV.fetch("DRIFT_COVERAGE_RESULTS", DEFAULT_RESULTS.join(":"))
   .split(":")
   .map { |path| REPO_ROOT.join(path) }
 missing_results = results.reject(&:directory?)
 abort("Missing coverage results: #{missing_results.join(', ')}") unless missing_results.empty?
-
-added = added_lines_since(merge_base)
-if ENV.key?("DRIFT_COVERAGE_PATHS")
-  requested_paths = ENV.fetch("DRIFT_COVERAGE_PATHS").split(":").reject(&:empty?).to_set
-  unknown_paths = requested_paths.reject { |path| REPO_ROOT.join(path).file? }
-  abort("Unknown coverage paths: #{unknown_paths.to_a.sort.join(', ')}") unless unknown_paths.empty?
-  added.select! { |path, _| requested_paths.include?(path) }
-end
-abort("No added Swift lines found since #{merge_base}") if added.empty?
 
 total_executable = 0
 uncovered = []
