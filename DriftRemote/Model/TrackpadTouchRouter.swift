@@ -58,25 +58,42 @@ struct TrackpadTouchRouter {
         var phase: Phase = .candidate
     }
 
+    private struct FrameTopology {
+        var peakActiveTouchCount: Int
+        var firstTwoTouchIDs: Set<UInt64>?
+        var endedOrCancelledTouchIDs: Set<UInt64> = []
+
+        func preservesFinalPair(_ finalIDs: Set<UInt64>) -> Bool {
+            firstTwoTouchIDs == finalIDs && endedOrCancelledTouchIDs.isDisjoint(with: finalIDs)
+        }
+    }
+
     private var state: State = .idle
     private var activeTouches: [UInt64: CGPoint] = [:]
     private var oneTouchEngine = TrackpadInteractionEngine()
 
     mutating func process(_ frame: TrackpadTouchFrame) -> [TrackpadRouterIntent] {
-        var peakActiveTouchCount = activeTouches.count
+        var topology = FrameTopology(
+            peakActiveTouchCount: activeTouches.count,
+            firstTwoTouchIDs: activeTouches.count == 2 ? Set(activeTouches.keys) : nil
+        )
         for event in frame.events {
             switch event.phase {
             case .began, .moved:
                 activeTouches[event.id] = event.location
             case .ended, .cancelled:
                 activeTouches.removeValue(forKey: event.id)
+                topology.endedOrCancelledTouchIDs.insert(event.id)
             }
-            peakActiveTouchCount = max(peakActiveTouchCount, activeTouches.count)
+            topology.peakActiveTouchCount = max(topology.peakActiveTouchCount, activeTouches.count)
+            if topology.firstTwoTouchIDs == nil, activeTouches.count == 2 {
+                topology.firstTwoTouchIDs = Set(activeTouches.keys)
+            }
         }
 
         switch state {
         case .idle:
-            return beginCurrentSequence(at: frame.timestamp, peakActiveTouchCount: peakActiveTouchCount)
+            return beginCurrentSequence(at: frame.timestamp, topology: topology)
         case .suppressed:
             if activeTouches.isEmpty { state = .idle }
             return []
@@ -85,13 +102,13 @@ struct TrackpadTouchRouter {
                 id: id,
                 beganAt: beganAt,
                 frame: frame,
-                peakActiveTouchCount: peakActiveTouchCount
+                topology: topology
             )
         case let .two(twoTouchState):
             return processTwoTouches(
                 twoTouchState,
                 at: frame.timestamp,
-                peakActiveTouchCount: peakActiveTouchCount
+                topology: topology
             )
         }
     }
@@ -119,9 +136,10 @@ struct TrackpadTouchRouter {
 
     private mutating func beginCurrentSequence(
         at timestamp: TimeInterval,
-        peakActiveTouchCount: Int
+        topology: FrameTopology
     ) -> [TrackpadRouterIntent] {
-        if peakActiveTouchCount >= 3 || (peakActiveTouchCount >= 2 && activeTouches.count < 2) {
+        if topology.peakActiveTouchCount >= 3 ||
+            (topology.peakActiveTouchCount >= 2 && activeTouches.count < 2) {
             state = activeTouches.isEmpty ? .idle : .suppressed
             return []
         }
@@ -130,8 +148,16 @@ struct TrackpadTouchRouter {
         }
         if activeTouches.count == 1 {
             let touch = activeTouches.first!
+            guard !topology.endedOrCancelledTouchIDs.contains(touch.key) else {
+                state = .suppressed
+                return []
+            }
             oneTouchEngine.begin(at: touch.value)
             state = .one(id: touch.key, beganAt: timestamp)
+            return []
+        }
+        guard topology.preservesFinalPair(Set(activeTouches.keys)) else {
+            state = .suppressed
             return []
         }
         state = .two(makeTwoTouchState(at: timestamp))
@@ -142,14 +168,16 @@ struct TrackpadTouchRouter {
         id: UInt64,
         beganAt: TimeInterval,
         frame: TrackpadTouchFrame,
-        peakActiveTouchCount: Int
+        topology: FrameTopology
     ) -> [TrackpadRouterIntent] {
-        if peakActiveTouchCount >= 3 || (peakActiveTouchCount >= 2 && activeTouches.count < 2) {
+        if topology.peakActiveTouchCount >= 3 ||
+            (topology.peakActiveTouchCount >= 2 && activeTouches.count < 2) {
             let releases = map(oneTouchEngine.cancel())
             state = activeTouches.isEmpty ? .idle : .suppressed
             return releases
         }
-        if !activeTouches.isEmpty, activeTouches[id] == nil {
+        if !activeTouches.isEmpty,
+           activeTouches[id] == nil || topology.endedOrCancelledTouchIDs.contains(id) {
             let releases = map(oneTouchEngine.cancel())
             state = .suppressed
             return releases
@@ -166,6 +194,10 @@ struct TrackpadTouchRouter {
             return map(oneTouchEngine.move(to: location))
         }
         let releases = map(oneTouchEngine.cancel())
+        guard topology.preservesFinalPair(Set(activeTouches.keys)) else {
+            state = .suppressed
+            return releases
+        }
         state = .two(makeTwoTouchState(at: frame.timestamp))
         return releases
     }
@@ -173,14 +205,15 @@ struct TrackpadTouchRouter {
     private mutating func processTwoTouches(
         _ priorState: TwoTouchState,
         at timestamp: TimeInterval,
-        peakActiveTouchCount: Int
+        topology: FrameTopology
     ) -> [TrackpadRouterIntent] {
-        if peakActiveTouchCount >= 3 {
+        if topology.peakActiveTouchCount >= 3 {
             state = activeTouches.isEmpty ? .idle : .suppressed
             return []
         }
         guard activeTouches.count == 2,
-              Set(activeTouches.keys) == priorState.ids else {
+              Set(activeTouches.keys) == priorState.ids,
+              topology.preservesFinalPair(priorState.ids) else {
             state = activeTouches.isEmpty ? .idle : .suppressed
             return []
         }
