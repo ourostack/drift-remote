@@ -19,7 +19,7 @@
 
 ## Next action
 
-- Ari can install version 1.0 build 2 from TestFlight and physically retest automatic connection, Home, and hold-to-drag on the iPhone→iPad setup.
+- Complete the state-only PR, verify remote `main`, and remove run-owned branches/worktrees; after that closeout, Ari can install version 1.0 build 2 and physically retest automatic connection, Home, and hold-to-drag on the iPhone→iPad setup.
 
 ## Rules during autopilot
 
