@@ -84,6 +84,31 @@ final class RemoteSessionTests: XCTestCase {
             .preparing
         )
     }
+
+    func testReadyToPairRequiresObservedAdvertising() {
+        let notAdvertising = HIDConnectionSnapshotV1(
+            sequence: 1,
+            connectionEpoch: 1,
+            databaseGeneration: 1,
+            managerState: .poweredOn,
+            databasePhase: .ready,
+            databaseOrigin: .installed,
+            protocolMode: .report,
+            targetControl: .active,
+            isAdvertising: false,
+            anonymousCentralCount: 0,
+            hasActiveCentral: false,
+            activeSubscribedRoles: [],
+            baselinePendingRoles: [],
+            capabilities: [],
+            acceptsUserInput: false
+        )
+
+        let session = RemoteSession(snapshot: notAdvertising, hadConnectedBefore: false)
+        XCTAssertEqual(session.kind, .preparing)
+        XCTAssertEqual(session.title, "Preparing remote")
+        XCTAssertFalse(session.detail.localizedCaseInsensitiveContains("ready"))
+    }
 }
 
 extension HIDConnectionSnapshotV1 {

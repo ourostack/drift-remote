@@ -276,6 +276,84 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(harness.controller.latestSnapshot.capabilities, [.pointer, .click, .drag, .scroll])
     }
 
+    func testOldMouseLossCannotPurgePendingKeyboardNeutralDuringTakeover() throws {
+        let scheduler = ManualActionScheduler()
+        let harness = try makeHarness(scheduler: scheduler)
+        let first = UUID()
+        let second = UUID()
+        harness.controller.subscribe(centralID: first, characteristic: harness.reportMouse)
+        harness.controller.subscribe(centralID: first, characteristic: harness.keyboard)
+        harness.manager.notifications.removeAll()
+        XCTAssertTrue(harness.controller.sendBack())
+        harness.controller.subscribe(centralID: second, characteristic: harness.reportMouse)
+
+        harness.controller.unsubscribe(centralID: first, characteristic: harness.reportMouse)
+        scheduler.runAll()
+
+        XCTAssertEqual(harness.manager.notifications.map(\.centralID), [first, first, second])
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [
+            HIDReport.escape.data, HIDReport.keyboardNeutral.data, HIDReport.mouseNeutral.data
+        ])
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+    }
+
+    func testSynchronousReadyReentryCannotReplayAcceptedMotion() throws {
+        let harness = try makeHarness()
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        harness.manager.notifications.removeAll()
+        harness.manager.acceptsNotifications = false
+        XCTAssertTrue(harness.controller.sendMotion(x: 3, y: -2))
+        harness.manager.acceptsNotifications = true
+        harness.manager.onAcceptedNotification = { [weak manager = harness.manager] notification in
+            guard notification.data == HIDReport.mouse(x: 3, y: -2).data else { return }
+            manager?.onAcceptedNotification = nil
+            harness.controller.managerReady()
+        }
+
+        harness.controller.managerReady()
+
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [HIDReport.mouse(x: 3, y: -2).data])
+        XCTAssertEqual(harness.controller.pendingReportCount, 0)
+    }
+
+    func testLifecycleTransitionCommitsBeforeNeutralCallbackCanReenter() throws {
+        let harness = try makeHarness()
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        XCTAssertTrue(harness.controller.beginDrag())
+        let beforeEpoch = harness.controller.latestSnapshot.connectionEpoch
+        harness.manager.onAcceptedNotification = { [weak manager = harness.manager] notification in
+            guard notification.data == HIDReport.mouseNeutral.data else { return }
+            manager?.onAcceptedNotification = nil
+            harness.controller.setApplicationActive(false)
+        }
+
+        harness.controller.setApplicationActive(false)
+
+        XCTAssertEqual(harness.controller.latestSnapshot.connectionEpoch, beforeEpoch + 1)
+        XCTAssertEqual(harness.controller.latestSnapshot.targetControl, .suspended)
+        XCTAssertFalse(harness.controller.latestSnapshot.acceptsUserInput)
+    }
+
+    func testStopCommitsBeforeNeutralCallbackCanReenter() throws {
+        let harness = try makeHarness()
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        XCTAssertTrue(harness.controller.beginDrag())
+        harness.manager.onAcceptedNotification = { [weak manager = harness.manager] notification in
+            guard notification.data == HIDReport.mouseNeutral.data else { return }
+            manager?.onAcceptedNotification = nil
+            harness.controller.stop()
+        }
+
+        harness.controller.stop()
+
+        XCTAssertEqual(harness.controller.diagnosticJournal.filter { $0.label == .controllerStopped }.count, 1)
+        XCTAssertEqual(harness.manager.stopAdvertisingCount, 1)
+        XCTAssertEqual(harness.manager.removeAllServicesCount, 1)
+    }
+
     func testPendingCandidateUnsubscribeKeepsOldCentralGatedUntilReleaseAndRebaseline() throws {
         let harness = try makeHarness()
         let first = UUID()

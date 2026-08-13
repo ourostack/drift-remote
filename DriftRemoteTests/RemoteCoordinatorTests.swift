@@ -97,6 +97,25 @@ final class RemoteCoordinatorTests: XCTestCase {
         XCTAssertEqual(fake.lifecycleCalls, [false, true])
     }
 
+    func testInitialActiveSceneCannotBypassFirstLaunchPermissionPrimer() {
+        let fake = FakePeripheralController()
+        let coordinator = RemoteCoordinator(
+            preferences: DriftPreferences(backend: MemoryPreferenceBackend()),
+            fixtureName: nil,
+            peripheralFactory: { fake },
+            haptic: { _ in }
+        )
+
+        XCTAssertEqual(coordinator.session.kind, .permissionPrimer)
+        coordinator.scenePhaseChanged(.active)
+        XCTAssertEqual(fake.startCount, 0)
+        XCTAssertEqual(coordinator.session.kind, .permissionPrimer)
+
+        coordinator.continuePermission()
+        XCTAssertEqual(fake.startCount, 1)
+        XCTAssertEqual(fake.lifecycleCalls, [true])
+    }
+
     func testWaitingSnapshotStartsTheExistingLookingTransition() {
         let fake = FakePeripheralController()
         let coordinator = makeCoordinator(fake: fake)
