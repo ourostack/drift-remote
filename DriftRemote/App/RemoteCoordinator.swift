@@ -90,7 +90,7 @@ final class RemoteCoordinator: ObservableObject {
     }
 
     func beginDrag() -> Bool {
-        guard session.availability(for: .pointer) == .available, !dragActive else { return false }
+        guard session.availability(for: .drag) == .available, !dragActive else { return false }
         #if DEBUG
         let fixtureAcceptsDrag = !ProcessInfo.processInfo.arguments.contains("-drift-reject-drag")
         #else
@@ -166,12 +166,13 @@ final class RemoteCoordinator: ObservableObject {
         guard !fixtureMode else { return }
         switch phase {
         case .inactive:
-            break
+            peripheral?.setApplicationActive(false)
         case .background:
             lookupTask?.cancel()
+            peripheral?.setApplicationActive(false)
             session = RemoteSession.fixture(named: "controllerSuspended")!
         case .active:
-            if peripheral == nil { beginBluetooth() } else { peripheral?.republishReadiness() }
+            if peripheral == nil { beginBluetooth() } else { peripheral?.setApplicationActive(true) }
         @unknown default:
             assertionFailure("Unhandled scene phase")
         }
@@ -215,30 +216,14 @@ final class RemoteCoordinator: ObservableObject {
 
 @MainActor
 extension RemoteCoordinator: HIDPeripheralControllerDelegate {
-    func peripheralController(_ controller: any HIDPeripheralEventSource, didChange event: HIDPeripheralEvent) {
-        if case .connected = event {} else { cancelTrackpadInteraction() }
-        switch event {
-        case .preparing:
-            lookupTask?.cancel()
-            session = RemoteSession.fixture(named: "preparing")!
-        case .ready, .disconnected, .targetResumed:
-            enterWaiting()
-        case let .connected(_, keyboard, consumer, mode):
-            lookupTask?.cancel()
+    func peripheralController(_ controller: any HIDPeripheralEventSource, didPublish snapshot: HIDConnectionSnapshotV1) {
+        if !snapshot.acceptsUserInput { cancelTrackpadInteraction() }
+        lookupTask?.cancel()
+        session = RemoteSession(snapshot: snapshot, hadConnectedBefore: preferences.hadConnectedBefore)
+        if snapshot.acceptsUserInput {
             preferences.hadConnectedBefore = true
-            session = RemoteSession.connected(keyboard: keyboard, consumer: consumer, mode: mode)
-        case .poweredOff:
-            lookupTask?.cancel(); session = RemoteSession.fixture(named: "bluetoothOff")!
-        case .unauthorized:
-            lookupTask?.cancel(); session = RemoteSession.fixture(named: "permissionDenied")!
-        case .unsupported:
-            lookupTask?.cancel(); session = RemoteSession.fixture(named: "unsupportedHardware")!
-        case .resetting:
-            lookupTask?.cancel(); session = RemoteSession.fixture(named: "resetting")!
-        case .hidServiceRejected:
-            lookupTask?.cancel(); session = RemoteSession.fixture(named: "hidServiceRejected")!
-        case .targetSuspended:
-            lookupTask?.cancel(); session = RemoteSession.fixture(named: "targetSleeping")!
+        } else if session.kind == .readyToPair || session.kind == .looking {
+            enterWaiting()
         }
     }
 }

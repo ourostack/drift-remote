@@ -141,7 +141,9 @@ final class HIDPeripheralControllerTests: XCTestCase {
         harness.controller.writeControlPoint(1)
         XCTAssertTrue(harness.controller.beginDrag())
         harness.controller.writeProtocolMode(0)
-        XCTAssertEqual(harness.manager.notifications.last?.data, Data([0, 0, 0, 0]))
+        XCTAssertEqual(Array(harness.manager.notifications.suffix(2).map(\.data)), [
+            Data([0, 0, 0, 0]), Data([0, 0, 0])
+        ])
 
         harness.manager.notifications.removeAll()
         XCTAssertTrue(harness.controller.beginDrag())
@@ -194,6 +196,8 @@ final class HIDPeripheralControllerTests: XCTestCase {
         harness.controller.subscribe(centralID: central, characteristic: harness.keyboard)
         harness.controller.subscribe(centralID: central, characteristic: harness.consumer)
         XCTAssertEqual(harness.manager.notifications.map(\.data), [
+            Data([0, 0, 0, 0]),
+            Data([0, 0, 0, 0]), Data(repeating: 0, count: 8),
             Data([0, 0, 0, 0]), Data(repeating: 0, count: 8), Data([0, 0])
         ])
         harness.manager.notifications.removeAll()
