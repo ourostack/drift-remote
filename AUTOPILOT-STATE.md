@@ -14,12 +14,12 @@
 - Objective: ship the first post-TestFlight input fixes through internal TestFlight.
 - Branch: `root/post-testflight-input-fixes` from fresh `origin/main` at `b0d7aad`.
 - Planning: `$DESK/drift-remote/post-testflight-input-fixes/drift-remote/2026-08-13-post-int-smoke-fixes/planning.md`.
-- Gate: PR #2 is open at exact reviewed head `d68cb33`; CI and pre-merge sanity remain before merge.
+- Gate: PR #2 is open at head `999f400`; CI is green and pre-merge sanity converged with only this state-only SHA correction.
 - Evidence: cold review converged after one MAJOR restoration fix. The exact tree passes 57/57 unit and 12/12 UI tests on each pinned simulator, 600/600 added executable lines are covered, Debug/Release device builds succeed with no app-target warning, all 22 current screenshots were inspected, and the fresh visual gate is `SHIP` with no BLOCKER/MAJOR finding.
 
 ## Next action
 
-- Wait for PR #2 CI, run the required fresh pre-merge sanity check, then merge exact head `d68cb33` if still current.
+- Merge PR #2 at its exact current head after this state-only correction passes CI.
 
 ## Rules during autopilot
 
