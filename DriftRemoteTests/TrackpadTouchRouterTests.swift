@@ -146,6 +146,20 @@ final class TrackpadTouchRouterTests: XCTestCase {
         XCTAssertEqual(router.process(frame(1.1, moved(3, 9, 0))), [.motion(CGVector(dx: 9, dy: 0))])
     }
 
+    func testReplacingAnAcceptedDragFingerReleasesExactlyOnce() {
+        var router = TrackpadTouchRouter()
+        XCTAssertEqual(router.process(frame(0, began(1, 0, 0))), [])
+        XCTAssertEqual(router.hold(at: 0.4), [.beginDrag])
+        router.resolveDragStart(accepted: true)
+
+        XCTAssertEqual(
+            router.process(frame(0.5, ended(1, 0, 0), began(2, 5, 0))),
+            [.endDrag]
+        )
+        XCTAssertEqual(router.cancel(), [])
+        XCTAssertEqual(router.process(frame(0.6, ended(2, 5, 0))), [])
+    }
+
     func testExplicitCancellationReleasesAcceptedDragExactlyOnce() {
         var router = TrackpadTouchRouter()
         _ = router.process(frame(0, began(1, 0, 0)))
