@@ -113,6 +113,32 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(harness.manager.notifications.last?.centralID, second)
     }
 
+    func testAcceptedClickNeutralPrecedesCentralTakeoverAndCannotBeDropped() throws {
+        let scheduler = ManualActionScheduler()
+        let harness = try makeHarness(scheduler: scheduler)
+        let first = UUID()
+        let second = UUID()
+        harness.controller.subscribe(centralID: first, characteristic: harness.reportMouse)
+        harness.manager.notifications.removeAll()
+        XCTAssertTrue(harness.controller.sendClick())
+        harness.manager.acceptsNotifications = false
+
+        harness.controller.subscribe(centralID: second, characteristic: harness.reportMouse)
+        scheduler.runAll()
+
+        XCTAssertEqual(harness.manager.notifications.map(\.centralID), [first])
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [HIDReport.primaryClick.data])
+        XCTAssertFalse(harness.controller.latestSnapshot.acceptsUserInput)
+
+        harness.manager.acceptsNotifications = true
+        harness.controller.managerReady()
+        XCTAssertEqual(harness.manager.notifications.map(\.centralID), [first, first, second])
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [
+            HIDReport.primaryClick.data, HIDReport.mouseNeutral.data, HIDReport.mouseNeutral.data
+        ])
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+    }
+
     func testPendingCandidateUnsubscribeKeepsOldCentralGatedUntilReleaseAndRebaseline() throws {
         let harness = try makeHarness()
         let first = UUID()
@@ -629,6 +655,73 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
     }
 
+    func testControllerStartsLifecycleInactiveAndRestorationCannotNotifyBeforeForeground() throws {
+        let donor = try makeHarness()
+        let manager = FakePeripheralManager()
+        let controller = HIDPeripheralController(managerFactory: { _ in manager })
+        let central = UUID()
+        controller.start()
+        controller.managerStateDidChange(.poweredOn)
+        controller.restore(services: [donor.batteryService, donor.hidService])
+        controller.subscribe(centralID: central, characteristic: donor.reportMouse)
+        controller.managerReady()
+
+        XCTAssertEqual(controller.latestSnapshot.targetControl, .suspended)
+        XCTAssertFalse(controller.latestSnapshot.acceptsUserInput)
+        XCTAssertTrue(manager.notifications.isEmpty)
+
+        controller.setApplicationActive(true)
+        XCTAssertEqual(manager.notifications.map(\.data), [HIDReport.mouseNeutral.data])
+        XCTAssertTrue(controller.latestSnapshot.acceptsUserInput)
+        controller.stop()
+        donor.controller.stop()
+    }
+
+    func testAdvertisingSnapshotChangesOnlyAfterObservedCompletionAndRestorationData() throws {
+        let manager = FakePeripheralManager()
+        let controller = HIDPeripheralController(managerFactory: { _ in manager })
+        controller.start()
+        controller.setApplicationActive(true)
+        controller.managerStateDidChange(.poweredOn)
+        let battery = try XCTUnwrap(manager.addedServices.last)
+        controller.serviceDidAdd(battery, error: nil)
+        let hid = try XCTUnwrap(manager.addedServices.last)
+        controller.serviceDidAdd(hid, error: nil)
+
+        XCTAssertFalse(controller.latestSnapshot.isAdvertising)
+        controller.advertisingDidStart(error: NSError(domain: "unit", code: 1))
+        XCTAssertFalse(controller.latestSnapshot.isAdvertising)
+        controller.advertisingDidStart(error: nil)
+        XCTAssertTrue(controller.latestSnapshot.isAdvertising)
+
+        controller.restore(services: [battery, hid], advertisementData: nil)
+        XCTAssertFalse(controller.latestSnapshot.isAdvertising)
+        controller.restore(
+            services: [battery, hid],
+            advertisementData: [
+                CBAdvertisementDataLocalNameKey: HIDContract.advertisedName,
+                CBAdvertisementDataServiceUUIDsKey: [CBUUID(string: HIDContract.hidServiceUUID)]
+            ]
+        )
+        XCTAssertTrue(controller.latestSnapshot.isAdvertising)
+        controller.stop()
+    }
+
+    func testInactiveBootMouseSubscriptionBecomesActiveAfterModeWrite() throws {
+        let harness = try makeHarness()
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.bootMouse)
+        XCTAssertFalse(harness.controller.latestSnapshot.hasActiveCentral)
+        harness.manager.notifications.removeAll()
+
+        harness.controller.writeProtocolMode(0)
+
+        XCTAssertEqual(harness.manager.notifications.map(\.centralID), [central])
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [HIDReport.bootMouseNeutral.data])
+        XCTAssertEqual(harness.controller.latestSnapshot.protocolMode, .boot)
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+    }
+
     func testActiveDragCentralTakeoverSerializesReleaseBeforeNewBaseline() throws {
         let harness = try makeHarness()
         let first = UUID()
@@ -652,6 +745,57 @@ final class HIDPeripheralControllerTests: XCTestCase {
         harness.manager.notifications.removeAll()
         XCTAssertTrue(harness.controller.sendMotion(x: 1, y: 1))
         XCTAssertEqual(harness.manager.notifications.last?.centralID, second)
+    }
+
+    func testActiveRoleChangesCannotCancelBackpressuredCentralTakeover() throws {
+        let harness = try makeHarness()
+        let first = UUID()
+        let second = UUID()
+        harness.controller.subscribe(centralID: first, characteristic: harness.reportMouse)
+        XCTAssertTrue(harness.controller.beginDrag())
+        harness.manager.notifications.removeAll()
+        harness.manager.acceptsNotifications = false
+
+        harness.controller.subscribe(centralID: second, characteristic: harness.reportMouse)
+        harness.controller.subscribe(centralID: first, characteristic: harness.keyboard)
+        harness.controller.unsubscribe(centralID: first, characteristic: harness.keyboard)
+
+        XCTAssertFalse(harness.controller.latestSnapshot.acceptsUserInput)
+        harness.manager.acceptsNotifications = true
+        harness.controller.managerReady()
+        XCTAssertEqual(Array(harness.manager.notifications.prefix(2).map(\.centralID)), [first, second])
+        XCTAssertEqual(Array(harness.manager.notifications.prefix(2).map(\.data)), [
+            HIDReport.mouseNeutral.data, HIDReport.mouseNeutral.data
+        ])
+        harness.manager.notifications.removeAll()
+        XCTAssertTrue(harness.controller.sendMotion(x: 1, y: 1))
+        XCTAssertEqual(harness.manager.notifications.last?.centralID, second)
+    }
+
+    func testAmbiguousRestoredReportDescriptorIsDiscardedAndReinstalled() throws {
+        let donor = try makeHarness()
+        let descriptors = donor.reportMouse.descriptors ?? []
+        donor.reportMouse.descriptors = descriptors + [
+            CBMutableDescriptor(
+                type: CBUUID(string: HIDContract.reportReferenceUUID),
+                value: Data([0x02, 0x01])
+            )
+        ]
+        let manager = FakePeripheralManager()
+        let controller = HIDPeripheralController(managerFactory: { _ in manager })
+        controller.start()
+        controller.setApplicationActive(true)
+        controller.managerStateDidChange(.poweredOn)
+        let addsBeforeRestore = manager.addedServices.count
+
+        controller.restore(services: [donor.batteryService, donor.hidService])
+
+        XCTAssertEqual(controller.latestSnapshot.databasePhase, .installing)
+        XCTAssertEqual(controller.latestSnapshot.databaseOrigin, .none)
+        XCTAssertFalse(controller.latestSnapshot.acceptsUserInput)
+        XCTAssertEqual(manager.addedServices.count, addsBeforeRestore + 1)
+        controller.stop()
+        donor.controller.stop()
     }
 
     func testReentrantUnsubscribeCannotLetAcceptedBaselineOpenGate() throws {
@@ -766,6 +910,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
             HIDPeripheralController(managerFactory: { _ in manager })
         }
         controller.start()
+        controller.setApplicationActive(true)
         controller.managerStateDidChange(.poweredOn)
         let battery = try XCTUnwrap(manager.addedServices.last)
         controller.serviceDidAdd(battery, error: nil)

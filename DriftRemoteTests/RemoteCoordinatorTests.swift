@@ -83,6 +83,18 @@ final class RemoteCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.session.capabilities, [.pointer, .click, .drag, .back])
     }
 
+    func testOnboardedCoordinatorWaitsForInitialActiveSceneBeforeStartingBluetooth() {
+        let fake = FakePeripheralController()
+        let coordinator = makeCoordinator(fake: fake)
+
+        XCTAssertEqual(fake.startCount, 0)
+        coordinator.scenePhaseChanged(.background)
+        XCTAssertEqual(fake.startCount, 0)
+        coordinator.scenePhaseChanged(.active)
+        XCTAssertEqual(fake.startCount, 1)
+        XCTAssertEqual(fake.lifecycleCalls, [true])
+    }
+
     func testWaitingSnapshotStartsTheExistingLookingTransition() {
         let fake = FakePeripheralController()
         let coordinator = makeCoordinator(fake: fake)
@@ -183,9 +195,10 @@ private final class FakePeripheralController: HIDPeripheralControlling {
     var resumeSnapshot: HIDConnectionSnapshotV1?
     var acceptsActions = true
     var actions: [RemoteAction] = []
+    var startCount = 0
     private var dragActive = false
 
-    func start() {}
+    func start() { startCount += 1 }
     func stop() { dragActive = false }
     func sendMotion(x: Int8, y: Int8) -> Bool { true }
     func sendClick() -> Bool { actions.append(.click); return acceptsActions }
