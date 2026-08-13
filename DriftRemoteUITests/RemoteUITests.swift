@@ -94,7 +94,7 @@ final class RemoteUITests: XCTestCase {
 
     func testPairingHelpFixture() {
         let app = launch("pairingHelp")
-        XCTAssertTrue(app.navigationBars["Connect another device"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.navigationBars["Connection Help"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.segmentedControls["pairing.target"].exists)
     }
 
@@ -106,19 +106,11 @@ final class RemoteUITests: XCTestCase {
         XCTAssertEqual(app.buttons["compatibility.drag.passed"].label, "Mark Drag as worked")
     }
 
-    func testConnectedLandscapeLayout() {
-        XCUIDevice.shared.orientation = .landscapeLeft
-        defer { XCUIDevice.shared.orientation = .portrait }
-
+    func testConnectedControlsRemainHittable() {
         let app = launch("connected")
         XCTAssertTrue(app.descendants(matching: .any)["remote.trackpad"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.buttons["remote.control.back"].isHittable)
         XCTAssertTrue(app.buttons["remote.control.home"].isHittable)
         XCTAssertTrue(app.buttons["remote.control.playPause"].isHittable)
-
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "landscape-connected"
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

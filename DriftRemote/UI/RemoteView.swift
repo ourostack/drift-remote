@@ -97,16 +97,16 @@ private struct StatusHeader: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(session.title)
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .font(.driftRounded(.headline, weight: .semibold))
                     .foregroundStyle(DriftStyle.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .accessibilityIdentifier("remote.status.title")
-                if !compact {
-                    Text(session.detail)
-                        .font(.system(size: 13, design: .rounded))
+                if !compact || session.isConnected {
+                    Text(compact ? "Tap to click • Hold to drag" : session.detail)
+                        .font(.driftRounded(.caption))
                         .foregroundStyle(DriftStyle.textSecondary)
-                        .lineLimit(2)
+                        .lineLimit(compact ? 1 : 2)
                         .minimumScaleFactor(0.72)
                         .accessibilityIdentifier("remote.status.detail")
                 }

@@ -14,12 +14,12 @@
 - Objective: ship the first post-TestFlight input fixes through internal TestFlight.
 - Branch: `root/post-testflight-input-fixes` from fresh `origin/main` at `b0d7aad`.
 - Planning: `$DESK/drift-remote/post-testflight-input-fixes/drift-remote/2026-08-13-post-int-smoke-fixes/planning.md`.
-- Gate: reviewed doing document is `READY_FOR_EXECUTION`; Unit 0 baseline is complete and Unit 1a is active.
-- Evidence: planning converged after two rounds; doing scrutiny converged after granularity, validation, ambiguity, quality, and alternating tinfoil/stranger passes. The frozen baseline records 14/14 unit tests on each simulator and build 1 `VALID` in the exact internal group.
+- Gate: Units 0–6 are complete; the clean pushed implementation candidate is entering Unit 7 cold review before any PR mutation.
+- Evidence: the final tree passes 54/54 unit and 12/12 UI tests on each pinned simulator, 538/538 added executable lines are covered, Debug/Release device builds succeed with no app-target warning, all 22 current screenshots were inspected, and the fresh visual gate is `SHIP` with no BLOCKER/MAJOR finding.
 
 ## Next action
 
-- Add and run the focused failing AC Home/capability tests for Unit 1a before changing production behavior.
+- Commit/push the final visual/accessibility slice, then run the Unit 7 cold adversarial implementation review at that exact SHA.
 
 ## Rules during autopilot
 
@@ -36,13 +36,14 @@ Read this file, the planning/doing docs above, and the active task card. Then fe
 
 ## Terminal evidence
 
-- Pending implementation, merge, publish, and consuming-surface verification.
+- Implementation verification complete; cold review, merge, publication, and consuming-surface verification remain pending.
 
 ## Continuation scan
 
 | candidate | classification | evidence | disposition |
 | --- | --- | --- | --- |
-| Home fix, hold-to-drag, connection copy, build 2 | ready | operator physical feedback + source/spec inspection | active current item |
+| Cold candidate review and PR merge | ready | verified build-2 candidate | active current item |
+| Merged-main archive and TestFlight publication | blocked-by-sequence | requires reviewed merge | next after merge |
 
 ## Stop condition
 

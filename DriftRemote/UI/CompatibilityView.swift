@@ -18,7 +18,7 @@ struct CompatibilityView: View {
                     }
 
                     Text("Saved only on this device.")
-                        .font(.system(size: 13, design: .rounded))
+                        .font(.driftRounded(.caption))
                         .foregroundStyle(DriftStyle.textSecondary)
                         .padding(.top, 12)
 
@@ -50,37 +50,59 @@ private struct CompatibilityRow: View {
     let check: CompatibilityCheck
     let result: CompatibilityResult
     let select: (CompatibilityResult) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
-                        .font(.system(size: 17, weight: .semibold, design: .rounded))
-                        .foregroundStyle(DriftStyle.textPrimary)
-                    Text(subtitle)
-                        .font(.system(size: 13, design: .rounded))
-                        .foregroundStyle(DriftStyle.textSecondary)
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 6) {
+                    titleAndSubtitle
+                    resultLabel
                 }
-                Spacer()
-                Text(result.label)
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundStyle(resultColor)
-                    .multilineTextAlignment(.trailing)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    titleAndSubtitle
+                    Spacer()
+                    resultLabel
+                }
             }
-            HStack(spacing: 8) {
-                ResultButton(title: "Worked", selected: result == .passed) { select(.passed) }
-                    .accessibilityIdentifier("compatibility.\(check.rawValue).passed")
-                    .accessibilityLabel("Mark \(title) as worked")
-                ResultButton(title: "Didn’t work", selected: result == .failed) { select(.failed) }
-                    .accessibilityIdentifier("compatibility.\(check.rawValue).failed")
-                    .accessibilityLabel("Mark \(title) as didn’t work")
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: 8) { resultButtons }
+            } else {
+                HStack(spacing: 8) { resultButtons }
             }
         }
         .padding(16)
         .background(DriftStyle.surface)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(DriftStyle.stroke, lineWidth: 1))
+    }
+
+    private var titleAndSubtitle: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.driftRounded(.headline, weight: .semibold))
+                .foregroundStyle(DriftStyle.textPrimary)
+            Text(subtitle)
+                .font(.driftRounded(.caption))
+                .foregroundStyle(DriftStyle.textSecondary)
+        }
+    }
+
+    private var resultLabel: some View {
+        Text(result.label)
+            .font(.driftRounded(.caption2, weight: .medium))
+            .foregroundStyle(resultColor)
+            .multilineTextAlignment(.trailing)
+    }
+
+    @ViewBuilder private var resultButtons: some View {
+        ResultButton(title: "Worked", selected: result == .passed) { select(.passed) }
+            .accessibilityIdentifier("compatibility.\(check.rawValue).passed")
+            .accessibilityLabel("Mark \(title) as worked")
+        ResultButton(title: "Didn’t work", selected: result == .failed) { select(.failed) }
+            .accessibilityIdentifier("compatibility.\(check.rawValue).failed")
+            .accessibilityLabel("Mark \(title) as didn’t work")
     }
 
     private var title: String {
@@ -121,7 +143,7 @@ private struct ResultButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .font(.driftRounded(.caption, weight: .semibold))
                 .foregroundStyle(selected ? DriftStyle.background : DriftStyle.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(selected ? DriftStyle.textPrimary : DriftStyle.surfacePressed)

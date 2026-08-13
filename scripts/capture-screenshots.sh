@@ -46,7 +46,7 @@ capture_landscape() {
     -scheme "$scheme" \
     -destination "platform=iOS Simulator,id=$id" \
     -derivedDataPath "$derived_data" \
-    -only-testing:DriftRemoteUITests/RemoteUITests/testConnectedLandscapeLayout \
+    -only-testing:DriftRemoteTests/VisualSnapshotTests/testConnectedLandscapeSnapshot \
     -resultBundlePath "$result" \
     CODE_SIGNING_ALLOWED=NO
   xcrun xcresulttool export attachments --path "$result" --output-path "$attachments" >/dev/null
