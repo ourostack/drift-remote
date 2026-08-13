@@ -80,6 +80,56 @@ final class PhysicalTestReportTests: XCTestCase {
         XCTAssertTrue(loaded.workflowResults.allSatisfy { $0 == .unknown })
     }
 
+    func testUnknownTypedValuesDecodeAsUnknownWithoutDiscardingValidReportContext() throws {
+        let json = Data(#"{"accountCorrelation":"future","adapterTV":"TV","association":"future","connect":"future","controllerClass":"iphone","controllerOS":{"major":26,"minor":4,"patch":1},"interruptionRecovery":"future","playback":"future","reconnect":"future","schemaVersion":1,"sleepWake":"future","targetClass":"future","targetOS":{"kind":"future"},"videoApp":"Safari","videoLaunch":"future"}"#.utf8)
+
+        let report = try JSONDecoder().decode(PhysicalTestReportV1.self, from: json)
+
+        XCTAssertEqual(report.controllerClass, .iphone)
+        XCTAssertEqual(report.controllerOS, .init(major: 26, minor: 4, patch: 1))
+        XCTAssertEqual(report.targetClass, .unknown)
+        XCTAssertEqual(report.targetOS, .unknown)
+        XCTAssertEqual(report.accountCorrelation, .unknown)
+        XCTAssertEqual(report.association, .unknown)
+        XCTAssertTrue(report.workflowResults.allSatisfy { $0 == .unknown })
+        XCTAssertEqual(report.videoApp, "Safari")
+        XCTAssertEqual(report.adapterTV, "TV")
+    }
+
+    func testNumericAndTargetOSDecodingRejectsEveryOutOfRangeShape() throws {
+        for json in [
+            #"{"major":-1,"minor":0,"patch":0}"#,
+            #"{"major":0,"minor":70000,"patch":0}"#,
+            #"{"major":0,"minor":0,"patch":70000}"#
+        ] {
+            XCTAssertThrowsError(try JSONDecoder().decode(NumericOSVersion.self, from: Data(json.utf8)))
+        }
+        XCTAssertEqual(
+            try JSONDecoder().decode(NumericOSVersion.self, from: Data(#"{"major":65535,"minor":65535,"patch":65535}"#.utf8)),
+            .init(major: .max, minor: .max, patch: .max)
+        )
+
+        for json in [
+            #"{"kind":"unknown"}"#,
+            #"{"kind":"version","minor":1,"patch":1}"#,
+            #"{"kind":"version","major":-1,"minor":1,"patch":1}"#,
+            #"{"kind":"version","major":1,"minor":70000,"patch":1}"#,
+            #"{"kind":"version","major":1,"minor":1,"patch":70000}"#
+        ] {
+            XCTAssertEqual(
+                try JSONDecoder().decode(TargetOSVersion.self, from: Data(json.utf8)),
+                .unknown
+            )
+        }
+    }
+
+    func testDefaultControllerContextIsTypedAndNumericallyBounded() {
+        let report = PhysicalTestReportStore(backend: MemoryPreferenceBackend()).load()
+
+        XCTAssertTrue([ControllerDeviceClass.iphone, .ipad].contains(report.controllerClass))
+        XCTAssertGreaterThan(report.controllerOS.major, 0)
+    }
+
     func testFutureSchemaAndOversizeSaveFailWithoutReplacingExistingBlob() throws {
         let original = Data(#"{"schemaVersion":2}"#.utf8)
         let backend = MemoryPreferenceBackend(storage: [PhysicalTestReportStore.storageKey: original])
@@ -94,6 +144,48 @@ final class PhysicalTestReportTests: XCTestCase {
         let report = PhysicalTestReportV1(controllerClass: .iphone, controllerOS: .init(major: 26, minor: 4, patch: 1))
         XCTAssertThrowsError(try store.save(report))
         XCTAssertEqual(backend.storage[PhysicalTestReportStore.storageKey] as? Data, original)
+    }
+
+    func testExactSizeSaveSucceedsAndEncoderFailureLeavesExistingBlobUntouched() throws {
+        let backend = MemoryPreferenceBackend()
+        let context = PhysicalTestControllerContext(
+            controllerClass: .iphone,
+            controllerOS: .init(major: 26, minor: 4, patch: 1)
+        )
+        let exact = Data(repeating: 0x5A, count: PhysicalTestReportStore.maximumEncodedBytes)
+        let exactStore = PhysicalTestReportStore(
+            backend: backend,
+            controllerContext: { context },
+            encoder: { _ in exact }
+        )
+        let report = PhysicalTestReportV1(controllerClass: .ipad, controllerOS: .init(major: 1, minor: 2, patch: 3))
+
+        try exactStore.save(report)
+        XCTAssertEqual(backend.storage[PhysicalTestReportStore.storageKey] as? Data, exact)
+
+        let failingStore = PhysicalTestReportStore(
+            backend: backend,
+            controllerContext: { context },
+            encoder: { _ in throw CocoaError(.fileWriteUnknown) }
+        )
+        XCTAssertThrowsError(try failingStore.save(report))
+        XCTAssertEqual(backend.storage[PhysicalTestReportStore.storageKey] as? Data, exact)
+    }
+
+    func testNormalizationCountsExtendedGraphemeClusters() throws {
+        let backend = MemoryPreferenceBackend()
+        let store = PhysicalTestReportStore(
+            backend: backend,
+            controllerContext: { .init(controllerClass: .iphone, controllerOS: .init(major: 26, minor: 4, patch: 1)) }
+        )
+        var report = PhysicalTestReportV1(controllerClass: .iphone, controllerOS: .init(major: 26, minor: 4, patch: 1))
+        report.videoApp = String(repeating: "👩🏽‍💻", count: 81)
+        report.adapterTV = String(repeating: "🏨", count: 161)
+
+        try store.save(report)
+
+        XCTAssertEqual(store.load().videoApp.count, 80)
+        XCTAssertEqual(store.load().adapterTV.count, 160)
     }
 
     func testResetRemovesOnlyReportBlob() throws {
@@ -182,5 +274,55 @@ final class AutomaticDiagnosticReportTests: XCTestCase {
         XCTAssertTrue(rendered.contains("AUTOMATIC DIAGNOSTICS"))
         XCTAssertLessThan(try XCTUnwrap(rendered.range(of: "USER-PROVIDED OBSERVATIONS")).lowerBound,
                           try XCTUnwrap(rendered.range(of: "AUTOMATIC DIAGNOSTICS")).lowerBound)
+    }
+
+    func testAutomaticBoundsAndSortsStringsAndHistoryDeterministically() {
+        let history = (1...40).reversed().map {
+            HIDDiagnosticEntry(
+                sequence: UInt64($0), elapsedDeciseconds: UInt32($0),
+                connectionEpoch: 1, databaseGeneration: 1,
+                label: .managerChanged, role: nil, managerState: .poweredOn,
+                protocolMode: nil, semantic: nil, isActive: nil, count: nil
+            )
+        }
+        let report = AutomaticDiagnosticReportV1(
+            appVersion: String(repeating: "📱", count: 40),
+            buildNumber: String(repeating: "3", count: 40),
+            controllerClass: .iphone,
+            controllerOS: .init(major: 26, minor: 4, patch: 1),
+            snapshot: .testSnapshot(),
+            history: history
+        )
+
+        XCTAssertEqual(report.appVersion.count, 32)
+        XCTAssertEqual(report.buildNumber.count, 32)
+        XCTAssertEqual(report.history.map(\.sequence), Array(9...40).map(UInt64.init))
+    }
+
+    func testMissingCompatibilityDefaultsInCanonicalOrderAndUserTextNeverEntersAutomaticSection() throws {
+        var physical = PhysicalTestReportV1(controllerClass: .iphone, controllerOS: .init(major: 26, minor: 4, patch: 1))
+        physical.videoApp = #"uuid \"identifier\" account"#
+        physical.adapterTV = "credential\\secret\nreportBytes"
+        let automatic = AutomaticDiagnosticReportV1(
+            appVersion: "1.0", buildNumber: "3", controllerClass: .iphone,
+            controllerOS: .init(major: 26, minor: 4, patch: 1), snapshot: .testSnapshot(), history: []
+        )
+        let bundle = LocalTestReportBundle(
+            physical: physical,
+            compatibility: [.pointer: .passed],
+            automatic: automatic
+        )
+
+        XCTAssertEqual(bundle.userProvidedObservations.compatibility.map(\.check), CompatibilityCheck.allCases)
+        XCTAssertEqual(bundle.userProvidedObservations.compatibility.first?.result, .passed)
+        XCTAssertTrue(bundle.userProvidedObservations.compatibility.dropFirst().allSatisfy { $0.result == .unverified })
+        let automaticJSON = try XCTUnwrap(String(data: bundle.automaticDiagnostics.canonicalJSONData(), encoding: .utf8))
+        for forbidden in ["uuid", "identifier", "account", "credential", "secret", "reportBytes"] {
+            XCTAssertFalse(automaticJSON.localizedCaseInsensitiveContains(forbidden), forbidden)
+        }
+        let wholeData = try bundle.jsonData()
+        let decoded = try JSONDecoder().decode(LocalTestReportBundle.self, from: wholeData)
+        XCTAssertEqual(decoded.userProvidedObservations.physical.videoApp, physical.videoApp)
+        XCTAssertEqual(decoded.userProvidedObservations.physical.adapterTV, physical.adapterTV)
     }
 }
