@@ -162,9 +162,37 @@ struct PhysicalTestReportV1: Equatable, Codable, Sendable {
     }
 
     func canonicalJSONData() throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        return try encoder.encode(normalized())
+        let report = normalized()
+        return CanonicalJSON.object([
+            ("schemaVersion", String(report.schemaVersion)),
+            ("controllerClass", CanonicalJSON.string(report.controllerClass.rawValue)),
+            ("controllerOS", Self.numericOSJSON(report.controllerOS)),
+            ("targetClass", CanonicalJSON.string(report.targetClass.rawValue)),
+            ("targetOS", Self.targetOSJSON(report.targetOS)),
+            ("accountCorrelation", CanonicalJSON.string(report.accountCorrelation.rawValue)),
+            ("association", CanonicalJSON.string(report.association.rawValue)),
+            ("connect", CanonicalJSON.string(report.connect.rawValue)),
+            ("reconnect", CanonicalJSON.string(report.reconnect.rawValue)),
+            ("interruptionRecovery", CanonicalJSON.string(report.interruptionRecovery.rawValue)),
+            ("videoLaunch", CanonicalJSON.string(report.videoLaunch.rawValue)),
+            ("playback", CanonicalJSON.string(report.playback.rawValue)),
+            ("sleepWake", CanonicalJSON.string(report.sleepWake.rawValue)),
+            ("videoApp", CanonicalJSON.string(report.videoApp)),
+            ("adapterTV", CanonicalJSON.string(report.adapterTV))
+        ])
+    }
+
+    private static func numericOSJSON(_ version: NumericOSVersion) -> String {
+        "{\"major\":\(version.major),\"minor\":\(version.minor),\"patch\":\(version.patch)}"
+    }
+
+    private static func targetOSJSON(_ targetOS: TargetOSVersion) -> String {
+        switch targetOS {
+        case .unknown:
+            "{\"kind\":\"unknown\"}"
+        case let .version(version):
+            "{\"kind\":\"version\",\"major\":\(version.major),\"minor\":\(version.minor),\"patch\":\(version.patch)}"
+        }
     }
 
     func saving(controllerContext: PhysicalTestControllerContext) -> PhysicalTestReportV1 {

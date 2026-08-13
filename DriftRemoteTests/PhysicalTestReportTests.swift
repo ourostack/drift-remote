@@ -230,6 +230,23 @@ final class PhysicalTestReportTests: XCTestCase {
         XCTAssertEqual(Set(representative.workflowResults.map(\.rawValue)), Set(WorkflowResult.allCases.map(\.rawValue)))
     }
 
+    func testTargetOSCodableEncodingPinsUnknownAndVersionShapes() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+
+        XCTAssertEqual(
+            String(decoding: try encoder.encode(TargetOSVersion.unknown), as: UTF8.self),
+            #"{"kind":"unknown"}"#
+        )
+        XCTAssertEqual(
+            String(
+                decoding: try encoder.encode(TargetOSVersion.version(.init(major: 26, minor: 4, patch: 1))),
+                as: UTF8.self
+            ),
+            #"{"kind":"version","major":26,"minor":4,"patch":1}"#
+        )
+    }
+
     func testResetRemovesOnlyReportBlob() throws {
         let backend = MemoryPreferenceBackend(storage: [
             PhysicalTestReportStore.storageKey: Data([1]),

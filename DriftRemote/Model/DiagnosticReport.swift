@@ -64,9 +64,19 @@ struct LocalTestReportBundle: Equatable, Codable, Sendable {
     }
 
     func jsonData() throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        return try encoder.encode(self)
+        let physical = Self.utf8String(try userProvidedObservations.physical.canonicalJSONData())
+        let compatibility = CanonicalJSON.array(userProvidedObservations.compatibility.map {
+            Self.utf8String(CanonicalJSON.object([
+                ("check", CanonicalJSON.string($0.check.rawValue)),
+                ("result", CanonicalJSON.string($0.result.rawValue))
+            ]))
+        })
+        let automatic = Self.utf8String(try automaticDiagnostics.canonicalJSONData())
+        return CanonicalJSON.object([
+            ("schemaVersion", String(schemaVersion)),
+            ("userProvidedObservations", "{\"physical\":\(physical),\"compatibility\":\(compatibility)}"),
+            ("automaticDiagnostics", automatic)
+        ])
     }
 
     func textData() throws -> Data {
