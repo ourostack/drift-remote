@@ -134,13 +134,25 @@ private enum TrackpadSpatialSourceID: Hashable {
 
 extension TrackpadSpatialInputKind {
     init(spatialKind: SpatialEventCollection.Event.Kind) {
-        self = .touch
+        if spatialKind == .touch {
+            self = .touch
+        } else if spatialKind == .pencil {
+            self = .pencil
+        } else {
+            self = .pointer
+        }
     }
 }
 
 extension TrackpadSpatialInputPhase {
     init(spatialPhase: SpatialEventCollection.Event.Phase) {
-        self = .active
+        if spatialPhase == .active {
+            self = .active
+        } else if spatialPhase == .ended {
+            self = .ended
+        } else {
+            self = .cancelled
+        }
     }
 }
 
@@ -238,9 +250,9 @@ private struct TrackpadView: View {
             TrackpadSpatialInput(
                 id: TrackpadSpatialSourceID.system(event.id),
                 timestamp: event.timestamp,
-                kind: inputKind(for: event.kind),
+                kind: TrackpadSpatialInputKind(spatialKind: event.kind),
                 location: event.location,
-                phase: inputPhase(for: event.phase)
+                phase: TrackpadSpatialInputPhase(spatialPhase: event.phase)
             )
         })
     }
@@ -355,31 +367,38 @@ private struct TrackpadView: View {
 
     private func scheduleFixtureCancellationIfRequested(for scheduledGeneration: UInt) {
         #if DEBUG
-        guard ProcessInfo.processInfo.arguments.contains("-drift-auto-cancel-active-drag") else { return }
+        let arguments = ProcessInfo.processInfo.arguments
+        let cancelsDirectly = arguments.contains("-drift-auto-cancel-active-drag")
+        let advancesEpoch = arguments.contains("-drift-auto-advance-interaction-epoch")
+        let disconnects = arguments.contains("-drift-auto-disconnect-interaction")
+        guard cancelsDirectly || advancesEpoch || disconnects else { return }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(100))
             guard adapter.activeTouchCount > 0, generation == scheduledGeneration else { return }
-            cancelInteraction(traceEvent: "cancel")
+            if advancesEpoch {
+                coordinator.advanceInteractionEpochForTesting()
+            } else if disconnects {
+                coordinator.disconnectInteractionForTesting()
+            } else {
+                cancelInteraction(traceEvent: "cancel")
+            }
         }
         #endif
     }
 
-    private func inputKind(for kind: SpatialEventCollection.Event.Kind) -> TrackpadSpatialInputKind {
-        if kind == .touch { return .touch }
-        if kind == .pencil { return .pencil }
-        return .pointer
-    }
-
-    private func inputPhase(for phase: SpatialEventCollection.Event.Phase) -> TrackpadSpatialInputPhase {
-        if phase == .active { return .active }
-        if phase == .ended { return .ended }
-        return .cancelled
-    }
-
     private func injectTwoTouchFixtureIfRequested() {
         #if DEBUG
-        guard !injectedFixture,
-              ProcessInfo.processInfo.arguments.contains("-drift-inject-two-touch-scroll") else { return }
+        guard !injectedFixture else { return }
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-drift-inject-incomplete-touch") {
+            injectedFixture = true
+            handleSpatialInputs([
+                .init(id: .fixture(1), timestamp: 0, kind: .touch, location: .zero, phase: .active)
+            ])
+            finishSpatialGesture()
+            return
+        }
+        guard arguments.contains("-drift-inject-two-touch-scroll") else { return }
         injectedFixture = true
         handleSpatialInputs([
             .init(id: .fixture(1), timestamp: 0, kind: .touch, location: CGPoint(x: -1, y: 0), phase: .active),

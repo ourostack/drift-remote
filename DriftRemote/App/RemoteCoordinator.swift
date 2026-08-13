@@ -168,6 +168,19 @@ final class RemoteCoordinator: ObservableObject {
         preferences.resetCompatibility()
     }
 
+    #if DEBUG
+    func advanceInteractionEpochForTesting() {
+        guard fixtureMode else { return }
+        interactionEpoch &+= 1
+    }
+
+    func disconnectInteractionForTesting() {
+        guard fixtureMode else { return }
+        cancelTrackpadInteraction()
+        session = RemoteSession.fixture(named: "readyToPair")!
+    }
+    #endif
+
     func scenePhaseChanged(_ phase: ScenePhase) {
         applicationActive = phase == .active
         if phase != .active { cancelTrackpadInteraction() }
