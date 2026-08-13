@@ -671,6 +671,67 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(harness.manager.notifications.map(\.data), [HIDReport.mouse(x: 1, y: -1).data])
     }
 
+    func testDuplicateRestorationUpdatesAdvertisingTruthWithoutReplacingTopology() throws {
+        let harness = try makeHarness()
+        let advertisement: [String: Any] = [
+            CBAdvertisementDataLocalNameKey: HIDContract.advertisedName,
+            CBAdvertisementDataServiceUUIDsKey: [CBUUID(string: HIDContract.hidServiceUUID)]
+        ]
+        harness.controller.restore(
+            services: [harness.batteryService, harness.hidService],
+            advertisementData: advertisement
+        )
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        let before = harness.controller.latestSnapshot
+        let advertisingRequestsBefore = harness.manager.startAdvertisingCount
+
+        harness.controller.restore(services: [harness.hidService, harness.batteryService])
+
+        XCTAssertFalse(harness.controller.latestSnapshot.isAdvertising)
+        XCTAssertEqual(harness.controller.latestSnapshot.databaseGeneration, before.databaseGeneration)
+        XCTAssertEqual(harness.controller.latestSnapshot.connectionEpoch, before.connectionEpoch)
+        XCTAssertEqual(harness.controller.latestSnapshot.activeSubscribedRoles, before.activeSubscribedRoles)
+        XCTAssertEqual(harness.manager.startAdvertisingCount, advertisingRequestsBefore + 1)
+
+        harness.controller.restore(
+            services: [harness.batteryService, harness.hidService],
+            advertisementData: advertisement
+        )
+
+        XCTAssertTrue(harness.controller.latestSnapshot.isAdvertising)
+        XCTAssertEqual(harness.controller.latestSnapshot.databaseGeneration, before.databaseGeneration)
+        XCTAssertEqual(harness.controller.latestSnapshot.connectionEpoch, before.connectionEpoch)
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+    }
+
+    func testLifecycleTransitionReplaysReentrantRestorationAfterCommit() throws {
+        let harness = try makeHarness()
+        let central = UUID()
+        let advertisement: [String: Any] = [
+            CBAdvertisementDataLocalNameKey: HIDContract.advertisedName,
+            CBAdvertisementDataServiceUUIDsKey: [CBUUID(string: HIDContract.hidServiceUUID)]
+        ]
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        XCTAssertTrue(harness.controller.beginDrag())
+        harness.manager.onAcceptedNotification = { [weak manager = harness.manager] notification in
+            guard notification.data == HIDReport.mouseNeutral.data else { return }
+            manager?.onAcceptedNotification = nil
+            harness.controller.restore(
+                services: [harness.batteryService, harness.hidService],
+                advertisementData: advertisement
+            )
+        }
+
+        harness.controller.setApplicationActive(false)
+
+        XCTAssertEqual(harness.controller.latestSnapshot.databasePhase, .ready)
+        XCTAssertEqual(harness.controller.latestSnapshot.databaseOrigin, .restored)
+        XCTAssertEqual(harness.controller.latestSnapshot.targetControl, .suspended)
+        XCTAssertFalse(harness.controller.latestSnapshot.acceptsUserInput)
+        XCTAssertEqual(harness.controller.diagnosticJournal.last?.label, .restorationAdopted)
+    }
+
     func testDuplicateRestorationWithMutatedOwnedGraphRejectsTheIdempotentFastPath() throws {
         let harness = try makeHarness()
         let advertisement: [String: Any] = [
@@ -788,6 +849,24 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(harness.manager.removeAllServicesCount, priorRemovals + 1)
     }
 
+    func testInvalidRestorationWhilePoweredOffStaysAbsentWithoutInstalling() throws {
+        let harness = try makeHarness()
+        harness.controller.managerStateDidChange(.poweredOff)
+        let priorGeneration = harness.controller.latestSnapshot.databaseGeneration
+        let priorEpoch = harness.controller.latestSnapshot.connectionEpoch
+        let priorAdds = harness.manager.addedServices.count
+        let priorRemovals = harness.manager.removeAllServicesCount
+
+        harness.controller.restore(services: [])
+
+        XCTAssertEqual(harness.controller.latestSnapshot.databasePhase, .absent)
+        XCTAssertEqual(harness.controller.latestSnapshot.databaseOrigin, .none)
+        XCTAssertEqual(harness.controller.latestSnapshot.databaseGeneration, priorGeneration + 1)
+        XCTAssertEqual(harness.controller.latestSnapshot.connectionEpoch, priorEpoch + 1)
+        XCTAssertEqual(harness.manager.addedServices.count, priorAdds)
+        XCTAssertEqual(harness.manager.removeAllServicesCount, priorRemovals)
+    }
+
     func testResetNeutralizesAndBeginsANewGeneratedInstall() throws {
         let harness = try makeHarness()
         let central = UUID()
@@ -814,6 +893,24 @@ final class HIDPeripheralControllerTests: XCTestCase {
         let stoppedEpoch = harness.controller.latestSnapshot.connectionEpoch
         harness.controller.reset()
         XCTAssertEqual(harness.controller.latestSnapshot.connectionEpoch, stoppedEpoch)
+    }
+
+    func testResetWhilePoweredOffInvalidatesExactlyOnceWithoutInstalling() throws {
+        let harness = try makeHarness()
+        harness.controller.managerStateDidChange(.poweredOff)
+        let priorGeneration = harness.controller.latestSnapshot.databaseGeneration
+        let priorEpoch = harness.controller.latestSnapshot.connectionEpoch
+        let priorAdds = harness.manager.addedServices.count
+        let priorRemovals = harness.manager.removeAllServicesCount
+
+        harness.controller.reset()
+
+        XCTAssertEqual(harness.controller.latestSnapshot.databasePhase, .absent)
+        XCTAssertEqual(harness.controller.latestSnapshot.databaseOrigin, .none)
+        XCTAssertEqual(harness.controller.latestSnapshot.databaseGeneration, priorGeneration + 1)
+        XCTAssertEqual(harness.controller.latestSnapshot.connectionEpoch, priorEpoch + 1)
+        XCTAssertEqual(harness.manager.addedServices.count, priorAdds)
+        XCTAssertEqual(harness.manager.removeAllServicesCount, priorRemovals + 1)
     }
 
     func testConstructibleCoreBluetoothDelegateBridgesForward() throws {
