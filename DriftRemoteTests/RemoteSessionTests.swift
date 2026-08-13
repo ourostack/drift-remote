@@ -4,9 +4,9 @@ import XCTest
 final class RemoteSessionTests: XCTestCase {
     func testCapabilityFixtures() {
         XCTAssertEqual(RemoteSession.fixture(named: "connectedMouseOnly")?.capabilities, [.pointer, .click])
-        XCTAssertEqual(RemoteSession.fixture(named: "connectedMouseKeyboard")?.capabilities, [.pointer, .click, .back, .home])
-        XCTAssertEqual(RemoteSession.fixture(named: "connectedMouseConsumer")?.capabilities, [.pointer, .click, .playPause])
-        XCTAssertEqual(RemoteSession.fixture(named: "connectedBoot")?.capabilities, [.pointer, .click, .back, .home])
+        XCTAssertEqual(RemoteSession.fixture(named: "connectedMouseKeyboard")?.capabilities, [.pointer, .click, .back])
+        XCTAssertEqual(RemoteSession.fixture(named: "connectedMouseConsumer")?.capabilities, [.pointer, .click, .home, .playPause])
+        XCTAssertEqual(RemoteSession.fixture(named: "connectedBoot")?.capabilities, [.pointer, .click, .back])
         XCTAssertEqual(RemoteSession.fixture(named: "connectedBoot")?.protocolMode, .boot)
     }
 
@@ -21,6 +21,7 @@ final class RemoteSessionTests: XCTestCase {
         XCTAssertEqual(mouseOnly.availability(for: .back), .unavailableDevice)
         let boot = try XCTUnwrap(RemoteSession.fixture(named: "connectedBoot"))
         XCTAssertEqual(boot.availability(for: .playPause), .unavailableBoot)
+        XCTAssertEqual(boot.availability(for: .home), .unavailableBoot)
         XCTAssertEqual(boot.availability(for: .click), .available)
     }
 }

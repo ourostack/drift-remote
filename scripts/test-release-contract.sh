@@ -11,6 +11,10 @@ jq -e '.team.teamId == "743GT2AJ24" and .team.providerPublicId == "9735080289"' 
 jq -e '.channels[0].testflight.groups == [{"name":"Drift Remote Internal","type":"internal","feedbackEnabled":true}]' "$manifest" >/dev/null
 jq -e '.channels[0].testflight.build.autoNotifyEnabled == true and .channels[0].testflight.build.notifyTesters == false' "$manifest" >/dev/null
 jq -e '.channels[0].testflight.build.whatsNew | startswith("This build is an exploratory")' "$manifest" >/dev/null
+if rg -n 'Command-H' "$repo_root/DriftRemote" "$repo_root/README.md" "$repo_root/docs" "$repo_root/distribution"; then
+  print -u2 "Legacy Command-H Home claim found"
+  exit 1
+fi
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :NSBluetoothAlwaysUsageDescription' "$info")" == "Drift uses Bluetooth to appear as a remote to another device you choose. It does not scan for or collect data from nearby devices." ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :NSPrivacyTracking' "$privacy")" == "false" ]]
 grep -q 'NSPrivacyAccessedAPICategoryUserDefaults' "$privacy"
