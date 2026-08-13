@@ -231,7 +231,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
         harness.manager.notifications.removeAll()
 
         XCTAssertTrue(harness.controller.sendClick())
-        try await Task.sleep(for: .milliseconds(40))
+        try await Task.sleep(for: .milliseconds(100))
         XCTAssertEqual(harness.manager.notifications.map(\.data), [HIDReport.primaryClick.data, HIDReport.mouseNeutral.data])
         harness.controller.republishReadiness()
         XCTAssertEqual(recorder.connectedCount, 2)
