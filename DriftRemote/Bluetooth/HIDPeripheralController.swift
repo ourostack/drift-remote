@@ -3,8 +3,11 @@ import Foundation
 import UIKit
 
 @MainActor
+protocol HIDPeripheralEventSource: AnyObject {}
+
+@MainActor
 protocol HIDPeripheralControllerDelegate: AnyObject {
-    func peripheralController(_ controller: HIDPeripheralController, didChange event: HIDPeripheralEvent)
+    func peripheralController(_ controller: any HIDPeripheralEventSource, didChange event: HIDPeripheralEvent)
 }
 
 enum HIDPeripheralEvent {
@@ -19,6 +22,22 @@ enum HIDPeripheralEvent {
     case hidServiceRejected
     case targetSuspended
     case targetResumed
+}
+
+@MainActor
+protocol HIDPeripheralControlling: HIDPeripheralEventSource {
+    var delegate: HIDPeripheralControllerDelegate? { get set }
+    func start()
+    func stop()
+    func sendMotion(x: Int8, y: Int8) -> Bool
+    func sendClick() -> Bool
+    func sendBack() -> Bool
+    func sendHome() -> Bool
+    func sendPlayPause() -> Bool
+    func beginDrag() -> Bool
+    func sendDragMotion(x: Int8, y: Int8) -> Bool
+    func endDrag() -> Bool
+    func republishReadiness()
 }
 
 @MainActor
@@ -109,7 +128,7 @@ private struct DragOrigin {
 }
 
 @MainActor
-final class HIDPeripheralController: NSObject, @preconcurrency CBPeripheralManagerDelegate {
+final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @preconcurrency CBPeripheralManagerDelegate {
     weak var delegate: HIDPeripheralControllerDelegate?
 
     private var manager: (any PeripheralManaging)?
@@ -239,6 +258,10 @@ final class HIDPeripheralController: NSObject, @preconcurrency CBPeripheralManag
 
     var pendingReportCount: Int { queue.count }
     var hasPendingDragRelease: Bool { queue.contains { $0.semantic == .dragRelease } }
+
+    func republishReadiness() {
+        publishReadiness()
+    }
 
     func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
         managerStateDidChange(peripheral.state)

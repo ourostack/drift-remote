@@ -3,7 +3,7 @@ import CoreBluetooth
 import SwiftUI
 import UIKit
 
-enum RemoteAction {
+enum RemoteAction: Equatable {
     case click
     case back
     case home
@@ -19,6 +19,12 @@ enum RemoteAction {
     }
 }
 
+enum RemoteHapticEvent: Equatable {
+    case accepted(RemoteAction)
+    case dragBegan
+    case warning
+}
+
 @MainActor
 final class RemoteCoordinator: ObservableObject {
     @Published private(set) var session: RemoteSession
@@ -28,13 +34,23 @@ final class RemoteCoordinator: ObservableObject {
     }
 
     private var preferences: DriftPreferences
-    private var peripheral: HIDPeripheralController?
+    private var peripheral: (any HIDPeripheralControlling)?
+    private let peripheralFactory: @MainActor () -> any HIDPeripheralControlling
+    private let haptic: (RemoteHapticEvent) -> Void
     private var lookupTask: Task<Void, Never>?
     private var pointerEngine = PointerEngine()
+    private var dragActive = false
     private let fixtureMode: Bool
 
-    init(preferences: DriftPreferences = DriftPreferences(), fixtureName: String? = RemoteCoordinator.launchFixture) {
+    init(
+        preferences: DriftPreferences = DriftPreferences(),
+        fixtureName: String? = RemoteCoordinator.launchFixture,
+        peripheralFactory: @escaping @MainActor () -> any HIDPeripheralControlling = { HIDPeripheralController() },
+        haptic: ((RemoteHapticEvent) -> Void)? = nil
+    ) {
         self.preferences = preferences
+        self.peripheralFactory = peripheralFactory
+        self.haptic = haptic ?? Haptics.play
         self.selectedTarget = Self.launchTarget ?? preferences.selectedTarget
         self.compatibility = preferences.compatibility
 
@@ -73,17 +89,44 @@ final class RemoteCoordinator: ObservableObject {
         }
     }
 
-    func endGesture() {
+    func beginDrag() -> Bool {
+        guard session.availability(for: .pointer) == .available, !dragActive else { return false }
+        let accepted = fixtureMode || (peripheral?.beginDrag() ?? false)
+        if accepted {
+            dragActive = true
+            haptic(.dragBegan)
+        } else {
+            haptic(.warning)
+        }
+        return accepted
+    }
+
+    func sendDragMotion(_ delta: CGVector) {
+        guard dragActive, session.availability(for: .pointer) == .available else { return }
+        for packet in pointerEngine.packets(for: delta) {
+            if !fixtureMode { _ = peripheral?.sendDragMotion(x: packet.x, y: packet.y) }
+        }
+    }
+
+    func endDrag() {
+        guard dragActive else { return }
+        if !fixtureMode { _ = peripheral?.endDrag() }
+        dragActive = false
+        pointerEngine.reset()
+    }
+
+    func cancelTrackpadInteraction() {
+        endDrag()
         pointerEngine.reset()
     }
 
     func perform(_ action: RemoteAction) {
         guard session.availability(for: action.capability) == .available else {
-            Haptics.warning()
+            haptic(.warning)
             return
         }
         if fixtureMode {
-            Haptics.accepted(for: action)
+            haptic(.accepted(action))
             return
         }
         let accepted: Bool
@@ -93,12 +136,12 @@ final class RemoteCoordinator: ObservableObject {
         case .home: accepted = peripheral?.sendHome() ?? false
         case .playPause: accepted = peripheral?.sendPlayPause() ?? false
         }
-        accepted ? Haptics.accepted(for: action) : Haptics.warning()
+        haptic(accepted ? .accepted(action) : .warning)
     }
 
     func unavailableTrackpadTap() {
         guard !session.isConnected else { return }
-        Haptics.warning()
+        haptic(.warning)
     }
 
     func setCompatibility(_ result: CompatibilityResult, for check: CompatibilityCheck) {
@@ -114,20 +157,23 @@ final class RemoteCoordinator: ObservableObject {
     }
 
     func scenePhaseChanged(_ phase: ScenePhase) {
+        if phase != .active { cancelTrackpadInteraction() }
         guard !fixtureMode else { return }
         switch phase {
+        case .inactive:
+            break
         case .background:
             lookupTask?.cancel()
             session = RemoteSession.fixture(named: "controllerSuspended")!
         case .active:
-            if peripheral == nil { beginBluetooth() }
+            if peripheral == nil { beginBluetooth() } else { peripheral?.republishReadiness() }
         default:
             break
         }
     }
 
     private func beginBluetooth() {
-        let controller = HIDPeripheralController()
+        let controller = peripheralFactory()
         controller.delegate = self
         peripheral = controller
         controller.start()
@@ -164,7 +210,8 @@ final class RemoteCoordinator: ObservableObject {
 
 @MainActor
 extension RemoteCoordinator: HIDPeripheralControllerDelegate {
-    func peripheralController(_ controller: HIDPeripheralController, didChange event: HIDPeripheralEvent) {
+    func peripheralController(_ controller: any HIDPeripheralEventSource, didChange event: HIDPeripheralEvent) {
+        if case .connected = event {} else { cancelTrackpadInteraction() }
         switch event {
         case .preparing:
             lookupTask?.cancel()
@@ -193,16 +240,19 @@ extension RemoteCoordinator: HIDPeripheralControllerDelegate {
 
 @MainActor
 private enum Haptics {
-    static func accepted(for action: RemoteAction) {
-        let style: UIImpactFeedbackGenerator.FeedbackStyle = switch action {
-        case .click: .soft
-        case .back, .home: .light
-        case .playPause: .medium
+    static func play(_ event: RemoteHapticEvent) {
+        switch event {
+        case let .accepted(action):
+            let style: UIImpactFeedbackGenerator.FeedbackStyle = switch action {
+            case .click: .soft
+            case .back, .home: .light
+            case .playPause: .medium
+            }
+            UIImpactFeedbackGenerator(style: style).impactOccurred()
+        case .dragBegan:
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        case .warning:
+            UINotificationFeedbackGenerator().notificationOccurred(.warning)
         }
-        UIImpactFeedbackGenerator(style: style).impactOccurred()
-    }
-
-    static func warning() {
-        UINotificationFeedbackGenerator().notificationOccurred(.warning)
     }
 }

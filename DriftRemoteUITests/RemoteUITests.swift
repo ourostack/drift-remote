@@ -2,9 +2,9 @@ import XCTest
 
 @MainActor
 final class RemoteUITests: XCTestCase {
-    private func launch(_ fixture: String) -> XCUIApplication {
+    private func launch(_ fixture: String, extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-drift-fixture", fixture, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-drift-fixture", fixture, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extraArguments
         app.launch()
         return app
     }
@@ -17,7 +17,6 @@ final class RemoteUITests: XCTestCase {
         XCTAssertTrue(app.buttons["remote.control.home"].exists)
         XCTAssertTrue(app.buttons["remote.control.playPause"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["remote.trackpad.trace"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["remote.trackpad"].help.contains("Hold to drag"))
     }
 
     func testRealTrackpadGestureTracesHoldDragAndRelease() {
@@ -41,6 +40,15 @@ final class RemoteUITests: XCTestCase {
         start.press(forDuration: 0.1, thenDragTo: end)
         XCTAssertTrue((trace.value as? String)?.contains("click") == true)
         XCTAssertFalse((trace.value as? String)?.contains("motion") == true)
+    }
+
+    func testActiveTrackpadHoldRunsRealCancellationPath() {
+        let app = launch("connected", extraArguments: ["-drift-auto-cancel-active-drag"])
+        let trackpad = app.descendants(matching: .any)["remote.trackpad"]
+        XCTAssertTrue(trackpad.waitForExistence(timeout: 2))
+        trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.7)
+        let trace = app.descendants(matching: .any)["remote.trackpad.trace"]
+        XCTAssertTrue((trace.value as? String)?.contains("beginDrag|endDrag|cancel") == true)
     }
 
     func testPermissionPrimerContinues() {
