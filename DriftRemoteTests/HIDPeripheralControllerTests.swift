@@ -94,7 +94,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(harness.controller.pendingReportCount, 57)
     }
 
-    func testDragOriginBlocksCentralTakeoverUntilRelease() throws {
+    func testAcceptedCentralTakeoverEndsOldDragBeforeSwitching() throws {
         let harness = try makeHarness()
         let first = UUID()
         let second = UUID()
@@ -103,10 +103,10 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertTrue(harness.controller.beginDrag())
 
         harness.controller.subscribe(centralID: second, characteristic: harness.reportMouse)
-        harness.manager.notifications.removeAll()
-        XCTAssertTrue(harness.controller.sendDragMotion(x: 2, y: 1))
-        XCTAssertTrue(harness.controller.endDrag())
-        XCTAssertEqual(harness.manager.notifications.map(\.centralID), [first, first])
+        XCTAssertFalse(harness.controller.sendDragMotion(x: 2, y: 1))
+        XCTAssertFalse(harness.controller.endDrag())
+        XCTAssertEqual(Array(harness.manager.notifications.suffix(2).map(\.centralID)), [first, second])
+        XCTAssertEqual(Array(harness.manager.notifications.suffix(2).map(\.data)), [HIDReport.mouseNeutral.data, HIDReport.mouseNeutral.data])
 
         harness.manager.notifications.removeAll()
         XCTAssertTrue(harness.controller.sendMotion(x: 1, y: 1))
@@ -262,16 +262,19 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(recorder.snapshots.count, publicationCount)
     }
 
-    func testServiceFailureReleasesDragAndResetsTransport() throws {
+    func testOutOfPhaseServiceFailureIsIgnoredWithoutDestroyingLiveTransport() throws {
         let harness = try makeHarness()
         let central = UUID()
         harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
         XCTAssertTrue(harness.controller.beginDrag())
+        let stopsBefore = harness.manager.stopAdvertisingCount
+        let removalsBefore = harness.manager.removeAllServicesCount
 
         harness.controller.serviceDidAdd(harness.hidService, error: NSError(domain: "test", code: 1))
-        XCTAssertTrue(harness.manager.didStopAdvertising)
-        XCTAssertTrue(harness.manager.didRemoveAllServices)
-        XCTAssertFalse(harness.controller.endDrag())
+        XCTAssertEqual(harness.manager.stopAdvertisingCount, stopsBefore)
+        XCTAssertEqual(harness.manager.removeAllServicesCount, removalsBefore)
+        XCTAssertEqual(harness.controller.latestSnapshot.databasePhase, .ready)
+        XCTAssertTrue(harness.controller.endDrag())
     }
 
     func testQueuedBaselineAndBatteryUpdateDrainWhenManagerRecovers() throws {
@@ -665,9 +668,10 @@ private final class FakePeripheralManager: PeripheralManaging {
     var removeAllServicesCount = 0
     var didRemoveAllServices: Bool { removeAllServicesCount > 0 }
     var didStopAdvertising = false
+    var stopAdvertisingCount = 0
     var startAdvertisingCount = 0
 
-    func stopAdvertising() { didStopAdvertising = true }
+    func stopAdvertising() { didStopAdvertising = true; stopAdvertisingCount += 1 }
     func removeAllServices() { removeAllServicesCount += 1 }
     func add(_ service: CBMutableService) { addedServices.append(service) }
     func startAdvertising(_ advertisementData: [String: Any]?) { startAdvertisingCount += 1 }
