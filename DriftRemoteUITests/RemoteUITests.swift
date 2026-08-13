@@ -17,6 +17,7 @@ final class RemoteUITests: XCTestCase {
         XCTAssertTrue(app.buttons["remote.control.home"].exists)
         XCTAssertTrue(app.buttons["remote.control.playPause"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["remote.trackpad.trace"].exists)
+        XCTAssertEqual(app.buttons["remote.help"].label, "Connection help")
     }
 
     func testRealTrackpadGestureTracesHoldDragAndRelease() {
@@ -71,7 +72,7 @@ final class RemoteUITests: XCTestCase {
 
     func testPairingHelpFixture() {
         let app = launch("pairingHelp")
-        XCTAssertTrue(app.navigationBars["Pair another device"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.navigationBars["Connect another device"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.segmentedControls["pairing.target"].exists)
     }
 

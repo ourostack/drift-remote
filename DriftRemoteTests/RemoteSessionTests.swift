@@ -11,7 +11,9 @@ final class RemoteSessionTests: XCTestCase {
     }
 
     func testExactFixtureCopy() {
-        XCTAssertEqual(RemoteSession.fixture(named: "readyToPair")?.title, "Ready to pair")
+        XCTAssertEqual(RemoteSession.fixture(named: "readyToPair")?.title, "Ready to connect")
+        XCTAssertEqual(RemoteSession.fixture(named: "readyToPair")?.detail, "Keep Drift open. Your other device may connect automatically.")
+        XCTAssertEqual(RemoteSession.fixture(named: "lookingLonger")?.detail, "Open Connection Help if you need the Bluetooth Settings fallback.")
         XCTAssertEqual(RemoteSession.fixture(named: "permissionDenied")?.detail, "Allow Bluetooth in Settings to use Drift.")
         XCTAssertEqual(RemoteSession.fixture(named: "hidServiceRejected")?.title, "Bluetooth remote unavailable")
     }
