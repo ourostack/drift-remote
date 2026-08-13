@@ -9,8 +9,9 @@ final class TrackpadInteractionEngineTests: XCTestCase {
         XCTAssertEqual(engine.move(to: CGPoint(x: 4.8, y: 6.4)), [])
         XCTAssertEqual(engine.hold(elapsed: 0.399), [])
         XCTAssertEqual(engine.move(to: CGPoint(x: 8.01, y: 0)), [.motion(CGVector(dx: 8.01, dy: 0))])
+        XCTAssertEqual(engine.move(to: CGPoint(x: 8.01, y: 0)), [])
         XCTAssertEqual(engine.hold(elapsed: 0.4), [])
-        XCTAssertEqual(engine.move(to: CGPoint(x: 10, y: 2)), [.motion(CGVector(dx: 1.99, dy: 2))])
+        XCTAssertEqual(engine.move(to: CGPoint(x: 10.01, y: 2)), [.motion(CGVector(dx: 2, dy: 2))])
         XCTAssertEqual(engine.end(elapsed: 0.2), [])
     }
 
@@ -26,6 +27,8 @@ final class TrackpadInteractionEngineTests: XCTestCase {
         engine.begin(at: .zero)
         XCTAssertEqual(engine.move(to: CGPoint(x: 8, y: 0)), [])
         XCTAssertEqual(engine.hold(elapsed: 0.4), [.beginDrag])
+        XCTAssertEqual(engine.hold(elapsed: 1), [])
+        XCTAssertEqual(engine.move(to: CGPoint(x: 8, y: 0)), [])
         engine.resolveDragStart(accepted: true)
         XCTAssertEqual(engine.move(to: CGPoint(x: 11, y: -2)), [.dragMotion(CGVector(dx: 3, dy: -2))])
         XCTAssertEqual(engine.end(elapsed: 0.8), [.endDrag])
