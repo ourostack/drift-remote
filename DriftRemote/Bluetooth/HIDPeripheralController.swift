@@ -308,8 +308,8 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         appendJournal(.controllerStarted)
         batteryMonitor.onChange = { [weak self] byte in self?.batteryChanged(byte) }
         batteryMonitor.start()
-        publishSnapshot()
         manager = managerFactory(self)
+        publishSnapshot()
     }
 
     func stop() {
