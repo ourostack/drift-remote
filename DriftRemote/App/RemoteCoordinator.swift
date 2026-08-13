@@ -40,6 +40,7 @@ final class RemoteCoordinator: ObservableObject {
     private var lookupTask: Task<Void, Never>?
     private var pointerEngine = PointerEngine()
     private var dragActive = false
+    private var applicationActive = false
     private let fixtureMode: Bool
 
     init(
@@ -65,7 +66,6 @@ final class RemoteCoordinator: ObservableObject {
             self.session = preferences.onboardingCompleted
                 ? RemoteSession.fixture(named: "preparing")!
                 : RemoteSession.fixture(named: "permissionPrimer")!
-            if preferences.onboardingCompleted { beginBluetooth() }
         }
     }
 
@@ -162,6 +162,7 @@ final class RemoteCoordinator: ObservableObject {
     }
 
     func scenePhaseChanged(_ phase: ScenePhase) {
+        applicationActive = phase == .active
         if phase != .active { cancelTrackpadInteraction() }
         guard !fixtureMode else { return }
         switch phase {
@@ -179,10 +180,12 @@ final class RemoteCoordinator: ObservableObject {
     }
 
     private func beginBluetooth() {
+        guard peripheral == nil else { return }
         let controller = peripheralFactory()
         controller.delegate = self
         peripheral = controller
         controller.start()
+        if applicationActive { controller.setApplicationActive(true) }
     }
 
     private func enterWaiting() {
