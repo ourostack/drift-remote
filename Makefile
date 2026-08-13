@@ -7,6 +7,7 @@ contract-test:
 	./scripts/test-project-contract.sh
 	./scripts/test-release-contract.sh
 	./scripts/test-icon-contract.sh
+	./scripts/test-coverage-scope-contract.sh
 
 test: bootstrap contract-test
 	./scripts/test.sh
