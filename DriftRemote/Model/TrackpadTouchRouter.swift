@@ -146,18 +146,14 @@ struct TrackpadTouchRouter {
         if activeTouches.isEmpty {
             return []
         }
-        if activeTouches.count == 1 {
-            let touch = activeTouches.first!
-            guard !topology.endedOrCancelledTouchIDs.contains(touch.key) else {
-                state = .suppressed
-                return []
-            }
-            oneTouchEngine.begin(at: touch.value)
-            state = .one(id: touch.key, beganAt: timestamp)
+        guard topology.endedOrCancelledTouchIDs.isEmpty else {
+            state = .suppressed
             return []
         }
-        guard topology.preservesFinalPair(Set(activeTouches.keys)) else {
-            state = .suppressed
+        if activeTouches.count == 1 {
+            let touch = activeTouches.first!
+            oneTouchEngine.begin(at: touch.value)
+            state = .one(id: touch.key, beganAt: timestamp)
             return []
         }
         state = .two(makeTwoTouchState(at: timestamp))
