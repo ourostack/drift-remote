@@ -94,6 +94,8 @@ final class RemoteCoordinatorTests: XCTestCase {
         fake.acceptsActions = false
         coordinator.perform(.click)
         XCTAssertEqual(haptics.last, .warning)
+        XCTAssertTrue(fake.sendMotion(x: 1, y: 1))
+        fake.stop()
     }
 
     func testUnavailableInputAndCompatibilityMutationWarnAndPersist() {
