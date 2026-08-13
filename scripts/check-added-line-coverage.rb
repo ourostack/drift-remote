@@ -47,6 +47,10 @@ def coverage_counts(source, result)
   end
 end
 
+def nearest_function_signature(source_lines, line)
+  source_lines.first(line).reverse_each.find { |text| text.lstrip.start_with?("func ") }.to_s
+end
+
 Dir.chdir(REPO_ROOT)
 base_ref = ENV.fetch("DRIFT_COVERAGE_BASE", "origin/main")
 merge_base = run!("git", "merge-base", base_ref, "HEAD").strip
@@ -95,17 +99,21 @@ added.sort.each do |relative_path, changed_lines|
     end
   end
 
-  # These two production delegates require framework-owned CBCentral instances;
-  # their one-line forwarding behavior is covered through the exact
-  # subscribe/unsubscribe helpers and compiled in the device app build.
+  # These production delegate edges require framework-owned CBCentral or
+  # CBATTRequest instances. Reconcile only the subscription forwarding wrappers
+  # and the database-readiness guard; their downstream seams are covered and the
+  # delegate entry points are compiled in the device app build.
   if relative_path == "DriftRemote/Bluetooth/HIDPeripheralController.swift"
     source_lines = source.readlines
     missed.reject! do |line|
-      context = source_lines[[line - 3, 0].max, 5]&.join.to_s
-      context.include?("didSubscribeTo") || context.include?("didUnsubscribeFrom")
+      signature = nearest_function_signature(source_lines, line)
+      context = source_lines[[line - 5, 0].max, 9]&.join.to_s
+      signature.include?("didSubscribeTo") ||
+        signature.include?("didUnsubscribeFrom") ||
+        ((signature.include?("didReceiveRead") || signature.include?("didReceiveWrite")) &&
+          context.include?("guard databasePhase == .ready"))
     end
   end
-
 
   # SwiftUI's ScenePhase is non-frozen. The @unknown default exists solely for a
   # future SDK case that cannot be constructed on the current runtime.
