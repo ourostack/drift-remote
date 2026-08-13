@@ -671,6 +671,31 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(harness.manager.notifications.map(\.data), [HIDReport.mouse(x: 1, y: -1).data])
     }
 
+    func testDuplicateRestorationWithMutatedOwnedGraphRejectsTheIdempotentFastPath() throws {
+        let harness = try makeHarness()
+        let advertisement: [String: Any] = [
+            CBAdvertisementDataLocalNameKey: HIDContract.advertisedName,
+            CBAdvertisementDataServiceUUIDsKey: [CBUUID(string: HIDContract.hidServiceUUID)]
+        ]
+        harness.controller.restore(
+            services: [harness.batteryService, harness.hidService],
+            advertisementData: advertisement
+        )
+        let priorAdds = harness.manager.addedServices.count
+        let priorRemovals = harness.manager.removeAllServicesCount
+        harness.reportMouse.descriptors = []
+
+        harness.controller.restore(
+            services: [harness.batteryService, harness.hidService],
+            advertisementData: advertisement
+        )
+
+        XCTAssertEqual(harness.controller.latestSnapshot.databasePhase, .installing)
+        XCTAssertEqual(harness.controller.latestSnapshot.databaseOrigin, .none)
+        XCTAssertEqual(harness.manager.addedServices.count, priorAdds + 1)
+        XCTAssertEqual(harness.manager.removeAllServicesCount, priorRemovals + 1)
+    }
+
     func testRefusedReleaseOnDestructiveTransitionNeutralizesLocally() throws {
         let harness = try makeHarness()
         let central = UUID()
