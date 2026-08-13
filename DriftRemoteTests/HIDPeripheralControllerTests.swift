@@ -805,6 +805,22 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(harness.manager.notifications.map(\.data), [Data([0, 0, 0, 32])])
     }
 
+    func testOpposingAdjacentScrollCancelsWithoutSendingAZeroReport() throws {
+        let harness = try makeHarness()
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        harness.manager.notifications.removeAll()
+        harness.manager.acceptsNotifications = false
+
+        XCTAssertTrue(harness.controller.sendScroll(detents: 3))
+        XCTAssertTrue(harness.controller.sendScroll(detents: -3))
+        XCTAssertEqual(harness.controller.pendingReportCount, 0)
+
+        harness.manager.acceptsNotifications = true
+        harness.controller.managerReady()
+        XCTAssertTrue(harness.manager.notifications.isEmpty)
+    }
+
     func testScrollCannotCoalesceAcrossActionBarrierOrPassDragRelease() throws {
         let scheduler = ManualActionScheduler()
         let harness = try makeHarness(scheduler: scheduler)

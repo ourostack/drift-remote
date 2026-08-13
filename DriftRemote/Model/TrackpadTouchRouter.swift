@@ -125,21 +125,17 @@ struct TrackpadTouchRouter {
             state = activeTouches.isEmpty ? .idle : .suppressed
             return []
         }
-        switch activeTouches.count {
-        case 0:
+        if activeTouches.isEmpty {
             return []
-        case 1:
+        }
+        if activeTouches.count == 1 {
             let touch = activeTouches.first!
             oneTouchEngine.begin(at: touch.value)
             state = .one(id: touch.key, beganAt: timestamp)
             return []
-        case 2:
-            state = .two(makeTwoTouchState(at: timestamp))
-            return []
-        default:
-            state = .suppressed
-            return []
         }
+        state = .two(makeTwoTouchState(at: timestamp))
+        return []
     }
 
     private mutating func processOneTouch(
@@ -153,29 +149,24 @@ struct TrackpadTouchRouter {
             state = activeTouches.isEmpty ? .idle : .suppressed
             return releases
         }
-        switch activeTouches.count {
-        case 0:
+        if activeTouches.isEmpty {
             let cancelled = frame.events.contains { $0.id == id && $0.phase == .cancelled }
             let elapsed = normalizedElapsed(from: beganAt, to: frame.timestamp)
             let intents = cancelled ? oneTouchEngine.cancel() : oneTouchEngine.end(elapsed: elapsed)
             state = .idle
             return map(intents)
-        case 1:
+        }
+        if activeTouches.count == 1 {
             guard let location = activeTouches[id] else {
                 _ = oneTouchEngine.cancel()
                 state = .suppressed
                 return []
             }
             return map(oneTouchEngine.move(to: location))
-        case 2:
-            let releases = map(oneTouchEngine.cancel())
-            state = .two(makeTwoTouchState(at: frame.timestamp))
-            return releases
-        default:
-            let releases = map(oneTouchEngine.cancel())
-            state = .suppressed
-            return releases
         }
+        let releases = map(oneTouchEngine.cancel())
+        state = .two(makeTwoTouchState(at: frame.timestamp))
+        return releases
     }
 
     private mutating func processTwoTouches(
