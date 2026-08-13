@@ -81,6 +81,54 @@ final class RemoteCoordinatorTests: XCTestCase {
         XCTAssertEqual(haptics, [.dragBegan])
     }
 
+    func testPhysicalActionsRouteAcceptanceAndRefusalHaptics() {
+        let fake = FakePeripheralController()
+        var haptics: [RemoteHapticEvent] = []
+        let coordinator = makeCoordinator(fake: fake, haptics: { haptics.append($0) })
+        fake.emit(.connected(mouse: true, keyboard: true, consumer: true, mode: .report))
+
+        for action in [RemoteAction.click, .back, .home, .playPause] { coordinator.perform(action) }
+        XCTAssertEqual(fake.actions, [.click, .back, .home, .playPause])
+        XCTAssertEqual(haptics, [.accepted(.click), .accepted(.back), .accepted(.home), .accepted(.playPause)])
+
+        fake.acceptsActions = false
+        coordinator.perform(.click)
+        XCTAssertEqual(haptics.last, .warning)
+    }
+
+    func testUnavailableInputAndCompatibilityMutationWarnAndPersist() {
+        var haptics: [RemoteHapticEvent] = []
+        let unavailable = RemoteCoordinator(
+            preferences: DriftPreferences(backend: MemoryPreferenceBackend()),
+            fixtureName: "readyToPair",
+            haptic: { haptics.append($0) }
+        )
+        unavailable.perform(.click)
+        unavailable.unavailableTrackpadTap()
+        XCTAssertEqual(haptics, [.warning, .warning])
+
+        let backend = MemoryPreferenceBackend(storage: ["drift.onboardingCompleted": true])
+        let coordinator = RemoteCoordinator(
+            preferences: DriftPreferences(backend: backend),
+            fixtureName: nil,
+            peripheralFactory: { FakePeripheralController() },
+            haptic: { _ in }
+        )
+        coordinator.setCompatibility(.passed, for: .drag)
+        XCTAssertEqual(coordinator.compatibility[.drag], .passed)
+        XCTAssertEqual(backend.object(forKey: "drift.compatibility.drag") as? String, CompatibilityResult.passed.rawValue)
+        coordinator.resetCompatibility()
+        XCTAssertTrue(coordinator.compatibility.values.allSatisfy { $0 == .unverified })
+    }
+
+    func testDefaultWarningHapticPathIsSafe() {
+        let coordinator = RemoteCoordinator(
+            preferences: DriftPreferences(backend: MemoryPreferenceBackend()),
+            fixtureName: "readyToPair"
+        )
+        coordinator.perform(.click)
+    }
+
     private func makeCoordinator(
         fake: FakePeripheralController,
         haptics: @escaping (RemoteHapticEvent) -> Void = { _ in }
@@ -104,15 +152,17 @@ private final class FakePeripheralController: HIDPeripheralControlling {
     var endDragCount = 0
     var republishCount = 0
     var republishedEvent: HIDPeripheralEvent?
+    var acceptsActions = true
+    var actions: [RemoteAction] = []
     private var dragActive = false
 
     func start() {}
     func stop() { dragActive = false }
     func sendMotion(x: Int8, y: Int8) -> Bool { true }
-    func sendClick() -> Bool { true }
-    func sendBack() -> Bool { true }
-    func sendHome() -> Bool { true }
-    func sendPlayPause() -> Bool { true }
+    func sendClick() -> Bool { actions.append(.click); return acceptsActions }
+    func sendBack() -> Bool { actions.append(.back); return acceptsActions }
+    func sendHome() -> Bool { actions.append(.home); return acceptsActions }
+    func sendPlayPause() -> Bool { actions.append(.playPause); return acceptsActions }
     func beginDrag() -> Bool {
         beginDragCount += 1
         dragActive = acceptsDrag

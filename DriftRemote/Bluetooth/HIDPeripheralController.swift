@@ -220,11 +220,10 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         origin.releasePending = true
         dragOrigin = origin
         let neutral = baseline(for: origin.role)
-        guard enqueueOrSend(neutral, role: origin.role, target: origin.target, neutral: nil, semantic: .dragRelease) else {
-            origin.releasePending = false
-            dragOrigin = origin
-            return false
-        }
+        precondition(
+            enqueueOrSend(neutral, role: origin.role, target: origin.target, neutral: nil, semantic: .dragRelease),
+            "An accepted drag always reserves its release capacity"
+        )
         return true
     }
 
@@ -720,7 +719,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         delegate?.peripheralController(self, didChange: .connected(mouse: true, keyboard: keyboard, consumer: consumer, mode: mode))
     }
 
-    private func batteryChanged(_ byte: UInt8) {
+    func batteryChanged(_ byte: UInt8) {
         guard let manager, let characteristic = characteristics[.battery] else { return }
         for (id, subscribed) in subscriptions where subscribed.contains(.battery) {
             let central = centrals[id] ?? nil

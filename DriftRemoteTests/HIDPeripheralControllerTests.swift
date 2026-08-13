@@ -209,6 +209,85 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(harness.manager.notifications.last?.data, Data([0, 1, 1]))
     }
 
+    func testFullQueueRefusesDragPressBeforeStateOwnership() throws {
+        let harness = try makeHarness()
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        harness.controller.subscribe(centralID: central, characteristic: harness.keyboard)
+        harness.manager.acceptsNotifications = false
+
+        XCTAssertTrue((0..<56).allSatisfy { _ in harness.controller.sendBack() })
+        XCTAssertEqual(harness.controller.pendingReportCount, 56)
+        XCTAssertFalse(harness.controller.beginDrag())
+        XCTAssertFalse(harness.controller.endDrag())
+    }
+
+    func testClickAndReadinessRepublishUseLiveSubscription() async throws {
+        let harness = try makeHarness()
+        let recorder = PeripheralEventRecorder()
+        harness.controller.delegate = recorder
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        harness.manager.notifications.removeAll()
+
+        XCTAssertTrue(harness.controller.sendClick())
+        try await Task.sleep(for: .milliseconds(40))
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [HIDReport.primaryClick.data, HIDReport.mouseNeutral.data])
+        harness.controller.republishReadiness()
+        XCTAssertEqual(recorder.connectedCount, 2)
+    }
+
+    func testServiceFailureReleasesDragAndResetsTransport() throws {
+        let harness = try makeHarness()
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        XCTAssertTrue(harness.controller.beginDrag())
+
+        harness.controller.serviceDidAdd(harness.hidService, error: NSError(domain: "test", code: 1))
+        XCTAssertTrue(harness.manager.didStopAdvertising)
+        XCTAssertTrue(harness.manager.didRemoveAllServices)
+        XCTAssertFalse(harness.controller.endDrag())
+    }
+
+    func testQueuedBaselineAndBatteryUpdateDrainWhenManagerRecovers() throws {
+        let harness = try makeHarness()
+        let central = UUID()
+        harness.manager.acceptsNotifications = false
+        harness.controller.subscribe(centralID: central, characteristic: harness.battery)
+        XCTAssertEqual(harness.controller.pendingReportCount, 1)
+
+        harness.manager.acceptsNotifications = true
+        harness.controller.managerReady()
+        XCTAssertEqual(harness.controller.pendingReportCount, 0)
+        harness.manager.notifications.removeAll()
+
+        harness.manager.acceptsNotifications = false
+        harness.controller.batteryChanged(42)
+        XCTAssertEqual(harness.controller.pendingReportCount, 1)
+        harness.manager.acceptsNotifications = true
+        harness.controller.managerReady()
+        XCTAssertEqual(harness.manager.notifications.last?.data, Data([42]))
+    }
+
+    func testInvalidRestorationReinstallsServices() throws {
+        let harness = try makeHarness()
+        let priorCount = harness.manager.addedServices.count
+        harness.controller.restore(services: [])
+        XCTAssertEqual(harness.manager.addedServices.count, priorCount + 1)
+    }
+
+    func testConstructibleCoreBluetoothDelegateBridgesForward() throws {
+        let harness = try makeHarness()
+        let systemManager = CBPeripheralManager(delegate: nil, queue: .main)
+        harness.controller.peripheralManagerDidUpdateState(systemManager)
+        harness.controller.peripheralManager(systemManager, didAdd: harness.batteryService, error: nil)
+        harness.controller.peripheralManagerIsReady(toUpdateSubscribers: systemManager)
+        harness.controller.peripheralManager(
+            systemManager,
+            willRestoreState: [CBPeripheralManagerRestoredStateServicesKey: [harness.batteryService, harness.hidService]]
+        )
+    }
+
     private func makeHarness() throws -> Harness {
         let manager = FakePeripheralManager()
         let controller = HIDPeripheralController(managerFactory: { _ in manager })
@@ -228,6 +307,7 @@ private struct Harness {
     let manager: FakePeripheralManager
     let batteryService: CBMutableService
     let hidService: CBMutableService
+    let battery: CBMutableCharacteristic
     let reportMouse: CBMutableCharacteristic
     let bootMouse: CBMutableCharacteristic
     let keyboard: CBMutableCharacteristic
@@ -238,6 +318,7 @@ private struct Harness {
         self.manager = manager
         self.batteryService = batteryService
         self.hidService = hidService
+        battery = try XCTUnwrap(batteryService.characteristics?.first as? CBMutableCharacteristic)
         let characteristics = try XCTUnwrap(hidService.characteristics as? [CBMutableCharacteristic])
         reportMouse = try XCTUnwrap(characteristics.first { Self.reportID($0) == 1 })
         keyboard = try XCTUnwrap(characteristics.first { Self.reportID($0) == 2 })
@@ -264,8 +345,9 @@ private final class FakePeripheralManager: PeripheralManaging {
     var addedServices: [CBMutableService] = []
     var notifications: [Notification] = []
     var didRemoveAllServices = false
+    var didStopAdvertising = false
 
-    func stopAdvertising() {}
+    func stopAdvertising() { didStopAdvertising = true }
     func removeAllServices() { didRemoveAllServices = true }
     func add(_ service: CBMutableService) { addedServices.append(service) }
     func startAdvertising(_ advertisementData: [String: Any]?) {}
@@ -273,5 +355,14 @@ private final class FakePeripheralManager: PeripheralManaging {
         guard acceptsNotifications else { return false }
         notifications.append(Notification(data: data, characteristic: characteristic, centralID: centralID))
         return true
+    }
+}
+
+@MainActor
+private final class PeripheralEventRecorder: HIDPeripheralControllerDelegate {
+    var connectedCount = 0
+
+    func peripheralController(_ controller: any HIDPeripheralEventSource, didChange event: HIDPeripheralEvent) {
+        if case .connected = event { connectedCount += 1 }
     }
 }

@@ -91,7 +91,12 @@ final class RemoteCoordinator: ObservableObject {
 
     func beginDrag() -> Bool {
         guard session.availability(for: .pointer) == .available, !dragActive else { return false }
-        let accepted = fixtureMode || (peripheral?.beginDrag() ?? false)
+        #if DEBUG
+        let fixtureAcceptsDrag = !ProcessInfo.processInfo.arguments.contains("-drift-reject-drag")
+        #else
+        let fixtureAcceptsDrag = true
+        #endif
+        let accepted = fixtureMode ? fixtureAcceptsDrag : (peripheral?.beginDrag() ?? false)
         if accepted {
             dragActive = true
             haptic(.dragBegan)
@@ -167,8 +172,8 @@ final class RemoteCoordinator: ObservableObject {
             session = RemoteSession.fixture(named: "controllerSuspended")!
         case .active:
             if peripheral == nil { beginBluetooth() } else { peripheral?.republishReadiness() }
-        default:
-            break
+        @unknown default:
+            assertionFailure("Unhandled scene phase")
         }
     }
 

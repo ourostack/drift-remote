@@ -43,6 +43,28 @@ final class RemoteUITests: XCTestCase {
         XCTAssertFalse((trace.value as? String)?.contains("motion") == true)
     }
 
+    func testRealTrackpadMovementRoutesPointerMotion() {
+        let app = launch("connected")
+        let trackpad = app.descendants(matching: .any)["remote.trackpad"]
+        let trace = app.descendants(matching: .any)["remote.trackpad.trace"]
+        XCTAssertTrue(trackpad.waitForExistence(timeout: 2))
+        let start = trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5))
+        let end = trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: end)
+        XCTAssertTrue((trace.value as? String)?.contains("motion") == true)
+    }
+
+    func testRejectedTrackpadHoldIsConsumedWithoutClickOrRelease() {
+        let app = launch("connected", extraArguments: ["-drift-reject-drag"])
+        let trackpad = app.descendants(matching: .any)["remote.trackpad"]
+        XCTAssertTrue(trackpad.waitForExistence(timeout: 2))
+        trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.5)
+        let value = app.descendants(matching: .any)["remote.trackpad.trace"].value as? String
+        XCTAssertTrue(value?.contains("beginDrag|rejectedDrag") == true)
+        XCTAssertFalse(value?.contains("click") == true)
+        XCTAssertFalse(value?.contains("endDrag") == true)
+    }
+
     func testActiveTrackpadHoldRunsRealCancellationPath() {
         let app = launch("connected", extraArguments: ["-drift-auto-cancel-active-drag"])
         let trackpad = app.descendants(matching: .any)["remote.trackpad"]
