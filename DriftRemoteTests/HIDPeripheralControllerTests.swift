@@ -1444,6 +1444,37 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(harness.manager.notifications.last?.centralID, centralID)
     }
 
+    func testReplacementConnectionWithSameIdentifierAndKeyboardFirstSelectsFallback() throws {
+        let harness = try makeHarness()
+        let fallback = UUID()
+        let centralID = UUID()
+        let firstConnection = NSObject()
+        let replacementConnection = NSObject()
+        harness.controller.subscribe(centralID: fallback, characteristic: harness.reportMouse)
+        harness.controller.subscribe(
+            centralID: centralID,
+            connectionSource: firstConnection,
+            characteristic: harness.reportMouse
+        )
+        harness.controller.subscribe(
+            centralID: centralID,
+            connectionSource: firstConnection,
+            characteristic: harness.keyboard
+        )
+        harness.manager.notifications.removeAll()
+
+        harness.controller.subscribe(
+            centralID: centralID,
+            connectionSource: replacementConnection,
+            characteristic: harness.keyboard
+        )
+
+        XCTAssertEqual(harness.controller.latestSnapshot.activeSubscribedRoles, [.reportMouse])
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+        XCTAssertTrue(harness.controller.sendMotion(x: 1, y: -1))
+        XCTAssertEqual(harness.manager.notifications.last?.centralID, fallback)
+    }
+
     func testReentrantRoleRemovalDuringAcceptedNeutralCompletesPendingTakeover() throws {
         let scheduler = ManualActionScheduler()
         let harness = try makeHarness(scheduler: scheduler)
