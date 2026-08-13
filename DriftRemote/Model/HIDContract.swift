@@ -65,7 +65,7 @@ enum HIDReport: Equatable {
         case let .mouse(x, y): Data([0, UInt8(bitPattern: x), UInt8(bitPattern: y), 0])
         case .keyboardNeutral: Data(repeating: 0, count: 8)
         case .escape: Data([0, 0, 0x29, 0, 0, 0, 0, 0])
-        case .home: Data([0x08, 0, 0x0B, 0, 0, 0, 0, 0])
+        case .home: Data([0x23, 0x02])
         case .consumerNeutral: Data([0, 0])
         case .playPause: Data([0xCD, 0])
         case .bootMouseNeutral: Data([0, 0, 0])

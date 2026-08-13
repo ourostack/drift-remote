@@ -41,7 +41,7 @@
           }
         ],
         "build": {
-          "whatsNew": "This build is an exploratory hardware compatibility test. Pair to a second iPad or iPhone, then try pointer movement, tap-to-click, Back (Escape), Home (Command-H), and Play/Pause. On an iPhone target, enable AssistiveTouch first. Please report your controller model, target model and iOS version, video app, adapter and TV, which controls worked, and reconnect behavior.",
+          "whatsNew": "This build is an exploratory hardware compatibility test. Pair to a second iPad or iPhone, then try pointer movement, tap-to-click, Back (Escape), Home (Consumer AC Home), and Play/Pause. On an iPhone target, enable AssistiveTouch first. Please report your controller model, target model and iOS version, video app, adapter and TV, which controls worked, and reconnect behavior.",
           "autoNotifyEnabled": true,
           "notifyTesters": false
         },

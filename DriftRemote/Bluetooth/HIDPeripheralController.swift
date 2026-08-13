@@ -127,9 +127,8 @@ final class HIDPeripheralController: NSObject, @preconcurrency CBPeripheralManag
 
     @discardableResult
     func sendHome() -> Bool {
-        let role: CharacteristicRole = mode == .report ? .keyboardInput : .bootKeyboardInput
-        guard let target = currentTarget(for: role) else { return false }
-        return enqueueOrSend(HIDReport.home.data, role: role, target: target, neutral: HIDReport.keyboardNeutral.data)
+        guard mode == .report, let target = currentTarget(for: .consumer) else { return false }
+        return enqueueOrSend(HIDReport.home.data, role: .consumer, target: target, neutral: HIDReport.consumerNeutral.data)
     }
 
     @discardableResult

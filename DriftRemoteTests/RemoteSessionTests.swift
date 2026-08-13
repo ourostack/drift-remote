@@ -16,6 +16,14 @@ final class RemoteSessionTests: XCTestCase {
         XCTAssertEqual(RemoteSession.fixture(named: "hidServiceRejected")?.title, "Bluetooth remote unavailable")
     }
 
+    func testConnectedCapabilitiesFollowIndependentSubscriptions() {
+        XCTAssertEqual(RemoteSession.connected(keyboard: false, consumer: false, mode: .report).capabilities, [.pointer, .click])
+        XCTAssertEqual(RemoteSession.connected(keyboard: true, consumer: false, mode: .report).capabilities, [.pointer, .click, .back])
+        XCTAssertEqual(RemoteSession.connected(keyboard: false, consumer: true, mode: .report).capabilities, [.pointer, .click, .home, .playPause])
+        XCTAssertEqual(RemoteSession.connected(keyboard: true, consumer: true, mode: .report).capabilities, Set(RemoteCapability.allCases))
+        XCTAssertEqual(RemoteSession.connected(keyboard: true, consumer: true, mode: .boot).capabilities, [.pointer, .click, .back])
+    }
+
     func testCandidateAvailabilityExplainsFailure() throws {
         let mouseOnly = try XCTUnwrap(RemoteSession.fixture(named: "connectedMouseOnly"))
         XCTAssertEqual(mouseOnly.availability(for: .back), .unavailableDevice)

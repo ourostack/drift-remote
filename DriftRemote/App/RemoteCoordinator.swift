@@ -174,17 +174,7 @@ extension RemoteCoordinator: HIDPeripheralControllerDelegate {
         case let .connected(_, keyboard, consumer, mode):
             lookupTask?.cancel()
             preferences.hadConnectedBefore = true
-            var capabilities: Set<RemoteCapability> = [.pointer, .click]
-            if keyboard { capabilities.formUnion([.back, .home]) }
-            if consumer { capabilities.insert(.playPause) }
-            session = RemoteSession(
-                kind: .connected,
-                title: "Connected",
-                detail: "Glide to move. Tap to click.",
-                capabilities: capabilities,
-                protocolMode: mode,
-                fixtureName: "connected"
-            )
+            session = RemoteSession.connected(keyboard: keyboard, consumer: consumer, mode: mode)
         case .poweredOff:
             lookupTask?.cancel(); session = RemoteSession.fixture(named: "bluetoothOff")!
         case .unauthorized:
