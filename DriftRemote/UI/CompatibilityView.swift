@@ -9,16 +9,16 @@ struct CompatibilityView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: 12) {
-                    ForEach(RemoteCapability.allCases, id: \.self) { capability in
+                    ForEach(CompatibilityCheck.allCases, id: \.self) { check in
                         CompatibilityRow(
-                            capability: capability,
-                            result: coordinator.compatibility[capability] ?? .unverified,
-                            select: { coordinator.setCompatibility($0, for: capability) }
+                            check: check,
+                            result: coordinator.compatibility[check] ?? .unverified,
+                            select: { coordinator.setCompatibility($0, for: check) }
                         )
                     }
 
                     Text("Saved only on this device.")
-                        .font(.system(size: 13, design: .rounded))
+                        .font(.driftRounded(.caption))
                         .foregroundStyle(DriftStyle.textSecondary)
                         .padding(.top, 12)
 
@@ -46,35 +46,36 @@ struct CompatibilityView: View {
     }
 }
 
+enum CompatibilityLayout {
+    static func stacksVertically(for dynamicTypeSize: DynamicTypeSize) -> Bool {
+        dynamicTypeSize.isAccessibilitySize
+    }
+}
+
 private struct CompatibilityRow: View {
-    let capability: RemoteCapability
+    let check: CompatibilityCheck
     let result: CompatibilityResult
     let select: (CompatibilityResult) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
-                        .font(.system(size: 17, weight: .semibold, design: .rounded))
-                        .foregroundStyle(DriftStyle.textPrimary)
-                    Text(subtitle)
-                        .font(.system(size: 13, design: .rounded))
-                        .foregroundStyle(DriftStyle.textSecondary)
+            if CompatibilityLayout.stacksVertically(for: dynamicTypeSize) {
+                VStack(alignment: .leading, spacing: 6) {
+                    titleAndSubtitle
+                    resultLabel
                 }
-                Spacer()
-                Text(result.label)
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundStyle(resultColor)
-                    .multilineTextAlignment(.trailing)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    titleAndSubtitle
+                    Spacer()
+                    resultLabel
+                }
             }
-            HStack(spacing: 8) {
-                ResultButton(title: "Worked", selected: result == .passed) { select(.passed) }
-                    .accessibilityIdentifier("compatibility.\(capability.rawValue).passed")
-                    .accessibilityLabel("Mark \(title) as worked")
-                ResultButton(title: "Didn’t work", selected: result == .failed) { select(.failed) }
-                    .accessibilityIdentifier("compatibility.\(capability.rawValue).failed")
-                    .accessibilityLabel("Mark \(title) as didn’t work")
+            if CompatibilityLayout.stacksVertically(for: dynamicTypeSize) {
+                VStack(spacing: 8) { resultButtons }
+            } else {
+                HStack(spacing: 8) { resultButtons }
             }
         }
         .padding(16)
@@ -83,10 +84,38 @@ private struct CompatibilityRow: View {
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(DriftStyle.stroke, lineWidth: 1))
     }
 
+    private var titleAndSubtitle: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.driftRounded(.headline, weight: .semibold))
+                .foregroundStyle(DriftStyle.textPrimary)
+            Text(subtitle)
+                .font(.driftRounded(.caption))
+                .foregroundStyle(DriftStyle.textSecondary)
+        }
+    }
+
+    private var resultLabel: some View {
+        Text(result.label)
+            .font(.driftRounded(.caption2, weight: .medium))
+            .foregroundStyle(resultColor)
+            .multilineTextAlignment(.trailing)
+    }
+
+    @ViewBuilder private var resultButtons: some View {
+        ResultButton(title: "Worked", selected: result == .passed) { select(.passed) }
+            .accessibilityIdentifier("compatibility.\(check.rawValue).passed")
+            .accessibilityLabel("Mark \(title) as worked")
+        ResultButton(title: "Didn’t work", selected: result == .failed) { select(.failed) }
+            .accessibilityIdentifier("compatibility.\(check.rawValue).failed")
+            .accessibilityLabel("Mark \(title) as didn’t work")
+    }
+
     private var title: String {
-        switch capability {
+        switch check {
         case .pointer: "Pointer"
         case .click: "Click"
+        case .drag: "Drag"
         case .back: "Back"
         case .home: "Home"
         case .playPause: "Play/Pause"
@@ -94,10 +123,11 @@ private struct CompatibilityRow: View {
     }
 
     private var subtitle: String {
-        switch capability {
+        switch check {
         case .pointer, .click: "Bluetooth pointer"
+        case .drag: "Hold, then move"
         case .back: "Escape • Beta"
-        case .home: "Command H • Beta"
+        case .home: "Consumer AC Home • Beta"
         case .playPause: "Consumer play/pause • Beta"
         }
     }
@@ -119,7 +149,7 @@ private struct ResultButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .font(.driftRounded(.caption, weight: .semibold))
                 .foregroundStyle(selected ? DriftStyle.background : DriftStyle.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(selected ? DriftStyle.textPrimary : DriftStyle.surfacePressed)

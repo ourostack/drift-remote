@@ -15,5 +15,27 @@ if /usr/libexec/PlistBuddy -c 'Print :NSBluetoothPeripheralUsageDescription' Dri
 fi
 grep -q 'PRODUCT_BUNDLE_IDENTIFIER: app.driftremote' project.yml
 grep -q 'TARGETED_DEVICE_FAMILY: "1,2"' project.yml
+grep -q 'CURRENT_PROJECT_VERSION: "2"' project.yml
 grep -q 'DriftRemote iPhone:' project.yml
 grep -q 'DriftRemote iPad:' project.yml
+grep -Fq 'title: "Ready to connect"' DriftRemote/Model/RemoteSession.swift
+grep -Fq 'Your other device may connect automatically.' DriftRemote/Model/RemoteSession.swift
+grep -Fq 'Open Connection Help if you need the Bluetooth Settings fallback.' DriftRemote/Model/RemoteSession.swift
+grep -Fq '.navigationTitle("Connection Help")' DriftRemote/UI/PairingHelpView.swift
+grep -Fq '.navigationBarTitleDisplayMode(.inline)' DriftRemote/UI/PairingHelpView.swift
+if rg -q 'font\(\.system\(size:' DriftRemote/UI/PairingHelpView.swift DriftRemote/UI/CompatibilityView.swift; then
+  print -u2 "Help and compatibility text must use Dynamic Type styles"
+  exit 1
+fi
+grep -Fq 'Drift may connect automatically.' DriftRemote/UI/PairingHelpView.swift
+grep -Fq 'If it doesn’t, open Settings › Bluetooth' DriftRemote/UI/PairingHelpView.swift
+grep -Fq '.accessibilityLabel("Connection help")' DriftRemote/UI/RemoteView.swift
+grep -Fq 'case .home: "Sends the standard Home command to the other device."' DriftRemote/UI/RemoteView.swift
+grep -Fq 'Text(compact ? "Tap to click • Hold to drag" : session.detail)' DriftRemote/UI/RemoteView.swift
+
+screenshot_script="scripts/capture-screenshots.sh"
+grep -Fq 'portrait_fixtures=(readyToPair connected disconnected pairingHelp compatibilityMixed connectedMouseKeyboard connectedMouseConsumer connectedBoot)' "$screenshot_script"
+grep -Fq 'accessibility_fixtures=(pairingHelp compatibilityMixed)' "$screenshot_script"
+grep -Fq 'accessibility-extra-extra-extra-large' "$screenshot_script"
+grep -Fq 'landscape-connected-standard.png' "$screenshot_script"
+grep -Fq 'VisualSnapshotTests/testConnectedLandscapeSnapshot' "$screenshot_script"

@@ -97,16 +97,16 @@ private struct StatusHeader: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(session.title)
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .font(.driftRounded(.headline, weight: .semibold))
                     .foregroundStyle(DriftStyle.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .accessibilityIdentifier("remote.status.title")
-                if !compact {
-                    Text(session.detail)
-                        .font(.system(size: 13, design: .rounded))
+                if !compact || session.isConnected {
+                    Text(compact ? "Tap to click • Hold to drag" : session.detail)
+                        .font(.driftRounded(.caption))
                         .foregroundStyle(DriftStyle.textSecondary)
-                        .lineLimit(2)
+                        .lineLimit(compact ? 1 : 2)
                         .minimumScaleFactor(0.72)
                         .accessibilityIdentifier("remote.status.detail")
                 }
@@ -122,7 +122,7 @@ private struct StatusHeader: View {
                     .overlay(Circle().stroke(DriftStyle.stroke, lineWidth: 1))
             }
             .accessibilityIdentifier("remote.help")
-            .accessibilityLabel("Pairing help")
+            .accessibilityLabel("Connection help")
         }
     }
 }
@@ -130,11 +130,13 @@ private struct StatusHeader: View {
 private struct TrackpadView: View {
     @ObservedObject var coordinator: RemoteCoordinator
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var touchStart: CGPoint?
-    @State private var previous: CGPoint?
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var engine = TrackpadInteractionEngine()
+    @State private var touchActive = false
     @State private var beganAt = ContinuousClock.now
-    @State private var maximumTravel: CGFloat = 0
-    @State private var dragging = false
+    @State private var holdTask: Task<Void, Never>?
+    @State private var generation: UInt = 0
+    @State private var trace: [String] = []
     @State private var glowPoint: CGPoint?
 
     var body: some View {
@@ -177,6 +179,14 @@ private struct TrackpadView: View {
                         .accessibilityIdentifier("permission.openSettings")
                     }
                 }
+
+                #if DEBUG
+                Color.clear
+                    .frame(width: 1, height: 1)
+                    .accessibilityElement()
+                    .accessibilityIdentifier("remote.trackpad.trace")
+                    .accessibilityValue(trace.joined(separator: "|"))
+                #endif
             }
             .contentShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
             .gesture(
@@ -187,53 +197,117 @@ private struct TrackpadView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("remote.trackpad")
             .accessibilityLabel("Trackpad")
-            .accessibilityHint("Glide to move the pointer. Tap to click.")
+            .accessibilityHint("Glide to move the pointer. Tap to click. Hold to drag.")
             .accessibilityAddTraits(.allowsDirectInteraction)
         }
         .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { cancelInteraction(traceEvent: "cancel") }
+        }
+        .onDisappear { cancelInteraction(traceEvent: "disappear") }
     }
 
     private func handleChanged(_ location: CGPoint) {
         glowPoint = location
         guard coordinator.session.isConnected else { return }
-        if touchStart == nil {
-            touchStart = location
-            previous = location
+        if !touchActive {
+            touchActive = true
             beganAt = .now
-            maximumTravel = 0
-            dragging = false
+            generation &+= 1
+            engine.begin(at: location)
+            appendTrace("begin")
+            scheduleHold(for: generation)
             return
         }
-        guard let start = touchStart, let prior = previous else { return }
-        let travel = hypot(location.x - start.x, location.y - start.y)
-        maximumTravel = max(maximumTravel, travel)
-        if !dragging, travel > 8 {
-            dragging = true
-            coordinator.sendMotion(CGVector(dx: location.x - start.x, dy: location.y - start.y))
-        } else if dragging {
-            coordinator.sendMotion(CGVector(dx: location.x - prior.x, dy: location.y - prior.y))
-        }
-        previous = location
+        let intents = engine.move(to: location)
+        if intents.contains(where: { if case .motion = $0 { true } else { false } }) { holdTask?.cancel() }
+        process(intents)
     }
 
     private func handleEnded() {
+        generation &+= 1
+        holdTask?.cancel()
         defer {
-            touchStart = nil
-            previous = nil
-            dragging = false
-            maximumTravel = 0
-            coordinator.endGesture()
+            holdTask = nil
+            touchActive = false
             withAnimation(.easeOut(duration: 0.18)) { glowPoint = nil }
         }
-        guard coordinator.session.isConnected else {
+        guard coordinator.session.isConnected, touchActive else {
+            _ = engine.cancel()
             coordinator.unavailableTrackpadTap()
             return
         }
-        let elapsed = beganAt.duration(to: .now)
-        let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
-        if GestureClassifier.classify(maximumTravel: maximumTravel, elapsed: seconds) == .tap {
-            coordinator.perform(.click)
+        process(engine.end(elapsed: elapsedSeconds()))
+    }
+
+    private func scheduleHold(for scheduledGeneration: UInt) {
+        holdTask?.cancel()
+        holdTask = Task { @MainActor in
+            do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+            guard touchActive, generation == scheduledGeneration, coordinator.session.isConnected else { return }
+            process(engine.hold(elapsed: elapsedSeconds()))
         }
+    }
+
+    private func process(_ intents: [TrackpadInteractionIntent]) {
+        for intent in intents {
+            switch intent {
+            case let .motion(delta):
+                appendTrace("motion")
+                coordinator.sendMotion(delta)
+            case .beginDrag:
+                appendTrace("beginDrag")
+                let accepted = coordinator.beginDrag()
+                engine.resolveDragStart(accepted: accepted)
+                if accepted {
+                    scheduleFixtureCancellationIfRequested(for: generation)
+                } else {
+                    appendTrace("rejectedDrag")
+                }
+            case let .dragMotion(delta):
+                appendTrace("dragMotion")
+                coordinator.sendDragMotion(delta)
+            case .click:
+                appendTrace("click")
+                coordinator.perform(.click)
+            case .endDrag:
+                appendTrace("endDrag")
+                coordinator.endDrag()
+            }
+        }
+    }
+
+    private func cancelInteraction(traceEvent: String) {
+        generation &+= 1
+        holdTask?.cancel()
+        holdTask = nil
+        let wasActive = touchActive
+        process(engine.cancel())
+        coordinator.cancelTrackpadInteraction()
+        touchActive = false
+        if wasActive { appendTrace(traceEvent) }
+        withAnimation(.easeOut(duration: 0.18)) { glowPoint = nil }
+    }
+
+    private func elapsedSeconds() -> TimeInterval {
+        let elapsed = beganAt.duration(to: .now)
+        return Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+    }
+
+    private func appendTrace(_ event: String) {
+        guard trace.last != event else { return }
+        trace.append(event)
+    }
+
+    private func scheduleFixtureCancellationIfRequested(for scheduledGeneration: UInt) {
+        #if DEBUG
+        guard ProcessInfo.processInfo.arguments.contains("-drift-auto-cancel-active-drag") else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(100))
+            guard touchActive, generation == scheduledGeneration else { return }
+            cancelInteraction(traceEvent: "cancel")
+        }
+        #endif
     }
 }
 
@@ -303,7 +377,7 @@ private struct RemoteControlButton: View {
     private var accessibilityHint: String {
         switch action {
         case .back: "Sends Escape to the other device."
-        case .home: "Sends Command H to the other device."
+        case .home: "Sends the standard Home command to the other device."
         case .playPause: "Sends the standard play pause command."
         case .click: "Clicks on the other device."
         }

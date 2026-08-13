@@ -41,12 +41,12 @@
           }
         ],
         "build": {
-          "whatsNew": "This build is an exploratory hardware compatibility test. Pair to a second iPad or iPhone, then try pointer movement, tap-to-click, Back (Escape), Home (Command-H), and Play/Pause. On an iPhone target, enable AssistiveTouch first. Please report your controller model, target model and iOS version, video app, adapter and TV, which controls worked, and reconnect behavior.",
+          "whatsNew": "Build 2 fixes Home with Consumer AC Home and adds hold-to-drag: press and hold the trackpad, then move. Keep Drift open and wake or unlock the target; it may connect automatically. If it does not, choose Drift Remote in Settings › Bluetooth. On an iPhone target, enable AssistiveTouch first. Please retest Pointer, Click, Drag, Back, Home, and Play/Pause, then report both device models and iOS versions, the video app, adapter and TV, control results, and reconnect behavior.",
           "autoNotifyEnabled": true,
           "notifyTesters": false
         },
         "betaApp": {
-          "description": "Drift turns this iPhone or iPad into a simple Bluetooth remote for another Apple device connected to a TV. Pair from the other device’s Bluetooth settings; no receiver app or Wi-Fi is required.",
+          "description": "Drift turns this iPhone or iPad into a simple Bluetooth remote for another Apple device connected to a TV. Keep Drift open and the target may connect automatically; if it does not, choose Drift Remote in Settings › Bluetooth. There is no receiver app or Wi-Fi required.",
           "feedbackEmail": "ari@mendelow.me",
           "privacyPolicyUrl": "https://arimendelow.github.io/drift-remote-privacy/"
         }

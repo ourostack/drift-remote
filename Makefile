@@ -1,4 +1,4 @@
-.PHONY: bootstrap contract-test test test-iphone test-ipad ui-test archive
+.PHONY: bootstrap contract-test test test-iphone test-ipad ui-test coverage screenshots archive
 
 bootstrap:
 	./scripts/bootstrap.sh
@@ -19,6 +19,12 @@ test-ipad: bootstrap
 
 ui-test: bootstrap
 	./scripts/ui-test.sh
+
+coverage:
+	./scripts/check-added-line-coverage.rb
+
+screenshots: bootstrap
+	./scripts/capture-screenshots.sh
 
 archive: bootstrap
 	./scripts/archive.sh

@@ -14,13 +14,20 @@ final class HIDContractTests: XCTestCase {
     func testNormativeReportPayloads() {
         XCTAssertEqual(HIDReport.mouseNeutral.data, Data([0, 0, 0, 0]))
         XCTAssertEqual(HIDReport.primaryClick.data, Data([1, 0, 0, 0]))
+        XCTAssertEqual(HIDReport.mouseReport(buttons: 1, x: -3, y: 4).data, Data([1, 0xFD, 4, 0]))
         XCTAssertEqual(HIDReport.escape.data, Data([0, 0, 0x29, 0, 0, 0, 0, 0]))
-        XCTAssertEqual(HIDReport.home.data, Data([0x08, 0, 0x0B, 0, 0, 0, 0, 0]))
+        XCTAssertEqual(HIDReport.home.data, Data([0x23, 0x02]))
         XCTAssertEqual(HIDReport.playPause.data, Data([0xCD, 0]))
         XCTAssertEqual(HIDReport.consumerNeutral.data, Data([0, 0]))
+        XCTAssertEqual(HIDReport.bootMouseReport(buttons: 1, x: -3, y: 4).data, Data([1, 0xFD, 4]))
     }
 
     func testMouseMotionUsesTwosComplement() {
         XCTAssertEqual(HIDReport.mouse(x: -127, y: 127).data, Data([0, 0x81, 0x7F, 0]))
+    }
+
+    func testHomeAndPlayPauseUseIndependentConsumerUsages() {
+        XCTAssertNotEqual(HIDReport.home.data, HIDReport.playPause.data)
+        XCTAssertEqual(HIDReport.consumerNeutral.data, Data([0, 0]))
     }
 }

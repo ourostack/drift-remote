@@ -48,8 +48,27 @@ struct RemoteSession: Equatable {
 
     func availability(for capability: RemoteCapability) -> ActionAvailability {
         guard isConnected else { return .notConnected }
-        if capability == .playPause, protocolMode == .boot { return .unavailableBoot }
+        if [.home, .playPause].contains(capability), protocolMode == .boot { return .unavailableBoot }
         return capabilities.contains(capability) ? .available : .unavailableDevice
+    }
+
+    static func connected(
+        keyboard: Bool,
+        consumer: Bool,
+        mode: HIDProtocolMode,
+        fixtureName: String = "connected"
+    ) -> RemoteSession {
+        var capabilities: Set<RemoteCapability> = [.pointer, .click]
+        if keyboard { capabilities.insert(.back) }
+        if consumer, mode == .report { capabilities.formUnion([.home, .playPause]) }
+        return RemoteSession(
+            kind: .connected,
+            title: "Connected",
+            detail: "Glide to move. Tap to click. Hold to drag.",
+            capabilities: capabilities,
+            protocolMode: mode,
+            fixtureName: fixtureName
+        )
     }
 
     static func fixture(named name: String) -> RemoteSession? {
@@ -59,21 +78,21 @@ struct RemoteSession: Equatable {
         case "preparing":
             .init(kind: .preparing, title: "Preparing remote", detail: "Setting up Bluetooth on this device.", fixtureName: name)
         case "readyToPair":
-            .init(kind: .readyToPair, title: "Ready to pair", detail: "On the other device, open Settings › Bluetooth and choose Drift Remote.", fixtureName: name)
+            .init(kind: .readyToPair, title: "Ready to connect", detail: "Keep Drift open. Your other device may connect automatically.", fixtureName: name)
         case "connected", "compatibilityMixed":
-            .init(kind: .connected, title: "Connected", detail: "Glide to move. Tap to click.", capabilities: Set(RemoteCapability.allCases), fixtureName: name)
+            connected(keyboard: true, consumer: true, mode: .report, fixtureName: name)
         case "connectedMouseOnly":
-            .init(kind: .connected, title: "Connected", detail: "Glide to move. Tap to click.", capabilities: [.pointer, .click], fixtureName: name)
+            connected(keyboard: false, consumer: false, mode: .report, fixtureName: name)
         case "connectedMouseKeyboard":
-            .init(kind: .connected, title: "Connected", detail: "Glide to move. Tap to click.", capabilities: [.pointer, .click, .back, .home], fixtureName: name)
+            connected(keyboard: true, consumer: false, mode: .report, fixtureName: name)
         case "connectedMouseConsumer":
-            .init(kind: .connected, title: "Connected", detail: "Glide to move. Tap to click.", capabilities: [.pointer, .click, .playPause], fixtureName: name)
+            connected(keyboard: false, consumer: true, mode: .report, fixtureName: name)
         case "connectedBoot":
-            .init(kind: .connected, title: "Connected", detail: "Glide to move. Tap to click.", capabilities: [.pointer, .click, .back, .home], protocolMode: .boot, fixtureName: name)
+            connected(keyboard: true, consumer: true, mode: .boot, fixtureName: name)
         case "disconnected", "pairingHelp":
             .init(kind: .looking, title: "Looking for your device", detail: "Wake the other device and keep Drift open.", fixtureName: name)
         case "lookingLonger":
-            .init(kind: .lookingLonger, title: "Still looking", detail: "Open Pairing Help to reconnect or pair again.", fixtureName: name)
+            .init(kind: .lookingLonger, title: "Still looking", detail: "Open Connection Help if you need the Bluetooth Settings fallback.", fixtureName: name)
         case "bluetoothOff":
             .init(kind: .bluetoothOff, title: "Bluetooth is off", detail: "Turn it on in Settings to use Drift.", fixtureName: name)
         case "permissionDenied":
