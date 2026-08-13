@@ -9,7 +9,7 @@ final class RemoteCoordinatorTests: XCTestCase {
         let fake = FakePeripheralController()
         var haptics: [RemoteHapticEvent] = []
         let coordinator = makeCoordinator(fake: fake, haptics: { haptics.append($0) })
-        fake.emit(.connected(mouse: true, keyboard: true, consumer: true, mode: .report))
+        fake.emitConnected(capabilities: RemoteCapability.allCases)
 
         XCTAssertTrue(coordinator.beginDrag())
         coordinator.sendDragMotion(CGVector(dx: 1, dy: -1))
@@ -25,7 +25,7 @@ final class RemoteCoordinatorTests: XCTestCase {
         fake.acceptsDrag = false
         var haptics: [RemoteHapticEvent] = []
         let coordinator = makeCoordinator(fake: fake, haptics: { haptics.append($0) })
-        fake.emit(.connected(mouse: true, keyboard: false, consumer: false, mode: .report))
+        fake.emitConnected(capabilities: [.pointer, .click, .drag, .scroll])
 
         XCTAssertFalse(coordinator.beginDrag())
         coordinator.endDrag()
@@ -36,7 +36,7 @@ final class RemoteCoordinatorTests: XCTestCase {
     func testInactiveBackgroundAndConnectionLossEndDrag() {
         let fake = FakePeripheralController()
         let coordinator = makeCoordinator(fake: fake)
-        fake.emit(.connected(mouse: true, keyboard: false, consumer: false, mode: .report))
+        fake.emitConnected(capabilities: [.pointer, .click, .drag, .scroll])
         XCTAssertTrue(coordinator.beginDrag())
         coordinator.scenePhaseChanged(.inactive)
         XCTAssertEqual(fake.endDragCount, 1)
@@ -46,25 +46,41 @@ final class RemoteCoordinatorTests: XCTestCase {
         XCTAssertEqual(fake.endDragCount, 2)
         XCTAssertEqual(coordinator.session.kind, .controllerSuspended)
 
-        fake.emit(.connected(mouse: true, keyboard: false, consumer: false, mode: .report))
+        fake.emitConnected(capabilities: [.pointer, .click, .drag, .scroll])
         XCTAssertTrue(coordinator.beginDrag())
-        fake.emit(.poweredOff)
+        fake.emit(.testSnapshot(managerState: .poweredOff, databasePhase: .absent))
         XCTAssertEqual(fake.endDragCount, 3)
         XCTAssertEqual(coordinator.session.kind, .bluetoothOff)
     }
 
-    func testForegroundRepublishesLiveCapabilitiesAndMode() {
+    func testForegroundResumesCanonicalTransportSnapshot() {
         let fake = FakePeripheralController()
-        fake.republishedEvent = .connected(mouse: true, keyboard: true, consumer: false, mode: .boot)
+        fake.resumeSnapshot = HIDConnectionSnapshotV1(
+            sequence: 3,
+            connectionEpoch: 3,
+            databaseGeneration: 1,
+            managerState: .poweredOn,
+            databasePhase: .ready,
+            databaseOrigin: .installed,
+            protocolMode: .boot,
+            targetControl: .active,
+            isAdvertising: true,
+            anonymousCentralCount: 1,
+            hasActiveCentral: true,
+            activeSubscribedRoles: [.bootMouse, .bootKeyboard],
+            baselinePendingRoles: [],
+            capabilities: [.pointer, .click, .drag, .back],
+            acceptsUserInput: true
+        )
         let coordinator = makeCoordinator(fake: fake)
-        fake.emit(.connected(mouse: true, keyboard: false, consumer: true, mode: .report))
+        fake.emitConnected(capabilities: [.pointer, .click, .drag, .scroll, .home, .playPause])
         coordinator.scenePhaseChanged(.background)
         coordinator.scenePhaseChanged(.active)
 
-        XCTAssertEqual(fake.republishCount, 1)
+        XCTAssertEqual(fake.lifecycleCalls, [false, true])
         XCTAssertEqual(coordinator.session.kind, .connected)
         XCTAssertEqual(coordinator.session.protocolMode, .boot)
-        XCTAssertEqual(coordinator.session.capabilities, [.pointer, .click, .back])
+        XCTAssertEqual(coordinator.session.capabilities, [.pointer, .click, .drag, .back])
     }
 
     func testFixtureDragIsDeterministicAndCancellationResetsMotion() {
@@ -85,7 +101,7 @@ final class RemoteCoordinatorTests: XCTestCase {
         let fake = FakePeripheralController()
         var haptics: [RemoteHapticEvent] = []
         let coordinator = makeCoordinator(fake: fake, haptics: { haptics.append($0) })
-        fake.emit(.connected(mouse: true, keyboard: true, consumer: true, mode: .report))
+        fake.emitConnected(capabilities: RemoteCapability.allCases)
 
         for action in [RemoteAction.click, .back, .home, .playPause] { coordinator.perform(action) }
         XCTAssertEqual(fake.actions, [.click, .back, .home, .playPause])
@@ -149,12 +165,13 @@ final class RemoteCoordinatorTests: XCTestCase {
 @MainActor
 private final class FakePeripheralController: HIDPeripheralControlling {
     weak var delegate: HIDPeripheralControllerDelegate?
+    var latestSnapshot = HIDConnectionSnapshotV1.testSnapshot(databasePhase: .absent)
     var acceptsDrag = true
     var beginDragCount = 0
     var dragMotion: [PointerPacket] = []
     var endDragCount = 0
-    var republishCount = 0
-    var republishedEvent: HIDPeripheralEvent?
+    var lifecycleCalls: [Bool] = []
+    var resumeSnapshot: HIDConnectionSnapshotV1?
     var acceptsActions = true
     var actions: [RemoteAction] = []
     private var dragActive = false
@@ -182,11 +199,22 @@ private final class FakePeripheralController: HIDPeripheralControlling {
         endDragCount += 1
         return true
     }
-    func republishReadiness() {
-        republishCount += 1
-        if let republishedEvent { emit(republishedEvent) }
+    func setApplicationActive(_ active: Bool) {
+        lifecycleCalls.append(active)
+        if active, let resumeSnapshot { emit(resumeSnapshot) }
     }
-    func emit(_ event: HIDPeripheralEvent) {
-        delegate?.peripheralController(self, didChange: event)
+    func republishReadiness() {}
+    func emit(_ snapshot: HIDConnectionSnapshotV1) {
+        latestSnapshot = snapshot
+        delegate?.peripheralController(self, didPublish: snapshot)
+    }
+    func emitConnected(capabilities: [RemoteCapability]) {
+        emit(.testSnapshot(
+            targetControl: .active,
+            hasActiveCentral: true,
+            activeSubscribedRoles: [.reportMouse, .reportKeyboard, .consumer],
+            capabilities: capabilities,
+            acceptsUserInput: true
+        ))
     }
 }
