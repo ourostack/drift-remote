@@ -83,16 +83,18 @@ final class RemoteCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.session.capabilities, [.pointer, .click, .drag, .back])
     }
 
-    func testOnboardedCoordinatorWaitsForInitialActiveSceneBeforeStartingBluetooth() {
+    func testOnboardedCoordinatorStartsBluetoothSuspendedForBackgroundRestoration() {
         let fake = FakePeripheralController()
         let coordinator = makeCoordinator(fake: fake, activate: false)
 
-        XCTAssertEqual(fake.startCount, 0)
+        XCTAssertEqual(fake.startCount, 1)
+        XCTAssertTrue(fake.lifecycleCalls.isEmpty)
         coordinator.scenePhaseChanged(.background)
-        XCTAssertEqual(fake.startCount, 0)
+        XCTAssertEqual(fake.startCount, 1)
+        XCTAssertEqual(fake.lifecycleCalls, [false])
         coordinator.scenePhaseChanged(.active)
         XCTAssertEqual(fake.startCount, 1)
-        XCTAssertEqual(fake.lifecycleCalls, [true])
+        XCTAssertEqual(fake.lifecycleCalls, [false, true])
     }
 
     func testWaitingSnapshotStartsTheExistingLookingTransition() {
