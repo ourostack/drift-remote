@@ -42,6 +42,14 @@ final class RemoteUITests: XCTestCase {
         XCTAssertTrue(app.segmentedControls["pairing.target"].exists)
     }
 
+    func testCompatibilityHasIndependentHomeAndDragRows() {
+        let app = launch("compatibilityMixed")
+        XCTAssertTrue(app.buttons["compatibility.home.passed"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["compatibility.drag.passed"].exists)
+        XCTAssertEqual(app.buttons["compatibility.home.passed"].label, "Mark Home as worked")
+        XCTAssertEqual(app.buttons["compatibility.drag.passed"].label, "Mark Drag as worked")
+    }
+
     func testConnectedLandscapeLayout() {
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
