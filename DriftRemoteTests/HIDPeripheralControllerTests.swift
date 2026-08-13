@@ -785,6 +785,81 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertFalse(harness.controller.endDrag())
     }
 
+    func testScrollUsesWheelOnlyAndCoalescesOnlyAdjacentWorkAtQueueClamp() throws {
+        let harness = try makeHarness()
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        harness.manager.notifications.removeAll()
+        harness.manager.acceptsNotifications = false
+
+        XCTAssertTrue(harness.controller.sendScroll(detents: 8))
+        XCTAssertTrue(harness.controller.sendScroll(detents: 8))
+        XCTAssertTrue(harness.controller.sendScroll(detents: 8))
+        XCTAssertTrue(harness.controller.sendScroll(detents: 8))
+        XCTAssertTrue(harness.controller.sendScroll(detents: 8))
+        XCTAssertEqual(harness.controller.pendingReportCount, 1)
+
+        harness.manager.acceptsNotifications = true
+        harness.controller.managerReady()
+
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [Data([0, 0, 0, 32])])
+    }
+
+    func testScrollCannotCoalesceAcrossActionBarrierOrPassDragRelease() throws {
+        let scheduler = ManualActionScheduler()
+        let harness = try makeHarness(scheduler: scheduler)
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        harness.manager.notifications.removeAll()
+        harness.manager.acceptsNotifications = false
+
+        XCTAssertTrue(harness.controller.sendScroll(detents: 3))
+        XCTAssertTrue(harness.controller.sendClick())
+        XCTAssertTrue(harness.controller.sendScroll(detents: 4))
+        XCTAssertEqual(harness.controller.pendingReportCount, 3)
+
+        harness.manager.acceptsNotifications = true
+        harness.controller.managerReady()
+        scheduler.runAll()
+
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [
+            Data([0, 0, 0, 3]),
+            HIDReport.primaryClick.data,
+            HIDReport.mouseNeutral.data,
+            Data([0, 0, 0, 4])
+        ])
+
+        harness.manager.notifications.removeAll()
+        XCTAssertTrue(harness.controller.beginDrag())
+        harness.manager.acceptsNotifications = false
+        XCTAssertFalse(harness.controller.sendScroll(detents: 1))
+        XCTAssertTrue(harness.controller.endDrag())
+        harness.manager.acceptsNotifications = true
+        harness.controller.managerReady()
+        XCTAssertEqual(harness.manager.notifications.last?.data, HIDReport.mouseNeutral.data)
+    }
+
+    func testScrollIsReportOnlyAndQueuedScrollCannotCrossEpoch() throws {
+        let harness = try makeHarness()
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        harness.manager.notifications.removeAll()
+        harness.manager.acceptsNotifications = false
+
+        XCTAssertTrue(harness.controller.sendScroll(detents: -2))
+        XCTAssertEqual(harness.controller.pendingReportCount, 1)
+        harness.controller.setApplicationActive(false)
+        harness.controller.setApplicationActive(true)
+        harness.manager.acceptsNotifications = true
+        harness.controller.managerReady()
+        XCTAssertFalse(harness.manager.notifications.contains { $0.data == Data([0, 0, 0, 0xFE]) })
+
+        harness.controller.subscribe(centralID: central, characteristic: harness.bootMouse)
+        harness.controller.writeProtocolMode(0)
+        XCTAssertFalse(harness.controller.sendScroll(detents: 1))
+        XCTAssertFalse(harness.controller.latestSnapshot.capabilities.contains(.scroll))
+    }
+
     func testClickAndReadinessRepublishUseLiveSubscription() async throws {
         let harness = try makeHarness()
         let recorder = PeripheralSnapshotRecorder()
