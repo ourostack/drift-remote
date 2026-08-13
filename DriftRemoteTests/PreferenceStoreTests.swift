@@ -2,6 +2,22 @@ import XCTest
 @testable import DriftRemote
 
 final class PreferenceStoreTests: XCTestCase {
+    func testExistingPreferenceAndDisplayContractsRemainCovered() {
+        let backend = MemoryPreferenceBackend()
+        let store = DriftPreferences(backend: backend)
+        store.onboardingCompleted = true
+        store.selectedTarget = .iphone
+        store.hadConnectedBefore = true
+        XCTAssertTrue(store.onboardingCompleted)
+        XCTAssertEqual(store.selectedTarget, .iphone)
+        XCTAssertTrue(store.hadConnectedBefore)
+        XCTAssertEqual(TargetKind.ipad.label, "iPad")
+        XCTAssertEqual(TargetKind.iphone.label, "iPhone")
+        XCTAssertEqual(CompatibilityResult.unverified.label, "Not tested yet")
+        XCTAssertEqual(CompatibilityResult.passed.label, "Worked on this device")
+        XCTAssertEqual(CompatibilityResult.failed.label, "Didn’t work on this device")
+    }
+
     func testFreshInstallMigratesSchemaAndDefaults() {
         let backend = MemoryPreferenceBackend()
         let store = DriftPreferences(backend: backend)

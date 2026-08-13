@@ -41,8 +41,20 @@ enum CompatibilityResult: String, CaseIterable {
     }
 }
 
+enum CompatibilityCheck: String, CaseIterable, Hashable {
+    case pointer
+    case click
+    case drag
+    case back
+    case home
+    case playPause
+}
+
 struct DriftPreferences {
     private let backend: PreferenceBackend
+
+    private static let compatibilitySchemaKey = "drift.compatibility.schemaVersion"
+    private static let compatibilitySchemaVersion = 2
 
     init(backend: PreferenceBackend = UserDefaults.standard) {
         self.backend = backend
@@ -66,23 +78,34 @@ struct DriftPreferences {
         nonmutating set { backend.set(newValue, forKey: "drift.hadConnectedBefore") }
     }
 
-    var compatibility: [RemoteCapability: CompatibilityResult] {
-        Dictionary(uniqueKeysWithValues: RemoteCapability.allCases.map { capability in
-            let key = Self.compatibilityKey(for: capability)
+    var compatibility: [CompatibilityCheck: CompatibilityResult] {
+        migrateCompatibilityIfNeeded()
+        return Dictionary(uniqueKeysWithValues: CompatibilityCheck.allCases.map { check in
+            let key = Self.compatibilityKey(for: check)
             let value = (backend.object(forKey: key) as? String).flatMap(CompatibilityResult.init(rawValue:)) ?? .unverified
-            return (capability, value)
+            return (check, value)
         })
     }
 
-    func setCompatibility(_ result: CompatibilityResult, for capability: RemoteCapability) {
-        backend.set(result.rawValue, forKey: Self.compatibilityKey(for: capability))
+    func setCompatibility(_ result: CompatibilityResult, for check: CompatibilityCheck) {
+        migrateCompatibilityIfNeeded()
+        backend.set(result.rawValue, forKey: Self.compatibilityKey(for: check))
     }
 
     func resetCompatibility() {
-        RemoteCapability.allCases.forEach { backend.removeObject(forKey: Self.compatibilityKey(for: $0)) }
+        migrateCompatibilityIfNeeded()
+        CompatibilityCheck.allCases.forEach { backend.removeObject(forKey: Self.compatibilityKey(for: $0)) }
     }
 
-    static func compatibilityKey(for capability: RemoteCapability) -> String {
-        "drift.compatibility.\(capability.rawValue)"
+    static func compatibilityKey(for check: CompatibilityCheck) -> String {
+        "drift.compatibility.\(check.rawValue)"
+    }
+
+    private func migrateCompatibilityIfNeeded() {
+        let version = backend.object(forKey: Self.compatibilitySchemaKey) as? Int ?? 1
+        guard version < Self.compatibilitySchemaVersion else { return }
+        backend.removeObject(forKey: Self.compatibilityKey(for: .home))
+        backend.removeObject(forKey: Self.compatibilityKey(for: .drag))
+        backend.set(Self.compatibilitySchemaVersion, forKey: Self.compatibilitySchemaKey)
     }
 }

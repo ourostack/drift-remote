@@ -22,7 +22,7 @@ enum RemoteAction {
 @MainActor
 final class RemoteCoordinator: ObservableObject {
     @Published private(set) var session: RemoteSession
-    @Published private(set) var compatibility: [RemoteCapability: CompatibilityResult]
+    @Published private(set) var compatibility: [CompatibilityCheck: CompatibilityResult]
     @Published var selectedTarget: TargetKind {
         didSet { preferences.selectedTarget = selectedTarget }
     }
@@ -42,7 +42,7 @@ final class RemoteCoordinator: ObservableObject {
             self.session = fixture
             self.fixtureMode = true
             if fixtureName == "compatibilityMixed" {
-                self.compatibility = [.pointer: .passed, .click: .failed, .back: .unverified, .home: .unverified, .playPause: .unverified]
+                self.compatibility = [.pointer: .passed, .click: .failed, .drag: .unverified, .back: .unverified, .home: .unverified, .playPause: .unverified]
             }
         } else {
             self.fixtureMode = false
@@ -101,14 +101,14 @@ final class RemoteCoordinator: ObservableObject {
         Haptics.warning()
     }
 
-    func setCompatibility(_ result: CompatibilityResult, for capability: RemoteCapability) {
-        compatibility[capability] = result
+    func setCompatibility(_ result: CompatibilityResult, for check: CompatibilityCheck) {
+        compatibility[check] = result
         guard !fixtureMode else { return }
-        preferences.setCompatibility(result, for: capability)
+        preferences.setCompatibility(result, for: check)
     }
 
     func resetCompatibility() {
-        compatibility = Dictionary(uniqueKeysWithValues: RemoteCapability.allCases.map { ($0, .unverified) })
+        compatibility = Dictionary(uniqueKeysWithValues: CompatibilityCheck.allCases.map { ($0, .unverified) })
         guard !fixtureMode else { return }
         preferences.resetCompatibility()
     }

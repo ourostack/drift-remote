@@ -9,11 +9,11 @@ struct CompatibilityView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: 12) {
-                    ForEach(RemoteCapability.allCases, id: \.self) { capability in
+                    ForEach(CompatibilityCheck.allCases, id: \.self) { check in
                         CompatibilityRow(
-                            capability: capability,
-                            result: coordinator.compatibility[capability] ?? .unverified,
-                            select: { coordinator.setCompatibility($0, for: capability) }
+                            check: check,
+                            result: coordinator.compatibility[check] ?? .unverified,
+                            select: { coordinator.setCompatibility($0, for: check) }
                         )
                     }
 
@@ -47,7 +47,7 @@ struct CompatibilityView: View {
 }
 
 private struct CompatibilityRow: View {
-    let capability: RemoteCapability
+    let check: CompatibilityCheck
     let result: CompatibilityResult
     let select: (CompatibilityResult) -> Void
 
@@ -70,10 +70,10 @@ private struct CompatibilityRow: View {
             }
             HStack(spacing: 8) {
                 ResultButton(title: "Worked", selected: result == .passed) { select(.passed) }
-                    .accessibilityIdentifier("compatibility.\(capability.rawValue).passed")
+                    .accessibilityIdentifier("compatibility.\(check.rawValue).passed")
                     .accessibilityLabel("Mark \(title) as worked")
                 ResultButton(title: "Didn’t work", selected: result == .failed) { select(.failed) }
-                    .accessibilityIdentifier("compatibility.\(capability.rawValue).failed")
+                    .accessibilityIdentifier("compatibility.\(check.rawValue).failed")
                     .accessibilityLabel("Mark \(title) as didn’t work")
             }
         }
@@ -84,9 +84,10 @@ private struct CompatibilityRow: View {
     }
 
     private var title: String {
-        switch capability {
+        switch check {
         case .pointer: "Pointer"
         case .click: "Click"
+        case .drag: "Drag"
         case .back: "Back"
         case .home: "Home"
         case .playPause: "Play/Pause"
@@ -94,10 +95,11 @@ private struct CompatibilityRow: View {
     }
 
     private var subtitle: String {
-        switch capability {
+        switch check {
         case .pointer, .click: "Bluetooth pointer"
+        case .drag: "Hold, then move"
         case .back: "Escape • Beta"
-        case .home: "Command H • Beta"
+        case .home: "Consumer AC Home • Beta"
         case .playPause: "Consumer play/pause • Beta"
         }
     }
