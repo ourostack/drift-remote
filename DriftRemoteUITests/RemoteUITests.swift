@@ -16,6 +16,31 @@ final class RemoteUITests: XCTestCase {
         XCTAssertTrue(app.buttons["remote.control.back"].exists)
         XCTAssertTrue(app.buttons["remote.control.home"].exists)
         XCTAssertTrue(app.buttons["remote.control.playPause"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["remote.trackpad.trace"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["remote.trackpad"].help.contains("Hold to drag"))
+    }
+
+    func testRealTrackpadGestureTracesHoldDragAndRelease() {
+        let app = launch("connected")
+        let trackpad = app.descendants(matching: .any)["remote.trackpad"]
+        let trace = app.descendants(matching: .any)["remote.trackpad.trace"]
+        XCTAssertTrue(trackpad.waitForExistence(timeout: 2))
+        let start = trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.4))
+        let end = trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6))
+        start.press(forDuration: 0.5, thenDragTo: end)
+        XCTAssertTrue((trace.value as? String)?.contains("beginDrag|dragMotion|endDrag") == true)
+    }
+
+    func testRealTrackpadPrethresholdMotionRemainsTap() {
+        let app = launch("connected")
+        let trackpad = app.descendants(matching: .any)["remote.trackpad"]
+        let trace = app.descendants(matching: .any)["remote.trackpad.trace"]
+        XCTAssertTrue(trackpad.waitForExistence(timeout: 2))
+        let start = trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = start.withOffset(CGVector(dx: 5, dy: 0))
+        start.press(forDuration: 0.1, thenDragTo: end)
+        XCTAssertTrue((trace.value as? String)?.contains("click") == true)
+        XCTAssertFalse((trace.value as? String)?.contains("motion") == true)
     }
 
     func testPermissionPrimerContinues() {
