@@ -15,7 +15,26 @@ final class ApplicationIdleTimerEndpoint: IdleTimerApplying {
 
 @MainActor
 final class IdleTimerPolicyOwner {
-    init(endpoint: any IdleTimerApplying = ApplicationIdleTimerEndpoint()) {}
+    private let endpoint: any IdleTimerApplying
+    private var priorValue: Bool?
 
-    func setDemand(_ demanded: Bool) {}
+    init(endpoint: any IdleTimerApplying = ApplicationIdleTimerEndpoint()) {
+        self.endpoint = endpoint
+    }
+
+    func setDemand(_ demanded: Bool) {
+        if demanded {
+            if priorValue == nil {
+                priorValue = endpoint.isIdleTimerDisabled
+            }
+            if !endpoint.isIdleTimerDisabled {
+                endpoint.isIdleTimerDisabled = true
+            }
+        } else if let priorValue {
+            if endpoint.isIdleTimerDisabled != priorValue {
+                endpoint.isIdleTimerDisabled = priorValue
+            }
+            self.priorValue = nil
+        }
+    }
 }

@@ -58,6 +58,7 @@ final class IdleTimerPolicyOwnerTests: XCTestCase {
         XCTAssertEqual(endpoint.assignments, [true, false])
 
         coordinator.scenePhaseChanged(.active)
+        fake.emit(acceptedSnapshot(epoch: 2, sequence: 3))
         XCTAssertEqual(endpoint.assignments, [true, false, true])
 
         fake.emit(.testSnapshot(managerState: .poweredOff, databasePhase: .absent))
@@ -90,6 +91,58 @@ final class IdleTimerPolicyOwnerTests: XCTestCase {
         XCTAssertEqual(fake.stopCount, 1)
     }
 
+    func testProductionEndpointTracksConnectLifecycleAndStopFromFalsePrior() {
+        let original = UIApplication.shared.isIdleTimerDisabled
+        UIApplication.shared.isIdleTimerDisabled = false
+        defer { UIApplication.shared.isIdleTimerDisabled = original }
+        let owner = IdleTimerPolicyOwner(endpoint: ApplicationIdleTimerEndpoint())
+        let fake = IdleTimerFakePeripheralController()
+        let coordinator = makeCoordinator(fake: fake, owner: owner)
+
+        coordinator.viewAppeared()
+        coordinator.viewAppeared()
+        coordinator.scenePhaseChanged(.active)
+        fake.emit(acceptedSnapshot(epoch: 1))
+        fake.emit(acceptedSnapshot(epoch: 1, sequence: 2))
+        XCTAssertTrue(UIApplication.shared.isIdleTimerDisabled)
+
+        coordinator.scenePhaseChanged(.inactive)
+        coordinator.scenePhaseChanged(.inactive)
+        XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled)
+
+        coordinator.scenePhaseChanged(.active)
+        fake.emit(acceptedSnapshot(epoch: 2, sequence: 3))
+        XCTAssertTrue(UIApplication.shared.isIdleTimerDisabled)
+        coordinator.viewDisappeared()
+        XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled)
+
+        coordinator.viewAppeared()
+        XCTAssertTrue(UIApplication.shared.isIdleTimerDisabled)
+        coordinator.stop()
+        XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled)
+    }
+
+    func testProductionEndpointRestoresTruePriorAcrossDisconnectAndBackground() {
+        let original = UIApplication.shared.isIdleTimerDisabled
+        UIApplication.shared.isIdleTimerDisabled = true
+        defer { UIApplication.shared.isIdleTimerDisabled = original }
+        let owner = IdleTimerPolicyOwner(endpoint: ApplicationIdleTimerEndpoint())
+        let fake = IdleTimerFakePeripheralController()
+        let coordinator = makeCoordinator(fake: fake, owner: owner)
+
+        fake.emit(.testSnapshot(managerState: .poweredOff, databasePhase: .absent))
+        coordinator.viewAppeared()
+        coordinator.scenePhaseChanged(.active)
+        fake.emit(acceptedSnapshot(epoch: 1))
+        XCTAssertTrue(UIApplication.shared.isIdleTimerDisabled)
+
+        fake.emit(.testSnapshot(managerState: .poweredOff, databasePhase: .absent))
+        coordinator.scenePhaseChanged(.background)
+        coordinator.viewDisappeared()
+        coordinator.stop()
+        XCTAssertTrue(UIApplication.shared.isIdleTimerDisabled)
+    }
+
     private func acceptedSnapshot(epoch: UInt64, sequence: UInt64 = 1) -> HIDConnectionSnapshotV1 {
         .testSnapshot(
             sequence: sequence,
@@ -99,6 +152,20 @@ final class IdleTimerPolicyOwnerTests: XCTestCase {
             activeSubscribedRoles: [.reportMouse],
             capabilities: [.pointer, .click, .drag, .scroll],
             acceptsUserInput: true
+        )
+    }
+
+    private func makeCoordinator(
+        fake: IdleTimerFakePeripheralController,
+        owner: IdleTimerPolicyOwner
+    ) -> RemoteCoordinator {
+        let backend = MemoryPreferenceBackend(storage: ["drift.onboardingCompleted": true])
+        return RemoteCoordinator(
+            preferences: DriftPreferences(backend: backend),
+            fixtureName: nil,
+            peripheralFactory: { fake },
+            haptic: { _ in },
+            idleTimerOwner: owner
         )
     }
 }

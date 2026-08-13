@@ -66,9 +66,11 @@ struct RemoteView: View {
                 .presentationCornerRadius(30)
         }
         .onAppear {
+            coordinator.viewAppeared()
             pairingHelp = coordinator.opensPairingHelpInitially
             compatibility = coordinator.opensCompatibilityInitially
         }
+        .onDisappear { coordinator.viewDisappeared() }
     }
 }
 

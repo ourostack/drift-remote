@@ -43,6 +43,8 @@ final class RemoteCoordinator: ObservableObject {
     private var pointerEngine = PointerEngine()
     private var dragActive = false
     private var applicationActive = false
+    private var viewVisible = false
+    private var inputAccepted = false
     private let fixtureMode: Bool
 
     init(
@@ -62,6 +64,7 @@ final class RemoteCoordinator: ObservableObject {
         if let fixtureName, let fixture = RemoteSession.fixture(named: fixtureName) {
             self.session = fixture
             self.fixtureMode = true
+            self.inputAccepted = fixture.isConnected
             if fixtureName == "compatibilityMixed" {
                 self.compatibility = [.pointer: .passed, .click: .failed, .drag: .unverified, .back: .unverified, .home: .unverified, .playPause: .unverified]
             }
@@ -77,9 +80,27 @@ final class RemoteCoordinator: ObservableObject {
     var opensPairingHelpInitially: Bool { session.fixtureName == "pairingHelp" }
     var opensCompatibilityInitially: Bool { session.fixtureName == "compatibilityMixed" }
 
-    func viewAppeared() {}
-    func viewDisappeared() {}
-    func stop() {}
+    func viewAppeared() {
+        viewVisible = true
+        updateIdleTimerDemand()
+    }
+
+    func viewDisappeared() {
+        viewVisible = false
+        updateIdleTimerDemand()
+    }
+
+    func stop() {
+        inputAccepted = false
+        viewVisible = false
+        updateIdleTimerDemand()
+        cancelTrackpadInteraction()
+        lookupTask?.cancel()
+        lookupTask = nil
+        peripheral?.delegate = nil
+        peripheral?.stop()
+        peripheral = nil
+    }
 
     func continuePermission() {
         guard !fixtureMode else {
@@ -190,7 +211,11 @@ final class RemoteCoordinator: ObservableObject {
 
     func scenePhaseChanged(_ phase: ScenePhase) {
         applicationActive = phase == .active
-        if phase != .active { cancelTrackpadInteraction() }
+        if phase != .active {
+            inputAccepted = false
+            cancelTrackpadInteraction()
+        }
+        updateIdleTimerDemand()
         guard !fixtureMode else { return }
         switch phase {
         case .inactive:
@@ -230,6 +255,10 @@ final class RemoteCoordinator: ObservableObject {
         }
     }
 
+    private func updateIdleTimerDemand() {
+        idleTimerOwner.setDemand(viewVisible && applicationActive && inputAccepted)
+    }
+
     #if DEBUG
     private static var launchFixture: String? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -259,6 +288,8 @@ extension RemoteCoordinator: HIDPeripheralControllerDelegate {
         }
         lookupTask?.cancel()
         session = RemoteSession(snapshot: snapshot, hadConnectedBefore: preferences.hadConnectedBefore)
+        inputAccepted = snapshot.acceptsUserInput
+        updateIdleTimerDemand()
         if snapshot.acceptsUserInput {
             preferences.hadConnectedBefore = true
         } else if session.kind == .readyToPair || session.kind == .looking {
