@@ -247,6 +247,7 @@ private final class FakePeripheralController: HIDPeripheralControlling {
     func start() { startCount += 1 }
     func stop() { dragActive = false }
     func sendMotion(x: Int8, y: Int8) -> Bool { true }
+    func sendScroll(detents: Int8) -> Bool { true }
     func sendClick() -> Bool { actions.append(.click); return acceptsActions }
     func sendBack() -> Bool { actions.append(.back); return acceptsActions }
     func sendHome() -> Bool { actions.append(.home); return acceptsActions }

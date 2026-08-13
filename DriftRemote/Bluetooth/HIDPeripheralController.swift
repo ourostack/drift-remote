@@ -17,6 +17,7 @@ protocol HIDPeripheralControlling: HIDPeripheralEventSource {
     func start()
     func stop()
     func sendMotion(x: Int8, y: Int8) -> Bool
+    func sendScroll(detents: Int8) -> Bool
     func sendClick() -> Bool
     func sendBack() -> Bool
     func sendHome() -> Bool
@@ -131,6 +132,7 @@ private struct ReportTarget {
 private struct QueuedReport {
     enum Semantic: Equatable {
         case motion
+        case scroll
         case action
         case requiredNeutral
         case baseline
@@ -145,6 +147,7 @@ private struct QueuedReport {
         var diagnostic: HIDDiagnosticSemantic {
             switch self {
             case .motion: .motion
+            case .scroll: .motion
             case .action: .action
             case .requiredNeutral: .requiredNeutral
             case .baseline: .baseline
@@ -398,6 +401,19 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
             ? HIDReport.mouse(x: x, y: y).data
             : HIDReport.bootMouseReport(buttons: 0, x: x, y: y).data
         return enqueueOrSend(data, target: target, neutral: nil, semantic: .motion)
+    }
+
+    @discardableResult
+    func sendScroll(detents: Int8) -> Bool {
+        guard !destructiveTransitionInProgress,
+              mode == .report,
+              detents != 0,
+              dragOrigin == nil,
+              readinessPayload().acceptsUserInput,
+              let target = currentTarget(for: .mouse) else { return false }
+        let bounded = Int8(min(8, max(-8, Int(detents))))
+        let data = HIDReport.mouseReport(buttons: 0, x: 0, y: 0, wheel: bounded).data
+        return enqueueOrSend(data, target: target, neutral: nil, semantic: .scroll)
     }
 
     @discardableResult
@@ -1171,6 +1187,10 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         semantic: QueuedReport.Semantic,
         reservingRelease: Bool = false
     ) -> Bool {
+        if semantic == .scroll, coalesceAdjacentScroll(data, target: target) {
+            drain()
+            return true
+        }
         let normalCapacity = dragOrigin == nil && !reservingRelease ? 56 : 55
         if reservingRelease, queue.count >= 55 { return false }
         if semantic == .dragRelease || semantic == .takeoverRelease {
@@ -1188,6 +1208,31 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
 
         queue.append(makeQueuedReport(data: data, target: target, neutral: neutral, semantic: semantic))
         drain()
+        return true
+    }
+
+    private func coalesceAdjacentScroll(_ data: Data, target: ReportTarget) -> Bool {
+        guard !isDraining,
+              data.count == 4,
+              let lastIndex = queue.indices.last,
+              queue[lastIndex].semantic == .scroll,
+              queue[lastIndex].target.centralID == target.centralID,
+              queue[lastIndex].target.role == target.role,
+              queue[lastIndex].target.stamp == target.stamp,
+              queue[lastIndex].data.count == 4 else { return false }
+        let prior = Int(Int8(bitPattern: queue[lastIndex].data[3]))
+        let incoming = Int(Int8(bitPattern: data[3]))
+        let combined = min(32, max(-32, prior + incoming))
+        if combined == 0 {
+            queue.remove(at: lastIndex)
+        } else {
+            queue[lastIndex] = makeQueuedReport(
+                data: HIDReport.mouseReport(buttons: 0, x: 0, y: 0, wheel: Int8(combined)).data,
+                target: target,
+                neutral: nil,
+                semantic: .scroll
+            )
+        }
         return true
     }
 

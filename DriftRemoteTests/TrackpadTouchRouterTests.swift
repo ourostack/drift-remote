@@ -105,6 +105,20 @@ final class TrackpadTouchRouterTests: XCTestCase {
         XCTAssertEqual(router.process(frame(2.1, ended(5, 0, 0))), [.click])
     }
 
+    func testTransientExtraTouchesInOneFrameStillCancelTheSequence() {
+        var router = TrackpadTouchRouter()
+        _ = router.process(frame(0, began(1, 0, 0)))
+        XCTAssertEqual(router.process(frame(0.2, began(2, 0, 0), ended(2, 0, 0))), [])
+        XCTAssertEqual(router.hold(at: 0.4), [])
+        XCTAssertEqual(router.process(frame(0.5, moved(1, 20, 0))), [])
+        XCTAssertEqual(router.process(frame(0.6, ended(1, 20, 0))), [])
+
+        _ = router.process(frame(1, began(3, -1, 0), began(4, 1, 0)))
+        XCTAssertEqual(router.process(frame(1.1, began(5, 0, 0), ended(5, 0, 0))), [])
+        XCTAssertEqual(router.process(frame(1.2, moved(3, -1, 24), moved(4, 1, 24))), [])
+        XCTAssertEqual(router.process(frame(1.3, ended(3, -1, 24), ended(4, 1, 24))), [])
+    }
+
     func testExplicitCancellationReleasesAcceptedDragExactlyOnce() {
         var router = TrackpadTouchRouter()
         _ = router.process(frame(0, began(1, 0, 0)))
