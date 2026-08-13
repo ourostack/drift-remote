@@ -31,6 +31,7 @@ protocol HIDPeripheralControlling: HIDPeripheralEventSource {
 @MainActor
 protocol PeripheralManaging: AnyObject {
     var state: CBManagerState { get }
+    var callbackSource: CBPeripheralManager? { get }
     func stopAdvertising()
     func removeAllServices()
     func add(_ service: CBMutableService)
@@ -43,7 +44,13 @@ protocol PeripheralManaging: AnyObject {
     ) -> Bool
 }
 
+extension PeripheralManaging {
+    var callbackSource: CBPeripheralManager? { nil }
+}
+
 extension CBPeripheralManager: PeripheralManaging {
+    var callbackSource: CBPeripheralManager? { self }
+
     func notify(
         _ data: Data,
         characteristic: CBMutableCharacteristic,
@@ -252,6 +259,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     private var nextWorkID: UInt64 = 0
     private var actionBarrier: WorkStamp?
     private var pendingActionNeutral: PendingActionNeutral?
+    private var pendingRoleEpochRefresh = false
     private var logicalValues: [CharacteristicRole: Data] = [:]
     private var dragOrigin: DragOrigin?
     private var keyboardLED: UInt8 = 0
@@ -311,6 +319,10 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         databaseOrigin = .none
         expectedServiceAdd = nil
         purgeConnectionState(clearSubscriptions: true)
+        roles.removeAll()
+        characteristics.removeAll()
+        batteryService = nil
+        hidService = nil
         batteryMonitor.stop()
         manager = nil
         managerState = .unknown
@@ -335,10 +347,12 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func republishReadiness() {
+        guard started else { return }
         publishSnapshot()
     }
 
     func setApplicationActive(_ active: Bool) {
+        guard started else { return }
         guard applicationActive != active else { return }
         if !active { neutralizeHeldInputsBeforeDestructiveTransition() }
         applicationActive = active
@@ -427,10 +441,12 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
+        guard callbackIsCurrent(peripheral) else { return }
         managerStateDidChange(peripheral.state)
     }
 
     func managerStateDidChange(_ state: CBManagerState) {
+        guard started else { return }
         let next = HIDManagerState(state)
         guard next != managerState else { return }
         if next != .poweredOn { neutralizeHeldInputsBeforeDestructiveTransition() }
@@ -467,10 +483,12 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, didAdd service: CBService, error: Error?) {
+        guard callbackIsCurrent(peripheral) else { return }
         serviceDidAdd(service, error: error)
     }
 
     func serviceDidAdd(_ service: CBService, error: Error?) {
+        guard started else { return }
         guard databasePhase == .installing,
               let expectedServiceAdd,
               expectedServiceAdd.generation == databaseGeneration,
@@ -505,10 +523,12 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func peripheralManagerDidStartAdvertising(_ peripheral: CBPeripheralManager, error: Error?) {
+        guard callbackIsCurrent(peripheral) else { return }
         advertisingDidStart(error: error)
     }
 
     func advertisingDidStart(error: Error?) {
+        guard started else { return }
         guard advertisingRequestGeneration == databaseGeneration,
               databasePhase == .ready else {
             appendJournal(.staleWorkDropped, semantic: .serviceCallback)
@@ -524,6 +544,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func subscribe(centralID: UUID, central: CBCentral? = nil, characteristic: CBCharacteristic) {
+        guard started else { return }
         guard let role = roles[ObjectIdentifier(characteristic)], subscriptions[centralID]?[role] == nil else { return }
         increment(&subscriptionCounter)
         subscriptions[centralID, default: [:]][role] = subscriptionCounter
@@ -554,7 +575,13 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         }
 
         if centralID == activeCentralID, roleIsCurrentInput(role), pendingTakeover == nil {
-            startConnectionEpoch(selecting: centralID, preserveSubscriptions: true)
+            if pendingActionNeutral != nil {
+                pendingRoleEpochRefresh = true
+                baselinePendingRoles.insert(role)
+                publishSnapshot()
+            } else {
+                startConnectionEpoch(selecting: centralID, preserveSubscriptions: true)
+            }
         } else {
             publishSnapshot()
         }
@@ -565,10 +592,12 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func unsubscribe(centralID: UUID, characteristic: CBCharacteristic) {
+        guard started else { return }
         guard let role = roles[ObjectIdentifier(characteristic)], subscriptions[centralID]?[role] != nil else { return }
         subscriptions[centralID]?.removeValue(forKey: role)
         increment(&subscriptionCounter)
         appendJournal(.subscriptionRemoved, role: role.publicRole, isActive: centralID == activeCentralID)
+        let removedPendingAction = discardActionNeutralIfTargetWasRemoved(centralID: centralID, role: role)
 
         if subscriptions[centralID]?.isEmpty == true {
             subscriptions.removeValue(forKey: centralID)
@@ -576,8 +605,23 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
             mouseSequence.removeValue(forKey: centralID)
         }
 
+        if removedPendingAction, pendingTakeover != nil {
+            finalizeTakeover()
+            return
+        }
+
         if pendingTakeover?.centralID == centralID {
             queue.removeAll { $0.target.centralID == centralID }
+            publishSnapshot()
+            return
+        }
+
+        if pendingTakeover == nil,
+           pendingActionNeutral != nil,
+           centralID == activeCentralID,
+           roleIsCurrentInput(role) {
+            pendingRoleEpochRefresh = true
+            baselinePendingRoles.remove(role)
             publishSnapshot()
             return
         }
@@ -602,10 +646,12 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func peripheralManagerIsReady(toUpdateSubscribers peripheral: CBPeripheralManager) {
+        guard callbackIsCurrent(peripheral) else { return }
         managerReady()
     }
 
     func managerReady() {
+        guard started else { return }
         drain()
     }
 
@@ -670,6 +716,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, willRestoreState dict: [String: Any]) {
+        guard callbackIsCurrent(peripheral) else { return }
         if let restored = dict[CBPeripheralManagerRestoredStateServicesKey] as? [CBMutableService] {
             restore(
                 services: restored,
@@ -679,6 +726,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func restore(services: [CBMutableService], advertisementData: [String: Any]? = nil) {
+        guard started else { return }
         neutralizeHeldInputsBeforeDestructiveTransition()
         increment(&databaseGeneration)
         increment(&connectionEpoch)
@@ -711,16 +759,19 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     func writeControlPoint(_ byte: UInt8) {
+        guard started else { return }
         guard byte <= 1 else { return }
         applyWrite(byte, to: .controlPoint)
     }
 
     func writeProtocolMode(_ byte: UInt8) {
+        guard started else { return }
         guard byte <= 1 else { return }
         applyWrite(byte, to: .protocolMode)
     }
 
     func batteryChanged(_ byte: UInt8) {
+        guard started else { return }
         logicalValues[.battery] = Data([byte])
         guard notificationsAllowed else { return }
         for centralID in subscriptions.keys.sorted(by: { $0.uuidString < $1.uuidString }) {
@@ -735,6 +786,12 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     private func uuid(_ value: String) -> CBUUID { CBUUID(string: value) }
+
+    private func callbackIsCurrent(_ peripheral: CBPeripheralManager) -> Bool {
+        guard started, let manager else { return false }
+        guard let source = manager.callbackSource else { return true }
+        return source === peripheral
+    }
 
     private func requestAdvertising() {
         guard databasePhase == .ready,
@@ -877,7 +934,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     private func beginTakeover(by centralID: UUID) {
         pendingTakeover = PendingTakeover(centralID: centralID)
         publishSnapshot()
-        guard actionBarrier == nil else { return }
+        guard actionBarrier == nil, pendingActionNeutral == nil else { return }
         guard let origin = dragOrigin,
               stampIsCurrent(origin.target.stamp, centralID: origin.target.centralID, role: origin.target.role) else {
             neutralizeDragLocally()
@@ -981,13 +1038,24 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
                 continue
             }
 
+            if let neutral = report.neutral {
+                actionBarrier = report.target.stamp
+                pendingActionNeutral = PendingActionNeutral(data: neutral, target: report.target)
+            }
+
             let accepted = manager.notify(
                 report.data,
                 characteristic: report.target.characteristic,
                 centralID: report.target.centralID,
                 central: report.target.central
             )
-            guard accepted else { return }
+            guard accepted else {
+                if report.neutral != nil, actionBarrier == report.target.stamp {
+                    actionBarrier = nil
+                    pendingActionNeutral = nil
+                }
+                return
+            }
             guard stampIsCurrent(report.target.stamp, centralID: report.target.centralID, role: report.target.role),
                   queue.first?.id == report.id else {
                 appendJournal(.staleWorkDropped, role: report.target.role.publicRole, semantic: report.semantic.diagnostic)
@@ -1009,55 +1077,77 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
                 return
             case .requiredNeutral:
                 pendingActionNeutral = nil
+                resumeDeferredTransitionAfterActionNeutral()
+                return
             default:
                 break
             }
 
             if let neutral = report.neutral {
-                actionBarrier = report.target.stamp
                 let target = report.target
-                pendingActionNeutral = PendingActionNeutral(data: neutral, target: target)
                 actionNeutralScheduler { [weak self] in
                     self?.sendRequiredNeutral(neutral, target: target)
                 }
                 return
             }
         }
-        if pendingTakeover != nil, dragOrigin == nil, actionBarrier == nil {
-            finalizeTakeover()
-        }
     }
 
     private func sendRequiredNeutral(_ data: Data, target: ReportTarget) {
+        guard started else { return }
         guard actionBarrier == target.stamp else {
             appendJournal(.staleWorkDropped, role: target.role.publicRole, semantic: .requiredNeutral)
             return
         }
-        precondition(notificationsAllowed, "an invalid lifecycle transition retained an action barrier")
-        precondition(
-            stampIsCurrent(target.stamp, centralID: target.centralID, role: target.role),
-            "an invalid subscription transition retained an action barrier"
-        )
         let manager = self.manager!
 
         if manager.notify(data, characteristic: target.characteristic, centralID: target.centralID, central: target.central) {
             guard stampIsCurrent(target.stamp, centralID: target.centralID, role: target.role), actionBarrier == target.stamp else {
                 appendJournal(.staleWorkDropped, role: target.role.publicRole, semantic: .requiredNeutral)
-                if actionBarrier == target.stamp {
-                    actionBarrier = nil
-                    pendingActionNeutral = nil
-                }
-                drain()
+                actionBarrier = nil
+                pendingActionNeutral = nil
+                resumeDeferredTransitionAfterActionNeutral()
                 return
             }
             logicalValues[target.role] = data
             actionBarrier = nil
             pendingActionNeutral = nil
-            drain()
+            resumeDeferredTransitionAfterActionNeutral()
         } else {
             actionBarrier = nil
             queue.insert(makeQueuedReport(data: data, target: target, neutral: nil, semantic: .requiredNeutral), at: 0)
         }
+    }
+
+    private func discardActionNeutralIfTargetWasRemoved(
+        centralID: UUID,
+        role: CharacteristicRole
+    ) -> Bool {
+        guard let pendingActionNeutral,
+              pendingActionNeutral.target.centralID == centralID,
+              pendingActionNeutral.target.role == role else { return false }
+        logicalValues[role] = pendingActionNeutral.data
+        actionBarrier = nil
+        self.pendingActionNeutral = nil
+        queue.removeAll {
+            $0.semantic == .requiredNeutral &&
+                $0.target.centralID == centralID &&
+                $0.target.role == role
+        }
+        return true
+    }
+
+    private func resumeDeferredTransitionAfterActionNeutral() {
+        if let pendingTakeover {
+            beginTakeover(by: pendingTakeover.centralID)
+            return
+        }
+        if pendingRoleEpochRefresh {
+            pendingRoleEpochRefresh = false
+            startConnectionEpoch(selecting: activeCentralID, preserveSubscriptions: true)
+            return
+        }
+        drain()
     }
 
     private func sendBatteryIfPossible(to centralID: UUID) {
@@ -1207,6 +1297,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         queue.removeAll()
         actionBarrier = nil
         pendingActionNeutral = nil
+        pendingRoleEpochRefresh = false
         pendingTakeover = nil
         baselinePendingRoles.removeAll()
         seedLogicalValues()
@@ -1371,7 +1462,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
             }
         }
         let hasMouse = activeCentralID.flatMap { subscriptions[$0]?[currentMouseRole] } != nil
-        let accepts = notificationsAllowed && activeCentralID != nil && hasMouse && baselinePendingRoles.isEmpty && pendingTakeover == nil
+        let accepts = notificationsAllowed && activeCentralID != nil && hasMouse && baselinePendingRoles.isEmpty && pendingTakeover == nil && !pendingRoleEpochRefresh
         let control: HIDTargetControl = applicationActive && targetRequestedActive ? .active : .suspended
         return HIDReadinessPayload(
             connectionEpoch: connectionEpoch,

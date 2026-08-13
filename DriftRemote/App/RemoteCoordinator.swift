@@ -66,6 +66,7 @@ final class RemoteCoordinator: ObservableObject {
             self.session = preferences.onboardingCompleted
                 ? RemoteSession.fixture(named: "preparing")!
                 : RemoteSession.fixture(named: "permissionPrimer")!
+            if preferences.onboardingCompleted { beginBluetooth() }
         }
     }
 

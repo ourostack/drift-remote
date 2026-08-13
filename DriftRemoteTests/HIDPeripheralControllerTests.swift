@@ -207,6 +207,75 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
     }
 
+    func testBackpressuredNeutralIsDiscardedWhenItsRoleUnsubscribesAndTakeoverCompletes() throws {
+        let scheduler = ManualActionScheduler()
+        let harness = try makeHarness(scheduler: scheduler)
+        let first = UUID()
+        let second = UUID()
+        harness.controller.subscribe(centralID: first, characteristic: harness.reportMouse)
+        harness.controller.subscribe(centralID: first, characteristic: harness.keyboard)
+        harness.manager.notifications.removeAll()
+        XCTAssertTrue(harness.controller.sendBack())
+        harness.manager.acceptsNotifications = false
+        scheduler.runAll()
+        harness.controller.subscribe(centralID: second, characteristic: harness.reportMouse)
+
+        harness.manager.acceptsNotifications = true
+        harness.controller.unsubscribe(centralID: first, characteristic: harness.keyboard)
+
+        XCTAssertEqual(harness.manager.notifications.map(\.centralID), [first, second])
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [
+            HIDReport.escape.data, HIDReport.mouseNeutral.data
+        ])
+        XCTAssertEqual(harness.controller.pendingReportCount, 0)
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+    }
+
+    func testActiveRoleAdditionWaitsForAcceptedActionNeutralThenStartsFreshBaselines() throws {
+        let scheduler = ManualActionScheduler()
+        let harness = try makeHarness(scheduler: scheduler)
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        harness.manager.notifications.removeAll()
+        XCTAssertTrue(harness.controller.sendClick())
+
+        harness.controller.subscribe(centralID: central, characteristic: harness.keyboard)
+        XCTAssertFalse(harness.controller.latestSnapshot.acceptsUserInput)
+        XCTAssertEqual(harness.controller.latestSnapshot.baselinePendingRoles, [.reportKeyboard])
+        scheduler.runAll()
+
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [
+            HIDReport.primaryClick.data,
+            HIDReport.mouseNeutral.data,
+            HIDReport.mouseNeutral.data,
+            HIDReport.keyboardNeutral.data
+        ])
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+        XCTAssertEqual(harness.controller.latestSnapshot.capabilities, [.pointer, .click, .drag, .scroll, .back])
+    }
+
+    func testActiveRoleRemovalWaitsForUnrelatedActionNeutralThenStartsFreshBaseline() throws {
+        let scheduler = ManualActionScheduler()
+        let harness = try makeHarness(scheduler: scheduler)
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        harness.controller.subscribe(centralID: central, characteristic: harness.keyboard)
+        harness.manager.notifications.removeAll()
+        XCTAssertTrue(harness.controller.sendClick())
+
+        harness.controller.unsubscribe(centralID: central, characteristic: harness.keyboard)
+        XCTAssertFalse(harness.controller.latestSnapshot.acceptsUserInput)
+        scheduler.runAll()
+
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [
+            HIDReport.primaryClick.data,
+            HIDReport.mouseNeutral.data,
+            HIDReport.mouseNeutral.data
+        ])
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+        XCTAssertEqual(harness.controller.latestSnapshot.capabilities, [.pointer, .click, .drag, .scroll])
+    }
+
     func testPendingCandidateUnsubscribeKeepsOldCentralGatedUntilReleaseAndRebaseline() throws {
         let harness = try makeHarness()
         let first = UUID()
