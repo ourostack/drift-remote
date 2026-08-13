@@ -937,8 +937,31 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
               databaseOrigin == .restored,
               services.count == 2,
               let batteryService,
-              let hidService else { return false }
-        return services.contains { $0 === batteryService } && services.contains { $0 === hidService }
+              let hidService,
+              services.contains(where: { $0 === batteryService }),
+              services.contains(where: { $0 === hidService }),
+              batteryService.isPrimary,
+              hidService.isPrimary,
+              (batteryService.includedServices ?? []).isEmpty,
+              let includedServices = hidService.includedServices,
+              includedServices.count == 1,
+              includedServices[0] === batteryService,
+              let batteryCharacteristics = batteryService.characteristics as? [CBMutableCharacteristic],
+              batteryCharacteristics.count == 1,
+              let currentBattery = characteristics[.battery],
+              batteryCharacteristics[0] === currentBattery,
+              let hidCharacteristics = hidService.characteristics as? [CBMutableCharacteristic],
+              hidCharacteristics.count == 11,
+              characteristics.count == 12,
+              roles.count == 12 else { return false }
+        let currentHIDIdentities = Set(characteristics.compactMap { role, characteristic in
+            role == .battery ? nil : ObjectIdentifier(characteristic)
+        })
+        guard Set(hidCharacteristics.map(ObjectIdentifier.init)) == currentHIDIdentities else { return false }
+        return characteristics.allSatisfy { role, characteristic in
+            roles[ObjectIdentifier(characteristic)] == role &&
+                restoredCharacteristicMatchesContract(characteristic, role: role)
+        }
     }
 
     private func beginInstall(
