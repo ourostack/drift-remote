@@ -521,10 +521,8 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
                 activeCentralID = centralID
                 appendJournal(.activeCentralChanged, isActive: true)
                 startConnectionEpoch(selecting: centralID, preserveSubscriptions: true)
-            } else if activeCentralID != centralID {
-                beginTakeover(by: centralID)
             } else {
-                startConnectionEpoch(selecting: centralID, preserveSubscriptions: true)
+                beginTakeover(by: centralID)
             }
             return
         }
@@ -566,8 +564,6 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
             startConnectionEpoch(selecting: next, preserveSubscriptions: true)
         } else if centralID == activeCentralID, roleIsCurrentInput(role) {
             startConnectionEpoch(selecting: centralID, preserveSubscriptions: true)
-        } else if pendingTakeover != nil, centralID == activeCentralID, role == dragOrigin?.target.role {
-            finalizeTakeover()
         } else {
             publishSnapshot()
         }
@@ -606,42 +602,38 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
 
         for request in requests {
             guard let role = roles[ObjectIdentifier(request.characteristic)] else {
-                peripheral.respond(to: first, withResult: .requestNotSupported)
-                return
+                peripheral.respond(to: first, withResult: .requestNotSupported); return
             }
             guard role.writable else {
-                peripheral.respond(to: first, withResult: .writeNotPermitted)
-                return
+                peripheral.respond(to: first, withResult: .writeNotPermitted); return
             }
             let priorCount = assembled[role]?.count ?? 0
             guard request.offset == priorCount else {
-                peripheral.respond(to: first, withResult: .invalidOffset)
-                return
+                peripheral.respond(to: first, withResult: .invalidOffset); return
             }
             guard let segment = request.value, !segment.isEmpty else {
-                peripheral.respond(to: first, withResult: .invalidAttributeValueLength)
-                return
+                peripheral.respond(to: first, withResult: .invalidAttributeValueLength); return
             }
             if assembled[role] == nil { orderedRoles.append(role) }
             assembled[role, default: Data()].append(segment)
             if assembled[role]!.count > 1 {
-                peripheral.respond(to: first, withResult: .invalidAttributeValueLength)
-                return
+                peripheral.respond(to: first, withResult: .invalidAttributeValueLength); return
             }
         }
 
         for role in orderedRoles {
             guard let value = assembled[role], value.count == 1 else {
-                peripheral.respond(to: first, withResult: .invalidAttributeValueLength)
-                return
+                peripheral.respond(to: first, withResult: .invalidAttributeValueLength); return
             }
-            if (role == .controlPoint || role == .protocolMode), value[0] > 1 {
-                peripheral.respond(to: first, withResult: .requestNotSupported)
-                return
+            let byte = value[0]
+            if (role == .controlPoint || role == .protocolMode), byte > 1 {
+                peripheral.respond(to: first, withResult: .requestNotSupported); return
             }
         }
 
-        for role in orderedRoles { applyWrite(assembled[role]![0], to: role) }
+        for role in orderedRoles {
+            applyWrite(assembled[role]![0], to: role)
+        }
         peripheral.respond(to: first, withResult: .success)
     }
 
@@ -844,19 +836,11 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     private func finalizeTakeover() {
-        guard let candidate = pendingTakeover?.centralID else {
-            publishSnapshot()
-            return
-        }
+        let candidate = pendingTakeover?.centralID
         pendingTakeover = nil
         neutralizeDragLocally()
-        let selected = if subscriptions[candidate]?[currentMouseRole] != nil {
-            candidate
-        } else if let activeCentralID, subscriptions[activeCentralID]?[currentMouseRole] != nil {
-            activeCentralID
-        } else {
-            mostRecentCentralSubscribed(to: currentMouseRole)
-        }
+        let selected = candidate.flatMap { subscriptions[$0]?[currentMouseRole] != nil ? $0 : nil }
+            ?? activeCentralID
         activeCentralID = selected
         appendJournal(.activeCentralChanged, isActive: selected != nil)
         startConnectionEpoch(selecting: selected, preserveSubscriptions: true)
@@ -983,14 +967,12 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
             appendJournal(.staleWorkDropped, role: target.role.publicRole, semantic: .requiredNeutral)
             return
         }
-        guard notificationsAllowed,
-              stampIsCurrent(target.stamp, centralID: target.centralID, role: target.role),
-              let manager else {
-            actionBarrier = nil
-            appendJournal(.staleWorkDropped, role: target.role.publicRole, semantic: .requiredNeutral)
-            drain()
-            return
-        }
+        precondition(notificationsAllowed, "an invalid lifecycle transition retained an action barrier")
+        precondition(
+            stampIsCurrent(target.stamp, centralID: target.centralID, role: target.role),
+            "an invalid subscription transition retained an action barrier"
+        )
+        let manager = self.manager!
 
         if manager.notify(data, characteristic: target.characteristic, centralID: target.centralID, central: target.central) {
             guard stampIsCurrent(target.stamp, centralID: target.centralID, role: target.role), actionBarrier == target.stamp else {
