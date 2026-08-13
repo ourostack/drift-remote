@@ -194,6 +194,18 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertTrue(harness.manager.notifications.contains { $0.characteristic === harness.consumer && $0.data == HIDReport.home.data })
     }
 
+    func testRestoredDatabaseSurvivesFollowingPoweredOnCallback() throws {
+        let harness = try makeHarness()
+        let addedBeforeRestore = harness.manager.addedServices.count
+        let removalsBeforeRestore = harness.manager.removeAllServicesCount
+
+        harness.controller.restore(services: [harness.batteryService, harness.hidService])
+        harness.controller.managerStateDidChange(.poweredOn)
+
+        XCTAssertEqual(harness.manager.addedServices.count, addedBeforeRestore)
+        XCTAssertEqual(harness.manager.removeAllServicesCount, removalsBeforeRestore)
+    }
+
     func testRefusedReleaseOnDestructiveTransitionNeutralizesLocally() throws {
         let harness = try makeHarness()
         let central = UUID()
@@ -272,8 +284,14 @@ final class HIDPeripheralControllerTests: XCTestCase {
     func testInvalidRestorationReinstallsServices() throws {
         let harness = try makeHarness()
         let priorCount = harness.manager.addedServices.count
+        let priorRemovals = harness.manager.removeAllServicesCount
         harness.controller.restore(services: [])
         XCTAssertEqual(harness.manager.addedServices.count, priorCount + 1)
+        XCTAssertEqual(harness.manager.removeAllServicesCount, priorRemovals + 1)
+
+        harness.controller.managerStateDidChange(.poweredOn)
+        XCTAssertEqual(harness.manager.addedServices.count, priorCount + 1)
+        XCTAssertEqual(harness.manager.removeAllServicesCount, priorRemovals + 1)
     }
 
     func testConstructibleCoreBluetoothDelegateBridgesForward() throws {
@@ -344,11 +362,12 @@ private final class FakePeripheralManager: PeripheralManaging {
     var acceptsNotifications = true
     var addedServices: [CBMutableService] = []
     var notifications: [Notification] = []
-    var didRemoveAllServices = false
+    var removeAllServicesCount = 0
+    var didRemoveAllServices: Bool { removeAllServicesCount > 0 }
     var didStopAdvertising = false
 
     func stopAdvertising() { didStopAdvertising = true }
-    func removeAllServices() { didRemoveAllServices = true }
+    func removeAllServices() { removeAllServicesCount += 1 }
     func add(_ service: CBMutableService) { addedServices.append(service) }
     func startAdvertising(_ advertisementData: [String: Any]?) {}
     func notify(_ data: Data, characteristic: CBMutableCharacteristic, centralID: UUID, central: CBCentral?) -> Bool {

@@ -150,6 +150,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     private var bootKeyboardLED: UInt8 = 0
     private var logicalValues: [CharacteristicRole: Data] = [:]
     private var dragOrigin: DragOrigin?
+    private var hasInstalledDatabase = false
     private let batteryMonitor = DeviceBatteryMonitor()
 
     init(
@@ -179,6 +180,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         releaseDragBeforeDestructiveTransition()
         manager?.stopAdvertising()
         manager?.removeAllServices()
+        hasInstalledDatabase = false
         resetConnectionState()
         batteryMonitor.stop()
         manager = nil
@@ -269,18 +271,26 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     func managerStateDidChange(_ state: CBManagerState) {
         switch state {
         case .poweredOn:
+            if hasInstalledDatabase {
+                publishReadiness()
+                return
+            }
             guard let manager else { return }
             installServices(on: manager)
         case .poweredOff:
+            hasInstalledDatabase = false
             resetConnectionState()
             delegate?.peripheralController(self, didChange: .poweredOff)
         case .unauthorized:
+            hasInstalledDatabase = false
             resetConnectionState()
             delegate?.peripheralController(self, didChange: .unauthorized)
         case .unsupported:
+            hasInstalledDatabase = false
             resetConnectionState()
             delegate?.peripheralController(self, didChange: .unsupported)
         case .resetting:
+            hasInstalledDatabase = false
             resetConnectionState()
             delegate?.peripheralController(self, didChange: .resetting)
         case .unknown:
@@ -300,6 +310,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
             releaseDragBeforeDestructiveTransition()
             manager.stopAdvertising()
             manager.removeAllServices()
+            hasInstalledDatabase = false
             resetConnectionState()
             let cbError = error as? CBError
             delegate?.peripheralController(self, didChange: cbError?.code == .uuidNotAllowed ? .hidServiceRejected : .unsupported)
@@ -438,6 +449,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
             installServices(on: manager)
             return
         }
+        hasInstalledDatabase = true
         #if !targetEnvironment(simulator)
         for characteristic in characteristics.values {
             for central in characteristic.subscribedCentrals ?? [] {
@@ -465,6 +477,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         acceptsUserInput = true
         peripheral.stopAdvertising()
         peripheral.removeAllServices()
+        hasInstalledDatabase = true
         roles.removeAll()
         characteristics.removeAll()
 
