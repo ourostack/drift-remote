@@ -116,6 +116,7 @@ final class RemoteCoordinatorTests: XCTestCase {
             peripheralFactory: { FakePeripheralController() },
             haptic: { _ in }
         )
+        coordinator.perform(.click)
         coordinator.setCompatibility(.passed, for: .drag)
         XCTAssertEqual(coordinator.compatibility[.drag], .passed)
         XCTAssertEqual(backend.object(forKey: "drift.compatibility.drag") as? String, CompatibilityResult.passed.rawValue)
