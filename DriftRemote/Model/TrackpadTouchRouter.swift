@@ -158,9 +158,9 @@ struct TrackpadTouchRouter {
         }
         if activeTouches.count == 1 {
             guard let location = activeTouches[id] else {
-                _ = oneTouchEngine.cancel()
+                let releases = map(oneTouchEngine.cancel())
                 state = .suppressed
-                return []
+                return releases
             }
             return map(oneTouchEngine.move(to: location))
         }
