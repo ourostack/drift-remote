@@ -23,15 +23,17 @@ grep -Fq 'Your other device may connect automatically.' DriftRemote/Model/Remote
 grep -Fq 'Open Connection Help if you need the Bluetooth Settings fallback.' DriftRemote/Model/RemoteSession.swift
 grep -Fq '.navigationTitle("Connection Help")' DriftRemote/UI/PairingHelpView.swift
 grep -Fq '.navigationBarTitleDisplayMode(.inline)' DriftRemote/UI/PairingHelpView.swift
-if rg -q 'font\(\.system\(size:' DriftRemote/UI/PairingHelpView.swift DriftRemote/UI/CompatibilityView.swift; then
-  print -u2 "Help and compatibility text must use Dynamic Type styles"
+if rg -q 'font\(\.system\(size:' DriftRemote/UI/PairingHelpView.swift DriftRemote/UI/CompatibilityView.swift DriftRemote/UI/TestReportView.swift; then
+  print -u2 "Help, compatibility, and report text must use Dynamic Type styles"
   exit 1
 fi
 grep -Fq 'Drift may connect automatically.' DriftRemote/UI/PairingHelpView.swift
 grep -Fq 'If it doesn’t, open Settings › Bluetooth' DriftRemote/UI/PairingHelpView.swift
 grep -Fq '.accessibilityLabel("Connection help")' DriftRemote/UI/RemoteView.swift
 grep -Fq 'case .home: "Sends the standard Home command to the other device."' DriftRemote/UI/RemoteView.swift
-grep -Fq 'Text(compact ? "Tap to click • Hold to drag" : session.detail)' DriftRemote/UI/RemoteView.swift
+grep -Fq 'Text(compact ? "Tap • Hold to drag • Two fingers to scroll" : session.detail)' DriftRemote/UI/RemoteView.swift
+grep -Fq '.navigationTitle("Test Report")' DriftRemote/UI/TestReportView.swift
+grep -Fq '.accessibilityIdentifier("report.diagnostics.preview")' DriftRemote/UI/TestReportView.swift
 
 screenshot_script="scripts/capture-screenshots.sh"
 grep -Fq 'portrait_fixtures=(readyToPair connected disconnected pairingHelp compatibilityMixed connectedMouseKeyboard connectedMouseConsumer connectedBoot)' "$screenshot_script"

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct PairingHelpView: View {
     @Binding var target: TargetKind
-    let onCompatibility: () -> Void
+    @ObservedObject var coordinator: RemoteCoordinator
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -39,11 +39,21 @@ struct PairingHelpView: View {
                             .foregroundStyle(DriftStyle.textSecondary)
                     }
 
-                    Button("Compatibility") { onCompatibility() }
-                        .font(.driftRounded(.body, weight: .semibold))
-                        .foregroundStyle(DriftStyle.accent)
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                    VStack(spacing: 8) {
+                        NavigationLink {
+                            CompatibilityView(coordinator: coordinator)
+                        } label: {
+                            HelpDestinationLabel(title: "Compatibility", symbol: "checkmark.circle")
+                        }
                         .accessibilityIdentifier("pairing.compatibility")
+
+                        NavigationLink {
+                            TestReportView(coordinator: coordinator)
+                        } label: {
+                            HelpDestinationLabel(title: "Test Report", symbol: "doc.text")
+                        }
+                        .accessibilityIdentifier("pairing.report")
+                    }
                 }
                 .padding(24)
             }
@@ -59,6 +69,29 @@ struct PairingHelpView: View {
         }
         .preferredColorScheme(.dark)
         .accessibilityIdentifier("pairing.sheet")
+    }
+}
+
+private struct HelpDestinationLabel: View {
+    let title: String
+    let symbol: String
+
+    var body: some View {
+        HStack {
+            Image(systemName: symbol)
+            Text(title)
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(DriftStyle.textSecondary)
+        }
+        .font(.driftRounded(.body, weight: .semibold))
+        .foregroundStyle(DriftStyle.textPrimary)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, minHeight: 50)
+        .background(DriftStyle.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(DriftStyle.stroke, lineWidth: 1))
     }
 }
 

@@ -31,6 +31,7 @@ final class RemoteCoordinator: ObservableObject {
     @Published private(set) var interactionEpoch: UInt64 = 0
     @Published private(set) var compatibility: [CompatibilityCheck: CompatibilityResult]
     @Published private(set) var physicalReport: PhysicalTestReportV1
+    @Published private(set) var reportErrorMessage: String? = nil
     @Published var selectedTarget: TargetKind {
         didSet { preferences.selectedTarget = selectedTarget }
     }
@@ -47,6 +48,23 @@ final class RemoteCoordinator: ObservableObject {
     private var applicationActive = false
     private var viewVisible = false
     private var inputAccepted = false
+    private var latestSnapshot = HIDConnectionSnapshotV1(
+        sequence: 0,
+        connectionEpoch: 0,
+        databaseGeneration: 0,
+        managerState: .unknown,
+        databasePhase: .absent,
+        databaseOrigin: .none,
+        protocolMode: .report,
+        targetControl: .active,
+        isAdvertising: false,
+        anonymousCentralCount: 0,
+        hasActiveCentral: false,
+        activeSubscribedRoles: [],
+        baselinePendingRoles: [],
+        capabilities: [],
+        acceptsUserInput: false
+    )
     private let fixtureMode: Bool
 
     init(
@@ -70,6 +88,7 @@ final class RemoteCoordinator: ObservableObject {
             self.session = fixture
             self.fixtureMode = true
             self.inputAccepted = fixture.isConnected
+            self.latestSnapshot = Self.fixtureSnapshot(for: fixture)
             if fixtureName == "compatibilityMixed" {
                 self.compatibility = [.pointer: .passed, .click: .failed, .drag: .unverified, .back: .unverified, .home: .unverified, .playPause: .unverified]
             }
@@ -201,11 +220,38 @@ final class RemoteCoordinator: ObservableObject {
         preferences.resetCompatibility()
     }
 
-    func savePhysicalReport(_ report: PhysicalTestReportV1) {}
+    func savePhysicalReport(_ report: PhysicalTestReportV1) {
+        do {
+            try physicalReportStore.save(report)
+            physicalReport = physicalReportStore.load()
+            reportErrorMessage = nil
+        } catch {
+            reportErrorMessage = "Couldn’t save this report."
+        }
+    }
 
-    func resetPhysicalReport() {}
+    func resetPhysicalReport() {
+        physicalReportStore.reset()
+        physicalReport = physicalReportStore.load()
+        reportErrorMessage = nil
+    }
 
-    func localTestReportBundle() -> LocalTestReportBundle? { nil }
+    func localTestReportBundle() -> LocalTestReportBundle? {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let automatic = AutomaticDiagnosticReportV1(
+            appVersion: info["CFBundleShortVersionString"] as? String ?? "unknown",
+            buildNumber: info["CFBundleVersion"] as? String ?? "unknown",
+            controllerClass: physicalReport.controllerClass,
+            controllerOS: physicalReport.controllerOS,
+            snapshot: latestSnapshot,
+            history: peripheral?.diagnosticJournal ?? []
+        )
+        return LocalTestReportBundle(
+            physical: physicalReport,
+            compatibility: compatibility,
+            automatic: automatic
+        )
+    }
 
     #if DEBUG
     func advanceInteractionEpochForTesting() {
@@ -270,6 +316,30 @@ final class RemoteCoordinator: ObservableObject {
         idleTimerOwner.setDemand(viewVisible && applicationActive && inputAccepted)
     }
 
+    private static func fixtureSnapshot(for session: RemoteSession) -> HIDConnectionSnapshotV1 {
+        let connected = session.isConnected
+        var roles: [HIDReportRole] = connected ? [.reportMouse] : []
+        if session.capabilities.contains(.back) { roles.append(.reportKeyboard) }
+        if session.capabilities.contains(.home) || session.capabilities.contains(.playPause) { roles.append(.consumer) }
+        return HIDConnectionSnapshotV1(
+            sequence: connected ? 1 : 0,
+            connectionEpoch: connected ? 1 : 0,
+            databaseGeneration: 1,
+            managerState: .poweredOn,
+            databasePhase: .ready,
+            databaseOrigin: .installed,
+            protocolMode: session.protocolMode,
+            targetControl: .active,
+            isAdvertising: true,
+            anonymousCentralCount: connected ? 1 : 0,
+            hasActiveCentral: connected,
+            activeSubscribedRoles: roles,
+            baselinePendingRoles: [],
+            capabilities: Array(session.capabilities),
+            acceptsUserInput: connected
+        )
+    }
+
     #if DEBUG
     private static var launchFixture: String? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -291,6 +361,7 @@ final class RemoteCoordinator: ObservableObject {
 @MainActor
 extension RemoteCoordinator: HIDPeripheralControllerDelegate {
     func peripheralController(_ controller: any HIDPeripheralEventSource, didPublish snapshot: HIDConnectionSnapshotV1) {
+        latestSnapshot = snapshot
         if snapshot.connectionEpoch != interactionEpoch {
             cancelTrackpadInteraction()
             interactionEpoch = snapshot.connectionEpoch

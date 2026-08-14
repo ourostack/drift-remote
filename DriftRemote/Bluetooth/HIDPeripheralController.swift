@@ -14,6 +14,7 @@ protocol HIDPeripheralControllerDelegate: AnyObject {
 protocol HIDPeripheralControlling: HIDPeripheralEventSource {
     var delegate: HIDPeripheralControllerDelegate? { get set }
     var latestSnapshot: HIDConnectionSnapshotV1 { get }
+    var diagnosticJournal: [HIDDiagnosticEntry] { get }
     func start()
     func stop()
     func sendMotion(x: Int8, y: Int8) -> Bool
@@ -27,6 +28,10 @@ protocol HIDPeripheralControlling: HIDPeripheralEventSource {
     func endDrag() -> Bool
     func setApplicationActive(_ active: Bool)
     func republishReadiness()
+}
+
+extension HIDPeripheralControlling {
+    var diagnosticJournal: [HIDDiagnosticEntry] { [] }
 }
 
 @MainActor

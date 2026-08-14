@@ -36,18 +36,18 @@ final class VisualSnapshotTests: XCTestCase {
             get: { target },
             set: { target = $0 }
         )
-        let helpRenderer = ImageRenderer(
-            content: PairingHelpView(target: targetBinding, onCompatibility: {})
-                .frame(width: 393, height: 852)
-                .environment(\.dynamicTypeSize, .accessibility5)
-        )
-        XCTAssertNotNil(helpRenderer.uiImage)
-
         let coordinator = RemoteCoordinator(
             preferences: DriftPreferences(backend: MemoryPreferenceBackend()),
             fixtureName: "compatibilityMixed",
             haptic: { _ in }
         )
+        let helpRenderer = ImageRenderer(
+            content: PairingHelpView(target: targetBinding, coordinator: coordinator)
+                .frame(width: 393, height: 852)
+                .environment(\.dynamicTypeSize, .accessibility5)
+        )
+        XCTAssertNotNil(helpRenderer.uiImage)
+
         let compatibilityRenderer = ImageRenderer(
             content: CompatibilityView(coordinator: coordinator)
                 .frame(width: 393, height: 852)

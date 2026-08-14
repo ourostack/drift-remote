@@ -57,7 +57,7 @@ struct RemoteView: View {
         .sheet(isPresented: $pairingHelp) {
             PairingHelpView(
                 target: $coordinator.selectedTarget,
-                onCompatibility: { compatibility = true }
+                coordinator: coordinator
             )
             .presentationCornerRadius(30)
         }
@@ -105,7 +105,7 @@ private struct StatusHeader: View {
                     .minimumScaleFactor(0.8)
                     .accessibilityIdentifier("remote.status.title")
                 if !compact || session.isConnected {
-                    Text(compact ? "Tap to click • Hold to drag" : session.detail)
+                    Text(compact ? "Tap • Hold to drag • Two fingers to scroll" : session.detail)
                         .font(.driftRounded(.caption))
                         .foregroundStyle(DriftStyle.textSecondary)
                         .lineLimit(compact ? 1 : 2)
@@ -230,7 +230,7 @@ private struct TrackpadView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("remote.trackpad")
             .accessibilityLabel("Trackpad")
-            .accessibilityHint("Glide to move the pointer. Tap to click. Hold to drag.")
+            .accessibilityHint("Glide to move the pointer. Tap to click. Hold to drag. Use two fingers to scroll.")
             .accessibilityAddTraits(.allowsDirectInteraction)
         }
         .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))

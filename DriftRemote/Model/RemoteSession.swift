@@ -83,7 +83,7 @@ struct RemoteSession: Equatable {
         return RemoteSession(
             kind: .connected,
             title: "Connected",
-            detail: "Glide to move. Tap to click. Hold to drag.",
+            detail: "Glide to move. Tap to click. Hold to drag. Two fingers to scroll.",
             capabilities: capabilities,
             protocolMode: mode,
             fixtureName: fixtureName
@@ -136,7 +136,7 @@ struct RemoteSession: Equatable {
             } else if snapshot.acceptsUserInput {
                 kind = .connected
                 title = "Connected"
-                detail = "Glide to move. Tap to click. Hold to drag."
+                detail = "Glide to move. Tap to click. Hold to drag. Two fingers to scroll."
             } else if hadConnectedBefore {
                 kind = .looking
                 title = "Looking for your device"
