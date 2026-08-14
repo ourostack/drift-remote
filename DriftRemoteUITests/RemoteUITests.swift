@@ -17,11 +17,19 @@ final class RemoteUITests: XCTestCase {
 
     private func replaceText(in element: XCUIElement, with text: String) {
         element.tap()
-        let existingCount = (element.value as? String)?.count ?? 0
+        let existing = element.value as? String
+        let existingCount = existing == element.placeholderValue ? 0 : existing?.count ?? 0
         if existingCount > 0 {
             element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: existingCount))
         }
         if !text.isEmpty { element.typeText(text) }
+    }
+
+    private func resetReport(in app: XCUIApplication) {
+        let reset = app.buttons["report.reset"]
+        reveal(reset, in: app)
+        reset.tap()
+        app.buttons["Reset Report"].tap()
     }
 
     func testConnectedRemoteHasTrackpadAndControls() {
@@ -248,6 +256,42 @@ final class RemoteUITests: XCTestCase {
         reveal(share, in: app)
         share.tap()
         XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 5))
+    }
+
+    func testResetClearsIncompleteTargetOSDraftWhenPersistedValueIsUnknown() {
+        let app = launch("testReport")
+        XCTAssertTrue(app.navigationBars["Test Report"].waitForExistence(timeout: 2))
+        resetReport(in: app)
+        for _ in 0..<8 { app.swipeDown() }
+        let major = app.textFields["report.targetOS.major"]
+        XCTAssertTrue(major.waitForExistence(timeout: 2))
+        replaceText(in: major, with: "26")
+        XCTAssertEqual(major.value as? String, "26")
+
+        resetReport(in: app)
+
+        XCTAssertEqual(major.value as? String, major.placeholderValue)
+    }
+
+    func testVoluntaryMultiwordNotesPreserveSpacesAcrossPersistenceBoundary() {
+        var app = launch("testReport")
+        XCTAssertTrue(app.navigationBars["Test Report"].waitForExistence(timeout: 2))
+        resetReport(in: app)
+        let videoApp = app.textFields["report.videoApp"]
+        reveal(videoApp, in: app)
+        replaceText(in: videoApp, with: "Apple TV")
+        let adapter = app.textFields["report.adapterTV"]
+        replaceText(in: adapter, with: "USB-C adapter")
+        XCTAssertEqual(videoApp.value as? String, "Apple TV")
+        XCTAssertEqual(adapter.value as? String, "USB-C adapter")
+
+        app.terminate()
+        app = launch("testReport")
+        let persistedVideoApp = app.textFields["report.videoApp"]
+        let persistedAdapter = app.textFields["report.adapterTV"]
+        reveal(persistedVideoApp, in: app)
+        XCTAssertEqual(persistedVideoApp.value as? String, "Apple TV")
+        XCTAssertEqual(persistedAdapter.value as? String, "USB-C adapter")
     }
 
     func testMainRemoteKeepsReportControlsOutOfItsHierarchy() {
