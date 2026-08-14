@@ -401,10 +401,12 @@ struct DiagnosticsView: View {
     @ObservedObject var coordinator: RemoteCoordinator
     @Environment(\.dismiss) private var dismiss
     @State private var confirmClear: Bool
+    @State private var rawDiagnosticsExpanded: Bool
 
     init(coordinator: RemoteCoordinator) {
         self.coordinator = coordinator
         _confirmClear = State(initialValue: false)
+        _rawDiagnosticsExpanded = State(initialValue: false)
     }
 
     var body: some View {
@@ -415,13 +417,41 @@ struct DiagnosticsView: View {
                         .font(.driftRounded(.caption))
                         .foregroundStyle(DriftStyle.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(diagnosticPreview)
-                        .font(.system(.caption2, design: .monospaced))
-                        .foregroundStyle(DriftStyle.textSecondary)
-                        .textSelection(.enabled)
+                    Text(diagnosticAccessibilitySummary)
+                        .font(.driftRounded(.body))
+                        .foregroundStyle(DriftStyle.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("diagnostics.preview")
                         .accessibilityLabel("Diagnostic summary")
                         .accessibilityValue(diagnosticAccessibilitySummary)
+
+                    Button { rawDiagnosticsExpanded.toggle() } label: {
+                        HStack {
+                            Text("Raw diagnostic data")
+                                .font(.driftRounded(.body, weight: .medium))
+                            Spacer()
+                            Image(systemName: rawDiagnosticsExpanded ? "chevron.up" : "chevron.down")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .foregroundStyle(DriftStyle.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("diagnostics.raw.toggle")
+                    .accessibilityLabel("Raw diagnostic data")
+                    .accessibilityValue(rawDiagnosticsExpanded ? "Expanded" : "Collapsed")
+
+                    if rawDiagnosticsExpanded {
+                        Text(diagnosticPreview)
+                            .font(.system(.caption2, design: .monospaced))
+                            .foregroundStyle(DriftStyle.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                            .accessibilityIdentifier("diagnostics.raw")
+                            .accessibilityLabel("Raw diagnostic data")
+                            .accessibilityValue(diagnosticPreview)
+                    }
                 }
 
                 if let transferItem {

@@ -4,6 +4,7 @@ import UIKit
 struct RemoteView: View {
     @ObservedObject var coordinator: RemoteCoordinator
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var pairingHelp = false
     @State private var compatibility = false
     @State private var testReport = false
@@ -30,7 +31,13 @@ struct RemoteView: View {
                         helpEmphasized: coordinator.session.kind == .lookingLonger,
                         helpAction: { pairingHelp = true }
                     )
-                    .frame(height: 54)
+                    .frame(
+                        height: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize) ? nil : 54
+                    )
+                    .fixedSize(
+                        horizontal: false,
+                        vertical: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize)
+                    )
 
                     if !compact { Spacer().frame(height: 16) } else { Spacer().frame(height: 8) }
 
@@ -97,6 +104,7 @@ private struct StatusHeader: View {
     let compact: Bool
     let helpEmphasized: Bool
     let helpAction: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var statusColor: Color {
         switch session.kind {
@@ -108,26 +116,48 @@ private struct StatusHeader: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(
+            alignment: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize) ? .top : .center,
+            spacing: 12
+        ) {
             Circle()
                 .fill(statusColor)
                 .frame(width: 9, height: 9)
                 .overlay(Circle().stroke(statusColor.opacity(0.2), lineWidth: 7))
                 .padding(.leading, 4)
+                .padding(
+                    .top,
+                    StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize) ? 18 : 0
+                )
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(session.title)
                     .font(.driftRounded(.headline, weight: .semibold))
                     .foregroundStyle(DriftStyle.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .lineLimit(StatusHeaderLayout.titleLineLimit(for: dynamicTypeSize))
+                    .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.8)
+                    .fixedSize(
+                        horizontal: false,
+                        vertical: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize)
+                    )
                     .accessibilityIdentifier("remote.status.title")
-                if !compact || session.isConnected {
-                    Text(compact ? "Tap • Hold to drag • Two fingers to scroll" : session.detail)
+                if !compact || session.isConnected || dynamicTypeSize.isAccessibilitySize {
+                    Text(
+                        StatusHeaderLayout.usesCompactInstructions(
+                            compact: compact,
+                            dynamicTypeSize: dynamicTypeSize
+                        )
+                            ? "Tap • Hold to drag • Two fingers to scroll"
+                            : session.detail
+                    )
                         .font(.driftRounded(.caption))
                         .foregroundStyle(DriftStyle.textSecondary)
-                        .lineLimit(compact ? 1 : 2)
-                        .minimumScaleFactor(0.72)
+                        .lineLimit(StatusHeaderLayout.detailLineLimit(for: dynamicTypeSize))
+                        .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.72)
+                        .fixedSize(
+                            horizontal: false,
+                            vertical: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize)
+                        )
                         .accessibilityIdentifier("remote.status.detail")
                 }
             }
@@ -144,6 +174,27 @@ private struct StatusHeader: View {
             .accessibilityIdentifier("remote.help")
             .accessibilityLabel("Connection help")
         }
+    }
+}
+
+enum StatusHeaderLayout {
+    static func usesIntrinsicHeight(for dynamicTypeSize: DynamicTypeSize) -> Bool {
+        dynamicTypeSize.isAccessibilitySize
+    }
+
+    static func titleLineLimit(for dynamicTypeSize: DynamicTypeSize) -> Int? {
+        usesIntrinsicHeight(for: dynamicTypeSize) ? nil : 1
+    }
+
+    static func detailLineLimit(for dynamicTypeSize: DynamicTypeSize) -> Int? {
+        usesIntrinsicHeight(for: dynamicTypeSize) ? nil : 2
+    }
+
+    static func usesCompactInstructions(
+        compact: Bool,
+        dynamicTypeSize: DynamicTypeSize
+    ) -> Bool {
+        compact && !usesIntrinsicHeight(for: dynamicTypeSize)
     }
 }
 
