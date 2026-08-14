@@ -178,6 +178,39 @@ final class RemoteUITests: XCTestCase {
         XCTAssertEqual(app.buttons["remote.help"].label, "Connection help")
     }
 
+    func testAccessibilityStatusHeaderRetainsCompleteUndimmedMeaning() {
+        let app = launch(
+            "disconnected",
+            extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        )
+        let title = app.staticTexts["remote.status.title"]
+        let detail = app.staticTexts["remote.status.detail"]
+        let help = app.buttons["remote.help"]
+        let trackpad = app.descendants(matching: .any)["remote.trackpad"]
+
+        XCTAssertTrue(title.waitForExistence(timeout: 2))
+        XCTAssertTrue(detail.exists)
+        XCTAssertTrue(help.exists)
+        XCTAssertTrue(trackpad.exists)
+        XCTAssertEqual(title.label, "Looking for your device")
+        XCTAssertEqual(detail.label, "Wake the other device and keep Drift open.")
+        XCTAssertGreaterThanOrEqual(
+            title.frame.height,
+            90,
+            "Accessibility5 status title is still constrained to one clipped line: \(title.frame)"
+        )
+        XCTAssertGreaterThanOrEqual(
+            detail.frame.height,
+            60,
+            "Accessibility5 status detail is still constrained instead of wrapping: \(detail.frame)"
+        )
+        XCTAssertLessThan(
+            detail.frame.maxY,
+            trackpad.frame.minY,
+            "Expanded status content overlaps the trackpad: detail=\(detail.frame), trackpad=\(trackpad.frame)"
+        )
+    }
+
     func testRealTrackpadGestureTracesHoldDragAndRelease() {
         let app = launch("connected")
         let trackpad = app.descendants(matching: .any)["remote.trackpad"]
@@ -559,6 +592,29 @@ final class RemoteUITests: XCTestCase {
         )
         XCTAssertFalse(preview.label.contains("schemaVersion"))
         XCTAssertFalse((preview.value as? String)?.contains("schemaVersion") == true)
+    }
+
+    func testAccessibilityDiagnosticsPrioritizesSummaryAndKeepsRawDataOnDemand() {
+        let app = launch(
+            "diagnostics",
+            extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        )
+        XCTAssertTrue(app.navigationBars["Diagnostics"].waitForExistence(timeout: 2))
+
+        let summary = app.staticTexts["diagnostics.preview"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 2))
+        XCTAssertEqual(summary.label, "Diagnostic summary")
+        XCTAssertTrue((summary.value as? String)?.contains("Bluetooth on.") == true)
+
+        let rawToggle = app.buttons["diagnostics.raw.toggle"]
+        assertMinimumActivationSize(rawToggle, identifier: "diagnostics.raw.toggle", in: app)
+        let raw = app.staticTexts["diagnostics.raw"]
+        XCTAssertFalse(raw.exists, "Raw JSON should not dominate the initial Accessibility5 surface")
+
+        rawToggle.tap()
+        XCTAssertTrue(raw.waitForExistence(timeout: 2))
+        XCTAssertEqual(raw.label, "Raw diagnostic data")
+        XCTAssertTrue((raw.value as? String)?.contains("\"schemaVersion\":1") == true)
     }
 
     func testDirectSupportFixturesOpenTheirProductionSheets() {
