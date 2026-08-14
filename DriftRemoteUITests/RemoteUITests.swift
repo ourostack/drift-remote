@@ -370,6 +370,7 @@ final class RemoteUITests: XCTestCase {
         reveal(videoApp, in: app)
         replaceText(in: videoApp, with: "Apple TV")
         let adapter = app.textFields["report.adapterTV"]
+        reveal(adapter, in: app)
         replaceText(in: adapter, with: "USB-C adapter")
         XCTAssertEqual(videoApp.value as? String, "Apple TV")
         XCTAssertEqual(adapter.value as? String, "USB-C adapter")

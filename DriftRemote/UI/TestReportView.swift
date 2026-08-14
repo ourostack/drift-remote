@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct TestReportView: View {
     @ObservedObject var coordinator: RemoteCoordinator
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
     @State private var confirmReset: Bool
     @State private var targetOSDraft: TargetOSDraft
@@ -79,25 +80,51 @@ struct TestReportView: View {
 
     private var targetSection: some View {
         ReportCard(title: "What you tested") {
-            Picker("Target", selection: binding(\.targetClass)) {
-                ForEach(TargetDeviceClass.allCases, id: \.self) { Text($0.label).tag($0) }
+            ReportFieldRow(title: "Target", labelIdentifier: "report.targetClass.label") {
+                Picker("Target", selection: binding(\.targetClass)) {
+                    ForEach(TargetDeviceClass.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .labelsHidden()
+                .accessibilityIdentifier("report.targetClass")
             }
-            .accessibilityIdentifier("report.targetClass")
 
-            Picker("Association", selection: binding(\.association)) {
-                ForEach(AssociationKind.allCases, id: \.self) { Text($0.label).tag($0) }
+            ReportFieldRow(title: "Association", labelIdentifier: "report.association.label") {
+                Picker("Association", selection: binding(\.association)) {
+                    ForEach(AssociationKind.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .labelsHidden()
+                .accessibilityIdentifier("report.association")
             }
-            .accessibilityIdentifier("report.association")
 
-            Picker("Apple Account observation", selection: binding(\.accountCorrelation)) {
-                ForEach(AccountCorrelation.allCases, id: \.self) { Text($0.label).tag($0) }
+            ReportFieldRow(
+                title: "Apple Account observation",
+                labelIdentifier: "report.accountCorrelation.label"
+            ) {
+                Picker("Apple Account observation", selection: binding(\.accountCorrelation)) {
+                    ForEach(AccountCorrelation.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .labelsHidden()
+                .accessibilityIdentifier("report.accountCorrelation")
             }
-            .accessibilityIdentifier("report.accountCorrelation")
 
-            HStack(spacing: 8) {
-                targetOSField("Major", component: 0)
-                targetOSField("Minor", component: 1)
-                targetOSField("Patch", component: 2)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Target OS")
+                    .font(.driftRounded(.subheadline, weight: .medium))
+                    .accessibilityIdentifier("report.targetOS.label")
+
+                if TestReportLayout.stacksFields(for: dynamicTypeSize) {
+                    VStack(spacing: 10) {
+                        targetOSField("Major", component: 0)
+                        targetOSField("Minor", component: 1)
+                        targetOSField("Patch", component: 2)
+                    }
+                } else {
+                    HStack(spacing: 8) {
+                        targetOSField("Major", component: 0)
+                        targetOSField("Minor", component: 1)
+                        targetOSField("Patch", component: 2)
+                    }
+                }
             }
             Text("Target OS is optional. Leave all three blank if unknown.")
                 .font(.driftRounded(.caption))
@@ -107,12 +134,16 @@ struct TestReportView: View {
 
     private var workflowSection: some View {
         ReportCard(title: "Hotel workflow") {
-            workflowPicker("Connect", keyPath: \.connect)
-            workflowPicker("Reconnect", keyPath: \.reconnect)
-            workflowPicker("Interruption recovery", keyPath: \.interruptionRecovery)
-            workflowPicker("Launch video", keyPath: \.videoLaunch)
-            workflowPicker("Playback", keyPath: \.playback)
-            workflowPicker("Sleep and wake", keyPath: \.sleepWake)
+            workflowPicker("Connect", identifier: "connect", keyPath: \.connect)
+            workflowPicker("Reconnect", identifier: "reconnect", keyPath: \.reconnect)
+            workflowPicker(
+                "Interruption recovery",
+                identifier: "interruptionRecovery",
+                keyPath: \.interruptionRecovery
+            )
+            workflowPicker("Launch video", identifier: "videoLaunch", keyPath: \.videoLaunch)
+            workflowPicker("Playback", identifier: "playback", keyPath: \.playback)
+            workflowPicker("Sleep and wake", identifier: "sleepWake", keyPath: \.sleepWake)
         }
     }
 
@@ -194,19 +225,31 @@ struct TestReportView: View {
 
     private func workflowPicker(
         _ title: String,
+        identifier: String,
         keyPath: WritableKeyPath<PhysicalTestReportV1, WorkflowResult>
     ) -> some View {
-        Picker(title, selection: binding(keyPath)) {
-            ForEach(WorkflowResult.allCases, id: \.self) { Text($0.label).tag($0) }
+        ReportFieldRow(title: title, labelIdentifier: "report.workflow.\(identifier).label") {
+            Picker(title, selection: binding(keyPath)) {
+                ForEach(WorkflowResult.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            .labelsHidden()
+            .accessibilityIdentifier("report.workflow.\(identifier)")
         }
     }
 
     private func targetOSField(_ title: String, component: Int) -> some View {
-        TextField(title, text: targetOSBinding(component))
-            .keyboardType(.numberPad)
-            .textFieldStyle(.roundedBorder)
-            .accessibilityLabel("Target OS \(title.lowercased())")
-            .accessibilityIdentifier("report.targetOS.\(title.lowercased())")
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.driftRounded(.caption, weight: .medium))
+                .foregroundStyle(DriftStyle.textSecondary)
+                .accessibilityIdentifier("report.targetOS.\(title.lowercased()).label")
+            TextField(title, text: targetOSBinding(component))
+                .keyboardType(.numberPad)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityLabel("Target OS \(title.lowercased())")
+                .accessibilityIdentifier("report.targetOS.\(title.lowercased())")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func binding<Value>(
@@ -295,6 +338,12 @@ struct TestReportView: View {
         #else
         EmptyView()
         #endif
+    }
+}
+
+enum TestReportLayout {
+    static func stacksFields(for dynamicTypeSize: DynamicTypeSize) -> Bool {
+        dynamicTypeSize.isAccessibilitySize
     }
 }
 
@@ -424,6 +473,36 @@ private struct ReportCard<Content: View>: View {
         .background(DriftStyle.surface)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(DriftStyle.stroke, lineWidth: 1))
+    }
+}
+
+private struct ReportFieldRow<Control: View>: View {
+    let title: String
+    let labelIdentifier: String
+    @ViewBuilder let control: Control
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if TestReportLayout.stacksFields(for: dynamicTypeSize) {
+            VStack(alignment: .leading, spacing: 4) {
+                fieldLabel
+                control
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            HStack(alignment: .center, spacing: 12) {
+                fieldLabel
+                Spacer(minLength: 8)
+                control
+            }
+        }
+    }
+
+    private var fieldLabel: some View {
+        Text(title)
+            .font(.driftRounded(.subheadline, weight: .medium))
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier(labelIdentifier)
     }
 }
 
