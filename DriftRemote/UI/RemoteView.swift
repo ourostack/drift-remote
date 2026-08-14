@@ -115,65 +115,82 @@ private struct StatusHeader: View {
         }
     }
 
+    @ViewBuilder
     var body: some View {
-        HStack(
-            alignment: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize) ? .top : .center,
-            spacing: 12
-        ) {
-            Circle()
-                .fill(statusColor)
-                .frame(width: 9, height: 9)
-                .overlay(Circle().stroke(statusColor.opacity(0.2), lineWidth: 7))
-                .padding(.leading, 4)
-                .padding(
-                    .top,
-                    StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize) ? 18 : 0
-                )
+        if StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    statusDot
+                    Spacer()
+                    helpButton
+                }
+                statusCopy
+            }
+        } else {
+            HStack(spacing: 12) {
+                statusDot
+                statusCopy
+                Spacer(minLength: 8)
+                helpButton
+            }
+        }
+    }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(session.title)
-                    .font(.driftRounded(.headline, weight: .semibold))
-                    .foregroundStyle(DriftStyle.textPrimary)
-                    .lineLimit(StatusHeaderLayout.titleLineLimit(for: dynamicTypeSize))
-                    .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.8)
+    private var statusDot: some View {
+        Circle()
+            .fill(statusColor)
+            .frame(width: 9, height: 9)
+            .overlay(Circle().stroke(statusColor.opacity(0.2), lineWidth: 7))
+            .padding(.leading, 4)
+    }
+
+    private var statusCopy: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(session.title)
+                .font(.driftRounded(.headline, weight: .semibold))
+                .foregroundStyle(DriftStyle.textPrimary)
+                .lineLimit(StatusHeaderLayout.titleLineLimit(for: dynamicTypeSize))
+                .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.8)
+                .fixedSize(
+                    horizontal: false,
+                    vertical: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize)
+                )
+                .accessibilityIdentifier("remote.status.title")
+            if !compact || session.isConnected || dynamicTypeSize.isAccessibilitySize {
+                Text(
+                    StatusHeaderLayout.usesCompactInstructions(
+                        compact: compact,
+                        dynamicTypeSize: dynamicTypeSize
+                    )
+                        ? "Tap • Hold to drag • Two fingers to scroll"
+                        : session.detail
+                )
+                    .font(.driftRounded(.caption))
+                    .foregroundStyle(DriftStyle.textSecondary)
+                    .lineLimit(StatusHeaderLayout.detailLineLimit(for: dynamicTypeSize))
+                    .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.72)
                     .fixedSize(
                         horizontal: false,
                         vertical: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize)
                     )
-                    .accessibilityIdentifier("remote.status.title")
-                if !compact || session.isConnected || dynamicTypeSize.isAccessibilitySize {
-                    Text(
-                        StatusHeaderLayout.usesCompactInstructions(
-                            compact: compact,
-                            dynamicTypeSize: dynamicTypeSize
-                        )
-                            ? "Tap • Hold to drag • Two fingers to scroll"
-                            : session.detail
-                    )
-                        .font(.driftRounded(.caption))
-                        .foregroundStyle(DriftStyle.textSecondary)
-                        .lineLimit(StatusHeaderLayout.detailLineLimit(for: dynamicTypeSize))
-                        .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.72)
-                        .fixedSize(
-                            horizontal: false,
-                            vertical: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize)
-                        )
-                        .accessibilityIdentifier("remote.status.detail")
-                }
+                    .accessibilityIdentifier("remote.status.detail")
             }
-            Spacer(minLength: 8)
-            Button(action: helpAction) {
-                Image(systemName: "questionmark")
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(helpEmphasized ? DriftStyle.background : DriftStyle.textPrimary)
-                    .frame(width: 44, height: 44)
-                    .background(helpEmphasized ? DriftStyle.warning : DriftStyle.surface)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(DriftStyle.stroke, lineWidth: 1))
-            }
-            .accessibilityIdentifier("remote.help")
-            .accessibilityLabel("Connection help")
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var helpButton: some View {
+        Button(action: helpAction) {
+            Image(systemName: "questionmark")
+                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .foregroundStyle(helpEmphasized ? DriftStyle.background : DriftStyle.textPrimary)
+                .frame(width: 44, height: 44)
+                .background(helpEmphasized ? DriftStyle.warning : DriftStyle.surface)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(DriftStyle.stroke, lineWidth: 1))
+        }
+        .accessibilityIdentifier("remote.help")
+        .accessibilityLabel("Connection help")
     }
 }
 
