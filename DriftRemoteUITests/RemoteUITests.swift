@@ -286,9 +286,7 @@ final class RemoteUITests: XCTestCase {
         replaceText(in: patch, with: "")
         XCTAssertEqual(major.value as? String, "26")
         XCTAssertEqual(minor.value as? String, "4")
-        replaceText(in: minor, with: "")
-        replaceText(in: major, with: "")
-        replaceText(in: major, with: "26")
+        XCTAssertEqual(patch.value as? String, patch.placeholderValue)
 
         let videoApp = app.textFields["report.videoApp"]
         reveal(videoApp, in: app)
