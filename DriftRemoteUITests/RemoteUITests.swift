@@ -211,6 +211,15 @@ final class RemoteUITests: XCTestCase {
         )
     }
 
+    func testAccessibilityConnectedStatusHasNoClippedText() throws {
+        let app = launch(
+            "connected",
+            extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        )
+        XCTAssertTrue(app.descendants(matching: .any)["remote.trackpad"].waitForExistence(timeout: 2))
+        try app.performAccessibilityAudit(for: .textClipped)
+    }
+
     func testRealTrackpadGestureTracesHoldDragAndRelease() {
         let app = launch("connected")
         let trackpad = app.descendants(matching: .any)["remote.trackpad"]
@@ -759,4 +768,5 @@ final class RemoteUITests: XCTestCase {
         XCTAssertTrue(app.buttons["remote.control.home"].isHittable)
         XCTAssertTrue(app.buttons["remote.control.playPause"].isHittable)
     }
+
 }
