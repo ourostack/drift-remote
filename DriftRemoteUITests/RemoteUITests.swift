@@ -285,6 +285,8 @@ final class RemoteUITests: XCTestCase {
         XCTAssertEqual(videoApp.value as? String, "Apple TV")
         XCTAssertEqual(adapter.value as? String, "USB-C adapter")
 
+        app.buttons["Done"].tap()
+        XCTAssertFalse(app.navigationBars["Test Report"].waitForExistence(timeout: 1))
         app.terminate()
         app = launch("testReport")
         let persistedVideoApp = app.textFields["report.videoApp"]

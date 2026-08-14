@@ -6,11 +6,16 @@ struct TestReportView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmReset: Bool
     @State private var targetOSDraft: TargetOSDraft
+    @State private var videoAppDraft: String
+    @State private var adapterTVDraft: String
+    @FocusState private var focusedNote: ReportNoteField?
 
     init(coordinator: RemoteCoordinator) {
         self.coordinator = coordinator
         _confirmReset = State(initialValue: false)
         _targetOSDraft = State(initialValue: TargetOSDraft(coordinator.physicalReport.targetOS))
+        _videoAppDraft = State(initialValue: coordinator.physicalReport.videoApp)
+        _adapterTVDraft = State(initialValue: coordinator.physicalReport.adapterTV)
     }
 
     var body: some View {
@@ -35,12 +40,16 @@ struct TestReportView: View {
             }
         }
         .confirmationDialog("Reset the test report?", isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Reset Report", role: .destructive) { coordinator.resetPhysicalReport() }
+            Button("Reset Report", role: .destructive) { resetReport() }
             Button("Keep Report", role: .cancel) {}
         }
         .onChange(of: coordinator.physicalReport.targetOS) { _, targetOS in
             targetOSDraft = TargetOSDraft(targetOS)
         }
+        .onChange(of: focusedNote) { previous, current in
+            if previous != nil, previous != current { persistNoteDrafts() }
+        }
+        .onDisappear { persistNoteDrafts() }
     }
 
     private var controllerSection: some View {
@@ -97,15 +106,19 @@ struct TestReportView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("report.userWarning")
 
-            TextField("Video app", text: binding(\.videoApp))
+            TextField("Video app", text: boundedDraftBinding($videoAppDraft, limit: 80))
                 .textFieldStyle(.roundedBorder)
+                .focused($focusedNote, equals: .videoApp)
+                .onSubmit { persistNoteDrafts() }
                 .accessibilityIdentifier("report.videoApp")
             Text("Up to 80 characters")
                 .font(.driftRounded(.caption2))
                 .foregroundStyle(DriftStyle.textSecondary)
                 .accessibilityIdentifier("report.videoApp.limit")
-            TextField("Adapter / TV", text: binding(\.adapterTV))
+            TextField("Adapter / TV", text: boundedDraftBinding($adapterTVDraft, limit: 160))
                 .textFieldStyle(.roundedBorder)
+                .focused($focusedNote, equals: .adapterTV)
+                .onSubmit { persistNoteDrafts() }
                 .accessibilityIdentifier("report.adapterTV")
             Text("Up to 160 characters")
                 .font(.driftRounded(.caption2))
@@ -199,11 +212,47 @@ struct TestReportView: View {
         )
     }
 
+    private func boundedDraftBinding(_ draft: Binding<String>, limit: Int) -> Binding<String> {
+        Binding(
+            get: { draft.wrappedValue },
+            set: { draft.wrappedValue = String($0.prefix(limit)) }
+        )
+    }
+
+    private func persistNoteDrafts() {
+        var report = coordinator.physicalReport
+        report.videoApp = videoAppDraft
+        report.adapterTV = adapterTVDraft
+        coordinator.savePhysicalReport(report)
+        guard coordinator.reportErrorMessage == nil else { return }
+        videoAppDraft = coordinator.physicalReport.videoApp
+        adapterTVDraft = coordinator.physicalReport.adapterTV
+    }
+
+    private func resetReport() {
+        coordinator.resetPhysicalReport()
+        targetOSDraft = TargetOSDraft(coordinator.physicalReport.targetOS)
+        videoAppDraft = coordinator.physicalReport.videoApp
+        adapterTVDraft = coordinator.physicalReport.adapterTV
+    }
+
     private var transferItem: LocalReportTransferItem? {
-        guard let bundle = coordinator.localTestReportBundle(),
-              let item = try? bundle.shareItem(format: .json) else { return nil }
+        var report = coordinator.physicalReport
+        report.videoApp = videoAppDraft
+        report.adapterTV = adapterTVDraft
+        let bundle = LocalTestReportBundle(
+            physical: report,
+            compatibility: coordinator.compatibility,
+            automatic: coordinator.localDiagnosticsReport()
+        )
+        guard let item = try? bundle.shareItem(format: .json) else { return nil }
         return LocalReportTransferItem(item: item)
     }
+}
+
+private enum ReportNoteField: Hashable {
+    case videoApp
+    case adapterTV
 }
 
 struct TargetOSDraft: Equatable {
