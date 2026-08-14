@@ -11,8 +11,25 @@ final class RemoteUITests: XCTestCase {
 
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         let scrollView = app.scrollViews["report.scroll"]
-        for _ in 0..<8 where !isComfortablyHittable(element, in: scrollView, app: app) {
-            app.swipeUp()
+        for _ in 0..<32 where !isComfortablyHittable(element, in: scrollView, app: app) {
+            guard scrollView.exists else {
+                app.swipeUp()
+                continue
+            }
+            let visibleFrame = scrollView.frame.insetBy(dx: 0, dy: 20)
+            let moveContentUp = element.frame.midY >= visibleFrame.midY
+            let start = scrollView.coordinate(
+                withNormalizedOffset: CGVector(dx: 0.5, dy: moveContentUp ? 0.55 : 0.5)
+            )
+            let end = scrollView.coordinate(
+                withNormalizedOffset: CGVector(dx: 0.5, dy: moveContentUp ? 0.5 : 0.55)
+            )
+            start.press(
+                forDuration: 0.1,
+                thenDragTo: end,
+                withVelocity: .slow,
+                thenHoldForDuration: 0
+            )
         }
     }
 
@@ -47,7 +64,13 @@ final class RemoteUITests: XCTestCase {
             return
         }
         reveal(element, in: app)
-        XCTAssertTrue(element.isHittable, "\(identifier) is not hittable", file: file, line: line)
+        let reportScrollFrame = app.scrollViews["report.scroll"].frame
+        XCTAssertTrue(
+            element.isHittable,
+            "\(identifier) is not hittable; element=\(element.frame), scroll=\(reportScrollFrame)",
+            file: file,
+            line: line
+        )
         XCTAssertGreaterThanOrEqual(
             element.frame.width,
             43.5,
@@ -330,6 +353,26 @@ final class RemoteUITests: XCTestCase {
         for identifier in ["report.share", "report.reset"] {
             assertMinimumActivationSize(app.buttons[identifier], identifier: identifier, in: app)
         }
+    }
+
+    func testWorkflowMenuCanBeActivatedFromReportSheet() {
+        let app = launch("testReport")
+        XCTAssertTrue(app.navigationBars["Test Report"].waitForExistence(timeout: 2))
+        let scrollView = app.scrollViews["report.scroll"]
+        XCTAssertTrue(scrollView.waitForExistence(timeout: 2))
+
+        let connect = app.buttons["report.workflow.connect"]
+        XCTAssertTrue(connect.waitForExistence(timeout: 2))
+        reveal(connect, in: app)
+        XCTAssertTrue(connect.isHittable, "Connect frame is \(connect.frame); scroll frame is \(scrollView.frame)")
+        connect.tap()
+        XCTAssertTrue(app.buttons["Worked"].waitForExistence(timeout: 2))
+        app.buttons["Worked"].tap()
+        XCTAssertEqual(connect.label, "Connect, Worked")
+        connect.tap()
+        XCTAssertTrue(app.buttons["Unknown"].waitForExistence(timeout: 2))
+        app.buttons["Unknown"].tap()
+        XCTAssertEqual(connect.label, "Connect, Unknown")
     }
 
     func testDiagnosticsActivationFramesMeetMinimumSize() {
