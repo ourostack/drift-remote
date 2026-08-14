@@ -11,26 +11,32 @@ final class RemoteUITests: XCTestCase {
 
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         let scrollView = app.scrollViews["report.scroll"]
-        for _ in 0..<32 where !isComfortablyHittable(element, in: scrollView, app: app) {
+        for _ in 0..<32 {
+            if waitForComfortableHittability(element, in: scrollView, app: app) { return }
             guard scrollView.exists else {
                 app.swipeUp()
                 continue
             }
             let visibleFrame = scrollView.frame.insetBy(dx: 0, dy: 20)
             let moveContentUp = element.frame.midY >= visibleFrame.midY
-            let start = scrollView.coordinate(
-                withNormalizedOffset: CGVector(dx: 0.5, dy: moveContentUp ? 0.55 : 0.5)
-            )
-            let end = scrollView.coordinate(
-                withNormalizedOffset: CGVector(dx: 0.5, dy: moveContentUp ? 0.5 : 0.55)
-            )
-            start.press(
-                forDuration: 0.1,
-                thenDragTo: end,
-                withVelocity: .slow,
-                thenHoldForDuration: 0
-            )
+            let distance = scrollView.frame.width < 500 ? 0.15 : 0.05
+            drag(scrollView, movingContentUp: moveContentUp, distance: distance)
         }
+    }
+
+    private func drag(
+        _ scrollView: XCUIElement,
+        movingContentUp: Bool,
+        distance: CGFloat
+    ) {
+        let startY = movingContentUp ? 0.5 + distance : 0.5
+        let endY = movingContentUp ? 0.5 : 0.5 + distance
+        scrollView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startY)).press(
+            forDuration: 0.1,
+            thenDragTo: scrollView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: endY)),
+            withVelocity: .slow,
+            thenHoldForDuration: 0
+        )
     }
 
     private func revealAbove(_ element: XCUIElement, in app: XCUIApplication) {
@@ -52,6 +58,32 @@ final class RemoteUITests: XCTestCase {
         return visibleFrame.contains(CGPoint(x: element.frame.midX, y: element.frame.midY))
     }
 
+    private func waitForComfortableHittability(
+        _ element: XCUIElement,
+        in scrollView: XCUIElement,
+        app: XCUIApplication
+    ) -> Bool {
+        guard isComfortablyFramed(element, in: scrollView, app: app) else { return false }
+        guard !element.isHittable else { return true }
+        let expectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "hittable == true"),
+            object: element
+        )
+        _ = XCTWaiter.wait(for: [expectation], timeout: 0.5)
+        return isComfortablyHittable(element, in: scrollView, app: app)
+    }
+
+    private func isComfortablyFramed(
+        _ element: XCUIElement,
+        in scrollView: XCUIElement,
+        app: XCUIApplication
+    ) -> Bool {
+        if app.keyboards.firstMatch.exists, element.frame.intersects(app.keyboards.firstMatch.frame) { return false }
+        guard scrollView.exists else { return element.exists }
+        let visibleFrame = scrollView.frame.insetBy(dx: 0, dy: 20)
+        return visibleFrame.contains(CGPoint(x: element.frame.midX, y: element.frame.midY))
+    }
+
     private func assertMinimumActivationSize(
         _ element: XCUIElement,
         identifier: String,
@@ -64,10 +96,11 @@ final class RemoteUITests: XCTestCase {
             return
         }
         reveal(element, in: app)
-        let reportScrollFrame = app.scrollViews["report.scroll"].frame
+        let reportScroll = app.scrollViews["report.scroll"]
+        let scrollDescription = reportScroll.exists ? "\(reportScroll.frame)" : "not a report sheet"
         XCTAssertTrue(
             element.isHittable,
-            "\(identifier) is not hittable; element=\(element.frame), scroll=\(reportScrollFrame)",
+            "\(identifier) is not hittable; element=\(element.frame), scroll=\(scrollDescription)",
             file: file,
             line: line
         )
@@ -110,6 +143,9 @@ final class RemoteUITests: XCTestCase {
         reveal(reset, in: app)
         reset.tap()
         let confirmation = app.buttons["Reset Report"]
+        if !confirmation.waitForExistence(timeout: 0.5) {
+            reset.tap()
+        }
         guard confirmation.waitForExistence(timeout: 2) else {
             XCTFail("Reset confirmation did not appear")
             return
