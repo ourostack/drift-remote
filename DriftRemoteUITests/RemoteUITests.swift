@@ -235,7 +235,7 @@ final class RemoteUITests: XCTestCase {
     }
 
     func testPairingHelpActivationFramesAndTargetSelectionMeetMinimumSize() {
-        let app = launch("pairingHelp")
+        let app = launch("pairingHelp", extraArguments: ["-drift-target", "ipad"])
         XCTAssertTrue(app.navigationBars["Connection Help"].waitForExistence(timeout: 2))
 
         let ipad = app.buttons["pairing.target.ipad"]
