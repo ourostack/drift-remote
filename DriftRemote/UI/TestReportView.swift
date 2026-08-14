@@ -47,7 +47,7 @@ struct TestReportView: View {
             targetOSDraft = TargetOSDraft(targetOS)
         }
         .onChange(of: focusedNote) { previous, current in
-            if previous != nil, previous != current { persistNoteDrafts() }
+            if previous != nil, current != nil, previous != current { persistNoteDrafts() }
         }
         .onDisappear { persistNoteDrafts() }
     }
