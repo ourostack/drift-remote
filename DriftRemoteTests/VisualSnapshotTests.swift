@@ -86,6 +86,25 @@ final class VisualSnapshotTests: XCTestCase {
         XCTAssertFalse(TestReportLayout.stacksFields(for: .xxxLarge))
     }
 
+    func testStatusHeaderUsesIntrinsicHeightAndCompleteCopyAtAccessibilitySizes() {
+        XCTAssertFalse(StatusHeaderLayout.usesIntrinsicHeight(for: .large))
+        XCTAssertFalse(StatusHeaderLayout.usesIntrinsicHeight(for: .xxxLarge))
+        XCTAssertTrue(StatusHeaderLayout.usesIntrinsicHeight(for: .accessibility1))
+        XCTAssertTrue(StatusHeaderLayout.usesIntrinsicHeight(for: .accessibility5))
+
+        XCTAssertEqual(StatusHeaderLayout.titleLineLimit(for: .large), 1)
+        XCTAssertEqual(StatusHeaderLayout.detailLineLimit(for: .large), 2)
+        XCTAssertNil(StatusHeaderLayout.titleLineLimit(for: .accessibility1))
+        XCTAssertNil(StatusHeaderLayout.titleLineLimit(for: .accessibility5))
+        XCTAssertNil(StatusHeaderLayout.detailLineLimit(for: .accessibility1))
+        XCTAssertNil(StatusHeaderLayout.detailLineLimit(for: .accessibility5))
+
+        XCTAssertTrue(StatusHeaderLayout.usesCompactInstructions(compact: true, dynamicTypeSize: .large))
+        XCTAssertFalse(StatusHeaderLayout.usesCompactInstructions(compact: true, dynamicTypeSize: .accessibility1))
+        XCTAssertFalse(StatusHeaderLayout.usesCompactInstructions(compact: true, dynamicTypeSize: .accessibility5))
+        XCTAssertFalse(StatusHeaderLayout.usesCompactInstructions(compact: false, dynamicTypeSize: .large))
+    }
+
     func testReportErrorStateRenders() {
         let backend = MemoryPreferenceBackend()
         let store = PhysicalTestReportStore(
