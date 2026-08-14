@@ -138,11 +138,18 @@ final class RemoteUITests: XCTestCase {
         let app = launch("pairingHelp")
         XCTAssertTrue(app.navigationBars["Connection Help"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.segmentedControls["pairing.target"].exists)
-        XCTAssertTrue(app.buttons["pairing.compatibility"].exists)
-        XCTAssertTrue(app.buttons["pairing.report"].exists)
+        XCTAssertTrue(app.staticTexts["Test & Support"].exists)
+        let whatWorks = app.buttons["pairing.whatWorks"]
+        let report = app.buttons["pairing.report"]
+        let diagnostics = app.buttons["pairing.diagnostics"]
+        XCTAssertTrue(whatWorks.exists)
+        XCTAssertTrue(report.exists)
+        XCTAssertTrue(diagnostics.exists)
+        XCTAssertLessThan(whatWorks.frame.midY, report.frame.midY)
+        XCTAssertLessThan(report.frame.midY, diagnostics.frame.midY)
     }
 
-    func testReportIsBehindConnectionHelpAndExposesLocalShareResetAndDiagnostics() {
+    func testReportIsBehindConnectionHelpAndExposesOnlyVoluntaryLocalReportControls() {
         let app = launch("pairingHelp")
         let report = app.buttons["pairing.report"]
         guard report.waitForExistence(timeout: 2) else {
@@ -156,11 +163,34 @@ final class RemoteUITests: XCTestCase {
         XCTAssertTrue(app.buttons["report.reset"].exists)
         XCTAssertTrue(app.buttons["report.targetClass"].exists)
         XCTAssertTrue(app.buttons["report.association"].exists)
+        XCTAssertTrue(app.textFields["report.targetOS.major"].exists)
+        XCTAssertTrue(app.textFields["report.targetOS.minor"].exists)
+        XCTAssertTrue(app.textFields["report.targetOS.patch"].exists)
         XCTAssertTrue(app.textFields["report.videoApp"].exists)
         XCTAssertTrue(app.textFields["report.adapterTV"].exists)
+        XCTAssertTrue(app.staticTexts["report.videoApp.limit"].exists)
+        XCTAssertTrue(app.staticTexts["report.adapterTV.limit"].exists)
         XCTAssertTrue(app.staticTexts["report.userWarning"].exists)
-        XCTAssertTrue(app.staticTexts["report.diagnostics.preview"].exists)
+        XCTAssertTrue(app.staticTexts["report.whatWorks.pointer"].exists)
+        XCTAssertTrue(app.staticTexts["report.whatWorks.playPause"].exists)
+        XCTAssertFalse(app.staticTexts["diagnostics.preview"].exists)
         XCTAssertFalse(app.textFields["report.diagnostics.freeText"].exists)
+    }
+
+    func testDiagnosticsIsSeparateReadOnlyLocalShareAndClearSurface() {
+        let app = launch("pairingHelp")
+        let diagnostics = app.buttons["pairing.diagnostics"]
+        guard diagnostics.waitForExistence(timeout: 2) else {
+            XCTFail("Diagnostics entry is missing from Connection Help")
+            return
+        }
+        diagnostics.tap()
+
+        XCTAssertTrue(app.navigationBars["Diagnostics"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["diagnostics.preview"].exists)
+        XCTAssertTrue(app.buttons["diagnostics.share"].exists)
+        XCTAssertTrue(app.buttons["diagnostics.clear"].exists)
+        XCTAssertFalse(app.textFields["diagnostics.freeText"].exists)
     }
 
     func testMainRemoteKeepsReportControlsOutOfItsHierarchy() {
@@ -168,7 +198,9 @@ final class RemoteUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["remote.trackpad"].waitForExistence(timeout: 2))
         XCTAssertFalse(app.buttons["report.share"].exists)
         XCTAssertFalse(app.buttons["report.reset"].exists)
-        XCTAssertFalse(app.staticTexts["report.diagnostics.preview"].exists)
+        XCTAssertFalse(app.staticTexts["diagnostics.preview"].exists)
+        XCTAssertFalse(app.buttons["diagnostics.share"].exists)
+        XCTAssertFalse(app.buttons["diagnostics.clear"].exists)
     }
 
     func testCompatibilityHasIndependentHomeAndDragRows() {
