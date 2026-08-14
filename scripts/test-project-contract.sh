@@ -33,7 +33,8 @@ grep -Fq '.accessibilityLabel("Connection help")' DriftRemote/UI/RemoteView.swif
 grep -Fq 'case .home: "Sends the standard Home command to the other device."' DriftRemote/UI/RemoteView.swift
 grep -Fq 'Text(compact ? "Tap • Hold to drag • Two fingers to scroll" : session.detail)' DriftRemote/UI/RemoteView.swift
 grep -Fq '.navigationTitle("Test Report")' DriftRemote/UI/TestReportView.swift
-grep -Fq '.accessibilityIdentifier("report.diagnostics.preview")' DriftRemote/UI/TestReportView.swift
+grep -Fq '.navigationTitle("Diagnostics")' DriftRemote/UI/TestReportView.swift
+grep -Fq '.accessibilityIdentifier("diagnostics.preview")' DriftRemote/UI/TestReportView.swift
 
 screenshot_script="scripts/capture-screenshots.sh"
 grep -Fq 'portrait_fixtures=(readyToPair connected disconnected pairingHelp compatibilityMixed connectedMouseKeyboard connectedMouseConsumer connectedBoot)' "$screenshot_script"

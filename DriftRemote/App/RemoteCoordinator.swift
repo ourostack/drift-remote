@@ -32,6 +32,7 @@ final class RemoteCoordinator: ObservableObject {
     @Published private(set) var compatibility: [CompatibilityCheck: CompatibilityResult]
     @Published private(set) var physicalReport: PhysicalTestReportV1
     @Published private(set) var reportErrorMessage: String? = nil
+    @Published private(set) var diagnosticsRevision: UInt64 = 0
     @Published var selectedTarget: TargetKind {
         didSet { preferences.selectedTarget = selectedTarget }
     }
@@ -103,6 +104,8 @@ final class RemoteCoordinator: ObservableObject {
 
     var opensPairingHelpInitially: Bool { session.fixtureName == "pairingHelp" }
     var opensCompatibilityInitially: Bool { session.fixtureName == "compatibilityMixed" }
+    var opensTestReportInitially: Bool { session.fixtureName == "testReport" }
+    var opensDiagnosticsInitially: Bool { session.fixtureName == "diagnostics" }
 
     func viewAppeared() {
         viewVisible = true
@@ -237,8 +240,17 @@ final class RemoteCoordinator: ObservableObject {
     }
 
     func localTestReportBundle() -> LocalTestReportBundle? {
+        let automatic = localDiagnosticsReport()
+        return LocalTestReportBundle(
+            physical: physicalReport,
+            compatibility: compatibility,
+            automatic: automatic
+        )
+    }
+
+    func localDiagnosticsReport() -> AutomaticDiagnosticReportV1 {
         let info = Bundle.main.infoDictionary ?? [:]
-        let automatic = AutomaticDiagnosticReportV1(
+        return AutomaticDiagnosticReportV1(
             appVersion: info["CFBundleShortVersionString"] as? String ?? "unknown",
             buildNumber: info["CFBundleVersion"] as? String ?? "unknown",
             controllerClass: physicalReport.controllerClass,
@@ -246,11 +258,16 @@ final class RemoteCoordinator: ObservableObject {
             snapshot: latestSnapshot,
             history: peripheral?.diagnosticJournal ?? []
         )
-        return LocalTestReportBundle(
-            physical: physicalReport,
-            compatibility: compatibility,
-            automatic: automatic
-        )
+    }
+
+    func localDiagnosticsShareItem() -> LocalReportShareItem? {
+        guard let data = try? localDiagnosticsReport().canonicalJSONData() else { return nil }
+        return LocalReportShareItem(filename: "Drift-Remote-Diagnostics.json", data: data)
+    }
+
+    func clearDiagnostics() {
+        peripheral?.clearDiagnosticJournal()
+        diagnosticsRevision &+= 1
     }
 
     #if DEBUG

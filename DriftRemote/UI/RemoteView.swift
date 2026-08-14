@@ -6,6 +6,8 @@ struct RemoteView: View {
     @Environment(\.openURL) private var openURL
     @State private var pairingHelp = false
     @State private var compatibility = false
+    @State private var testReport = false
+    @State private var diagnostics = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -62,13 +64,29 @@ struct RemoteView: View {
             .presentationCornerRadius(30)
         }
         .sheet(isPresented: $compatibility) {
-            CompatibilityView(coordinator: coordinator)
+            NavigationStack {
+                CompatibilityView(coordinator: coordinator)
+            }
+            .presentationCornerRadius(30)
+        }
+        .sheet(isPresented: $testReport) {
+            NavigationStack {
+                TestReportView(coordinator: coordinator)
+            }
+            .presentationCornerRadius(30)
+        }
+        .sheet(isPresented: $diagnostics) {
+            NavigationStack {
+                DiagnosticsView(coordinator: coordinator)
+            }
                 .presentationCornerRadius(30)
         }
         .onAppear {
             coordinator.viewAppeared()
             pairingHelp = coordinator.opensPairingHelpInitially
             compatibility = coordinator.opensCompatibilityInitially
+            testReport = coordinator.opensTestReportInitially
+            diagnostics = coordinator.opensDiagnosticsInitially
         }
         .onDisappear { coordinator.viewDisappeared() }
     }

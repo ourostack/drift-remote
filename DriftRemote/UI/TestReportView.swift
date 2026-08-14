@@ -13,7 +13,7 @@ struct TestReportView: View {
                 targetSection
                 workflowSection
                 notesSection
-                diagnosticsSection
+                whatWorksSection
                 actions
             }
             .padding(20)
@@ -90,24 +90,30 @@ struct TestReportView: View {
             TextField("Video app", text: binding(\.videoApp))
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("report.videoApp")
+            Text("Up to 80 characters")
+                .font(.driftRounded(.caption2))
+                .foregroundStyle(DriftStyle.textSecondary)
+                .accessibilityIdentifier("report.videoApp.limit")
             TextField("Adapter / TV", text: binding(\.adapterTV))
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("report.adapterTV")
+            Text("Up to 160 characters")
+                .font(.driftRounded(.caption2))
+                .foregroundStyle(DriftStyle.textSecondary)
+                .accessibilityIdentifier("report.adapterTV.limit")
         }
     }
 
-    private var diagnosticsSection: some View {
-        ReportCard(title: "Automatic diagnostics") {
-            Text("Generated locally from bounded connection state. No device name, identifier, or Apple Account is collected.")
+    private var whatWorksSection: some View {
+        ReportCard(title: "What Works snapshot") {
+            ForEach(CompatibilityCheck.allCases, id: \.self) { check in
+                LabeledContent(check.reportLabel, value: (coordinator.compatibility[check] ?? .unverified).reportLabel)
+                    .accessibilityIdentifier("report.whatWorks.\(check.rawValue)")
+            }
+            Text("Read-only here. Change results from What Works in Connection Help.")
                 .font(.driftRounded(.caption))
                 .foregroundStyle(DriftStyle.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(diagnosticPreview)
-                .font(.system(.caption2, design: .monospaced))
-                .foregroundStyle(DriftStyle.textSecondary)
-                .lineLimit(8)
-                .textSelection(.enabled)
-                .accessibilityIdentifier("report.diagnostics.preview")
         }
     }
 
@@ -118,7 +124,7 @@ struct TestReportView: View {
                     item: transferItem,
                     preview: SharePreview("Drift Remote Test Report", image: Image(systemName: "doc.text"))
                 ) {
-                    Label("Share Report", systemImage: "square.and.arrow.up")
+                    Label("Share Test Report", systemImage: "square.and.arrow.up")
                         .font(.driftRounded(.body, weight: .semibold))
                         .frame(maxWidth: .infinity, minHeight: 50)
                 }
@@ -128,7 +134,7 @@ struct TestReportView: View {
                 .accessibilityIdentifier("report.share")
             }
 
-            Button("Reset Report", role: .destructive) { confirmReset = true }
+            Button("Reset Test Report", role: .destructive) { confirmReset = true }
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .accessibilityIdentifier("report.reset")
 
@@ -136,6 +142,7 @@ struct TestReportView: View {
                 Text(reportErrorMessage)
                     .font(.driftRounded(.caption))
                     .foregroundStyle(DriftStyle.error)
+                    .accessibilityIdentifier("report.error")
             }
         }
     }
@@ -154,6 +161,7 @@ struct TestReportView: View {
             .keyboardType(.numberPad)
             .textFieldStyle(.roundedBorder)
             .accessibilityLabel("Target OS \(title.lowercased())")
+            .accessibilityIdentifier("report.targetOS.\(title.lowercased())")
     }
 
     private func binding<Value>(
@@ -198,15 +206,78 @@ struct TestReportView: View {
         )
     }
 
+    private var transferItem: LocalReportTransferItem? {
+        guard let bundle = coordinator.localTestReportBundle(),
+              let item = try? bundle.shareItem(format: .json) else { return nil }
+        return LocalReportTransferItem(item: item)
+    }
+}
+
+struct DiagnosticsView: View {
+    @ObservedObject var coordinator: RemoteCoordinator
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmClear = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                ReportCard(title: "Automatic diagnostics") {
+                    Text("Generated locally from bounded connection state. No device name, identifier, or Apple Account is collected.")
+                        .font(.driftRounded(.caption))
+                        .foregroundStyle(DriftStyle.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(diagnosticPreview)
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundStyle(DriftStyle.textSecondary)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("diagnostics.preview")
+                }
+
+                if let transferItem {
+                    ShareLink(
+                        item: transferItem,
+                        preview: SharePreview("Drift Remote Diagnostics", image: Image(systemName: "waveform.path.ecg"))
+                    ) {
+                        Label("Share Diagnostics", systemImage: "square.and.arrow.up")
+                            .font(.driftRounded(.body, weight: .semibold))
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(DriftStyle.textPrimary)
+                    .foregroundStyle(DriftStyle.background)
+                    .accessibilityIdentifier("diagnostics.share")
+                }
+
+                Button("Clear Diagnostics", role: .destructive) { confirmClear = true }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .accessibilityIdentifier("diagnostics.clear")
+            }
+            .padding(20)
+        }
+        .background(DriftStyle.background)
+        .foregroundStyle(DriftStyle.textPrimary)
+        .navigationTitle("Diagnostics")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { dismiss() }
+            }
+        }
+        .confirmationDialog("Clear diagnostics?", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Clear Diagnostics", role: .destructive) { coordinator.clearDiagnostics() }
+            Button("Keep Diagnostics", role: .cancel) {}
+        }
+    }
+
     private var diagnosticPreview: String {
-        guard let automatic = coordinator.localTestReportBundle()?.automaticDiagnostics,
-              let data = try? automatic.canonicalJSONData() else { return "Unavailable" }
+        _ = coordinator.diagnosticsRevision
+        guard let data = try? coordinator.localDiagnosticsReport().canonicalJSONData() else { return "Unavailable" }
         return String(decoding: data, as: UTF8.self)
     }
 
     private var transferItem: LocalReportTransferItem? {
-        guard let bundle = coordinator.localTestReportBundle(),
-              let item = try? bundle.shareItem(format: .json) else { return nil }
+        _ = coordinator.diagnosticsRevision
+        guard let item = coordinator.localDiagnosticsShareItem() else { return nil }
         return LocalReportTransferItem(item: item)
     }
 }
@@ -229,17 +300,21 @@ private struct ReportCard<Content: View>: View {
     }
 }
 
-private struct LocalReportTransferItem: Transferable, Sendable {
+struct LocalReportTransferItem: Transferable, Sendable {
     let item: LocalReportShareItem
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .json) { value in
-            let directory = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let file = directory.appending(path: value.item.filename)
-            try value.item.data.write(to: file, options: .atomic)
-            return SentTransferredFile(file)
+            SentTransferredFile(try value.writeFile(in: .temporaryDirectory))
         }
+    }
+
+    func writeFile(in parentDirectory: URL) throws -> URL {
+        let directory = parentDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appending(path: item.filename)
+        try item.data.write(to: file, options: .atomic)
+        return file
     }
 }
 
@@ -283,6 +358,30 @@ private extension WorkflowResult {
         case .worked: "Worked"
         case .failed: "Failed"
         case .unknown: "Unknown"
+        }
+    }
+}
+
+private extension CompatibilityCheck {
+    var reportLabel: String {
+        switch self {
+        case .pointer: "Pointer"
+        case .click: "Click"
+        case .drag: "Drag"
+        case .scroll: "Scroll"
+        case .back: "Back"
+        case .home: "Home"
+        case .playPause: "Play/Pause"
+        }
+    }
+}
+
+private extension CompatibilityResult {
+    var reportLabel: String {
+        switch self {
+        case .unverified: "Not tested"
+        case .passed: "Worked"
+        case .failed: "Didn’t work"
         }
     }
 }

@@ -157,7 +157,7 @@ struct RemoteSession: Equatable {
             .init(kind: .preparing, title: "Preparing remote", detail: "Setting up Bluetooth on this device.", fixtureName: name)
         case "readyToPair":
             .init(kind: .readyToPair, title: "Ready to connect", detail: "Keep Drift open. Your other device may connect automatically.", fixtureName: name)
-        case "connected", "compatibilityMixed":
+        case "connected", "compatibilityMixed", "testReport", "diagnostics":
             connected(keyboard: true, consumer: true, mode: .report, fixtureName: name)
         case "connectedMouseOnly":
             connected(keyboard: false, consumer: false, mode: .report, fixtureName: name)

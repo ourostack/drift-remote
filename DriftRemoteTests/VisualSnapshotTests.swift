@@ -49,10 +49,57 @@ final class VisualSnapshotTests: XCTestCase {
         XCTAssertNotNil(helpRenderer.uiImage)
 
         let compatibilityRenderer = ImageRenderer(
-            content: CompatibilityView(coordinator: coordinator)
+            content: NavigationStack {
+                CompatibilityView(coordinator: coordinator)
+            }
                 .frame(width: 393, height: 852)
                 .environment(\.dynamicTypeSize, .accessibility5)
         )
         XCTAssertNotNil(compatibilityRenderer.uiImage)
+
+        var report = coordinator.physicalReport
+        report.targetOS = .version(.init(major: 26, minor: 4, patch: 1))
+        coordinator.savePhysicalReport(report)
+        let reportRenderer = ImageRenderer(
+            content: NavigationStack {
+                TestReportView(coordinator: coordinator)
+            }
+                .frame(width: 393, height: 852)
+                .environment(\.dynamicTypeSize, .accessibility5)
+        )
+        XCTAssertNotNil(reportRenderer.uiImage)
+
+        let diagnosticsRenderer = ImageRenderer(
+            content: NavigationStack {
+                DiagnosticsView(coordinator: coordinator)
+            }
+                .frame(width: 393, height: 852)
+                .environment(\.dynamicTypeSize, .accessibility5)
+        )
+        XCTAssertNotNil(diagnosticsRenderer.uiImage)
+    }
+
+    func testReportErrorStateRenders() {
+        let backend = MemoryPreferenceBackend()
+        let store = PhysicalTestReportStore(
+            backend: backend,
+            encoder: { _ in throw CocoaError(.fileWriteUnknown) }
+        )
+        let coordinator = RemoteCoordinator(
+            preferences: DriftPreferences(backend: backend),
+            fixtureName: "testReport",
+            haptic: { _ in },
+            physicalReportStore: store
+        )
+        coordinator.savePhysicalReport(coordinator.physicalReport)
+
+        let renderer = ImageRenderer(
+            content: NavigationStack {
+                TestReportView(coordinator: coordinator)
+            }
+                .frame(width: 393, height: 852)
+        )
+
+        XCTAssertNotNil(renderer.uiImage)
     }
 }

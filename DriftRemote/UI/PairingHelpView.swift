@@ -39,20 +39,32 @@ struct PairingHelpView: View {
                             .foregroundStyle(DriftStyle.textSecondary)
                     }
 
-                    VStack(spacing: 8) {
-                        NavigationLink {
-                            CompatibilityView(coordinator: coordinator)
-                        } label: {
-                            HelpDestinationLabel(title: "Compatibility", symbol: "checkmark.circle")
-                        }
-                        .accessibilityIdentifier("pairing.compatibility")
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Test & Support")
+                            .font(.driftRounded(.headline, weight: .semibold))
 
-                        NavigationLink {
-                            TestReportView(coordinator: coordinator)
-                        } label: {
-                            HelpDestinationLabel(title: "Test Report", symbol: "doc.text")
+                        VStack(spacing: 8) {
+                            NavigationLink {
+                                CompatibilityView(coordinator: coordinator)
+                            } label: {
+                                HelpDestinationLabel(title: "What Works", symbol: "checkmark.circle")
+                            }
+                            .accessibilityIdentifier("pairing.whatWorks")
+
+                            NavigationLink {
+                                TestReportView(coordinator: coordinator)
+                            } label: {
+                                HelpDestinationLabel(title: "Test Report", symbol: "doc.text")
+                            }
+                            .accessibilityIdentifier("pairing.report")
+
+                            NavigationLink {
+                                DiagnosticsView(coordinator: coordinator)
+                            } label: {
+                                HelpDestinationLabel(title: "Diagnostics", symbol: "waveform.path.ecg")
+                            }
+                            .accessibilityIdentifier("pairing.diagnostics")
                         }
-                        .accessibilityIdentifier("pairing.report")
                     }
                 }
                 .padding(24)

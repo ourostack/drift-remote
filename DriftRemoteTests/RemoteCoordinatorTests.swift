@@ -273,6 +273,83 @@ final class RemoteCoordinatorTests: XCTestCase {
         XCTAssertNil(backend.storage[PhysicalTestReportStore.storageKey])
     }
 
+    func testPhysicalReportSaveFailurePublishesErrorWithoutReplacingVisibleState() {
+        let backend = MemoryPreferenceBackend(storage: ["drift.onboardingCompleted": true])
+        let store = PhysicalTestReportStore(
+            backend: backend,
+            controllerContext: {
+                .init(controllerClass: .iphone, controllerOS: .init(major: 26, minor: 4, patch: 1))
+            },
+            encoder: { _ in throw CocoaError(.fileWriteUnknown) }
+        )
+        let coordinator = RemoteCoordinator(
+            preferences: DriftPreferences(backend: backend),
+            fixtureName: "readyToPair",
+            haptic: { _ in },
+            physicalReportStore: store
+        )
+        var report = coordinator.physicalReport
+        report.targetClass = .ipad
+
+        coordinator.savePhysicalReport(report)
+
+        XCTAssertEqual(coordinator.physicalReport.targetClass, .unknown)
+        XCTAssertEqual(coordinator.reportErrorMessage, "Couldn’t save this report.")
+        coordinator.resetPhysicalReport()
+        XCTAssertNil(coordinator.reportErrorMessage)
+    }
+
+    func testDiagnosticsShareIsAutomaticOnlyAndClearForwardsToController() throws {
+        let backend = MemoryPreferenceBackend(storage: ["drift.onboardingCompleted": true])
+        let fake = FakePeripheralController()
+        fake.diagnosticJournal = [HIDDiagnosticEntry(
+            sequence: 1,
+            elapsedDeciseconds: 2,
+            connectionEpoch: 3,
+            databaseGeneration: 4,
+            label: .inputEnabled,
+            role: .reportMouse,
+            managerState: nil,
+            protocolMode: .report,
+            semantic: nil,
+            isActive: true,
+            count: nil
+        )]
+        let coordinator = RemoteCoordinator(
+            preferences: DriftPreferences(backend: backend),
+            fixtureName: nil,
+            peripheralFactory: { fake },
+            haptic: { _ in }
+        )
+        coordinator.scenePhaseChanged(.active)
+        fake.emitConnected(capabilities: RemoteCapability.allCases, connectionEpoch: 7)
+
+        let report = coordinator.localDiagnosticsReport()
+        let share = try XCTUnwrap(coordinator.localDiagnosticsShareItem())
+        XCTAssertEqual(share.filename, "Drift-Remote-Diagnostics.json")
+        XCTAssertEqual(share.data, try report.canonicalJSONData())
+        XCTAssertEqual(report.history.map(\.label), [.inputEnabled])
+        XCTAssertFalse(String(decoding: share.data, as: UTF8.self).contains("userProvidedObservations"))
+
+        coordinator.clearDiagnostics()
+        XCTAssertEqual(fake.clearDiagnosticJournalCount, 1)
+        XCTAssertTrue(coordinator.localDiagnosticsReport().history.isEmpty)
+        XCTAssertEqual(coordinator.diagnosticsRevision, 1)
+    }
+
+    func testLocalReportTransferWritesExactBytesUnderExactFilename() throws {
+        let parent = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: parent) }
+        let expected = Data(#"{"local":true}"#.utf8)
+        let value = LocalReportTransferItem(item: .init(filename: "Drift-Remote-Test-Report.json", data: expected))
+
+        let file = try value.writeFile(in: parent)
+
+        XCTAssertEqual(file.lastPathComponent, "Drift-Remote-Test-Report.json")
+        XCTAssertEqual(try Data(contentsOf: file), expected)
+    }
+
     private func makeCoordinator(
         fake: FakePeripheralController,
         activate: Bool = true,
@@ -296,6 +373,8 @@ final class RemoteCoordinatorTests: XCTestCase {
 private final class FakePeripheralController: HIDPeripheralControlling {
     weak var delegate: HIDPeripheralControllerDelegate?
     var latestSnapshot = HIDConnectionSnapshotV1.testSnapshot(databasePhase: .absent)
+    var diagnosticJournal: [HIDDiagnosticEntry] = []
+    var clearDiagnosticJournalCount = 0
     var acceptsDrag = true
     var beginDragCount = 0
     var dragMotion: [PointerPacket] = []
@@ -307,6 +386,11 @@ private final class FakePeripheralController: HIDPeripheralControlling {
     var actions: [RemoteAction] = []
     var startCount = 0
     private var dragActive = false
+
+    func clearDiagnosticJournal() {
+        clearDiagnosticJournalCount += 1
+        diagnosticJournal.removeAll()
+    }
 
     func start() { startCount += 1 }
     func stop() { dragActive = false }

@@ -15,6 +15,7 @@ protocol HIDPeripheralControlling: HIDPeripheralEventSource {
     var delegate: HIDPeripheralControllerDelegate? { get set }
     var latestSnapshot: HIDConnectionSnapshotV1 { get }
     var diagnosticJournal: [HIDDiagnosticEntry] { get }
+    func clearDiagnosticJournal()
     func start()
     func stop()
     func sendMotion(x: Int8, y: Int8) -> Bool
@@ -32,6 +33,7 @@ protocol HIDPeripheralControlling: HIDPeripheralEventSource {
 
 extension HIDPeripheralControlling {
     var diagnosticJournal: [HIDDiagnosticEntry] { [] }
+    func clearDiagnosticJournal() {}
 }
 
 @MainActor
@@ -318,6 +320,10 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         batteryMonitor.start()
         manager = managerFactory(self)
         publishSnapshot()
+    }
+
+    func clearDiagnosticJournal() {
+        diagnosticJournal.removeAll(keepingCapacity: true)
     }
 
     func stop() {
