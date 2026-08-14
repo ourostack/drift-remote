@@ -35,6 +35,35 @@ final class RemoteUITests: XCTestCase {
         return visibleFrame.contains(CGPoint(x: element.frame.midX, y: element.frame.midY))
     }
 
+    private func assertMinimumActivationSize(
+        _ element: XCUIElement,
+        identifier: String,
+        in app: XCUIApplication,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        guard element.waitForExistence(timeout: 2) else {
+            XCTFail("Missing app-owned activation element \(identifier)", file: file, line: line)
+            return
+        }
+        reveal(element, in: app)
+        XCTAssertTrue(element.isHittable, "\(identifier) is not hittable", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(
+            element.frame.width,
+            43.5,
+            "\(identifier) is narrower than 44 points: \(element.frame)",
+            file: file,
+            line: line
+        )
+        XCTAssertGreaterThanOrEqual(
+            element.frame.height,
+            43.5,
+            "\(identifier) is shorter than 44 points: \(element.frame)",
+            file: file,
+            line: line
+        )
+    }
+
     private func replaceText(in element: XCUIElement, with text: String) {
         element.tap()
         let existing = element.value as? String
@@ -193,7 +222,7 @@ final class RemoteUITests: XCTestCase {
     func testPairingHelpFixture() {
         let app = launch("pairingHelp")
         XCTAssertTrue(app.navigationBars["Connection Help"].waitForExistence(timeout: 2))
-        XCTAssertTrue(app.segmentedControls["pairing.target"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["pairing.target"].exists)
         XCTAssertTrue(app.staticTexts["Test & Support"].exists)
         let whatWorks = app.buttons["pairing.whatWorks"]
         let report = app.buttons["pairing.report"]
@@ -203,6 +232,97 @@ final class RemoteUITests: XCTestCase {
         XCTAssertTrue(diagnostics.exists)
         XCTAssertLessThan(whatWorks.frame.midY, report.frame.midY)
         XCTAssertLessThan(report.frame.midY, diagnostics.frame.midY)
+    }
+
+    func testPairingHelpActivationFramesAndTargetSelectionMeetMinimumSize() {
+        let app = launch("pairingHelp")
+        XCTAssertTrue(app.navigationBars["Connection Help"].waitForExistence(timeout: 2))
+
+        let ipad = app.buttons["pairing.target.ipad"]
+        let iphone = app.buttons["pairing.target.iphone"]
+        assertMinimumActivationSize(ipad, identifier: "pairing.target.ipad", in: app)
+        assertMinimumActivationSize(iphone, identifier: "pairing.target.iphone", in: app)
+        XCTAssertTrue(ipad.isSelected)
+        XCTAssertFalse(iphone.isSelected)
+
+        iphone.tap()
+        XCTAssertFalse(ipad.isSelected)
+        XCTAssertTrue(iphone.isSelected)
+
+        for identifier in ["pairing.whatWorks", "pairing.report", "pairing.diagnostics"] {
+            assertMinimumActivationSize(app.buttons[identifier], identifier: identifier, in: app)
+        }
+    }
+
+    func testCompatibilityActivationFramesMeetMinimumSize() {
+        let app = launch("compatibilityMixed")
+        XCTAssertTrue(app.navigationBars["What Works"].waitForExistence(timeout: 2))
+
+        let checks = ["pointer", "click", "drag", "scroll", "back", "home", "playPause"]
+        for check in checks {
+            for result in ["passed", "failed"] {
+                let identifier = "compatibility.\(check).\(result)"
+                assertMinimumActivationSize(app.buttons[identifier], identifier: identifier, in: app)
+            }
+        }
+        assertMinimumActivationSize(
+            app.buttons["compatibility.reset"],
+            identifier: "compatibility.reset",
+            in: app
+        )
+    }
+
+    func testReportActivationFramesMeetMinimumSize() {
+        let app = launch("testReport")
+        XCTAssertTrue(app.navigationBars["Test Report"].waitForExistence(timeout: 2))
+
+        let targetPickerIdentifiers = [
+            "report.targetClass",
+            "report.association",
+            "report.accountCorrelation"
+        ]
+        let targetOSIdentifiers = [
+            "report.targetOS.major",
+            "report.targetOS.minor",
+            "report.targetOS.patch"
+        ]
+        let workflowPickerIdentifiers = [
+            "report.workflow.connect",
+            "report.workflow.reconnect",
+            "report.workflow.interruptionRecovery",
+            "report.workflow.videoLaunch",
+            "report.workflow.playback",
+            "report.workflow.sleepWake"
+        ]
+        let noteIdentifiers = [
+            "report.videoApp",
+            "report.adapterTV"
+        ]
+
+        for identifier in targetPickerIdentifiers {
+            assertMinimumActivationSize(app.buttons[identifier], identifier: identifier, in: app)
+        }
+        for identifier in targetOSIdentifiers {
+            assertMinimumActivationSize(app.textFields[identifier], identifier: identifier, in: app)
+        }
+        for identifier in workflowPickerIdentifiers {
+            assertMinimumActivationSize(app.buttons[identifier], identifier: identifier, in: app)
+        }
+        for identifier in noteIdentifiers {
+            assertMinimumActivationSize(app.textFields[identifier], identifier: identifier, in: app)
+        }
+        for identifier in ["report.share", "report.reset"] {
+            assertMinimumActivationSize(app.buttons[identifier], identifier: identifier, in: app)
+        }
+    }
+
+    func testDiagnosticsActivationFramesMeetMinimumSize() {
+        let app = launch("diagnostics")
+        XCTAssertTrue(app.navigationBars["Diagnostics"].waitForExistence(timeout: 2))
+
+        for identifier in ["diagnostics.share", "diagnostics.clear"] {
+            assertMinimumActivationSize(app.buttons[identifier], identifier: identifier, in: app)
+        }
     }
 
     func testReportIsBehindConnectionHelpAndExposesOnlyVoluntaryLocalReportControls() {
