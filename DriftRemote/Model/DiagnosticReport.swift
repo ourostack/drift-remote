@@ -31,6 +31,64 @@ struct AutomaticDiagnosticReportV1: Equatable, Codable, Sendable {
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(self)
     }
+
+    var accessibilitySummary: String {
+        [
+            bluetoothAccessibilitySummary,
+            serviceAccessibilitySummary,
+            targetAccessibilitySummary,
+            snapshot.acceptsUserInput ? "Input available." : "Input unavailable.",
+            historyAccessibilitySummary
+        ].joined(separator: " ")
+    }
+
+    private var bluetoothAccessibilitySummary: String {
+        switch snapshot.managerState {
+        case .unknown:
+            "Bluetooth status unknown."
+        case .resetting:
+            "Bluetooth restarting."
+        case .unsupported:
+            "Bluetooth unsupported."
+        case .unauthorized:
+            "Bluetooth access not allowed."
+        case .poweredOff:
+            "Bluetooth off."
+        case .poweredOn:
+            "Bluetooth on."
+        }
+    }
+
+    private var serviceAccessibilitySummary: String {
+        switch snapshot.databasePhase {
+        case .absent:
+            "Remote service not installed."
+        case .installing:
+            "Remote service setting up."
+        case .ready:
+            "Remote service ready."
+        case .rejected:
+            "Remote service unavailable."
+        }
+    }
+
+    private var targetAccessibilitySummary: String {
+        guard snapshot.hasActiveCentral else { return "No target connected." }
+        return snapshot.targetControl == .active
+            ? "Target connected."
+            : "Target connected but paused."
+    }
+
+    private var historyAccessibilitySummary: String {
+        switch history.count {
+        case 0:
+            "No recent diagnostic events."
+        case 1:
+            "1 recent diagnostic event."
+        default:
+            "\(history.count) recent diagnostic events."
+        }
+    }
 }
 
 struct CompatibilityReportEntry: Equatable, Codable, Sendable {

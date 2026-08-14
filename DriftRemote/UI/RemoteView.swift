@@ -233,6 +233,7 @@ private struct TrackpadView: View {
                     .frame(width: 1, height: 1)
                     .accessibilityElement()
                     .accessibilityIdentifier("remote.trackpad.trace")
+                    .accessibilityLabel("Input trace")
                     .accessibilityValue(trace.joined(separator: "|"))
                 #endif
             }

@@ -166,6 +166,7 @@ struct TestReportView: View {
                 .focused($focusedNote, equals: .videoApp)
                 .onSubmit { persistNoteDrafts() }
                 .accessibilityIdentifier("report.videoApp")
+                .accessibilityLabel("Video app")
             Text("Up to 80 characters")
                 .font(.driftRounded(.caption2))
                 .foregroundStyle(DriftStyle.textSecondary)
@@ -175,6 +176,7 @@ struct TestReportView: View {
                 .focused($focusedNote, equals: .adapterTV)
                 .onSubmit { persistNoteDrafts() }
                 .accessibilityIdentifier("report.adapterTV")
+                .accessibilityLabel("Adapter or TV")
             Text("Up to 160 characters")
                 .font(.driftRounded(.caption2))
                 .foregroundStyle(DriftStyle.textSecondary)
@@ -418,6 +420,8 @@ struct DiagnosticsView: View {
                         .foregroundStyle(DriftStyle.textSecondary)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("diagnostics.preview")
+                        .accessibilityLabel("Diagnostic summary")
+                        .accessibilityValue(diagnosticAccessibilitySummary)
                 }
 
                 if let transferItem {
@@ -463,6 +467,11 @@ struct DiagnosticsView: View {
         _ = coordinator.diagnosticsRevision
         guard let data = try? coordinator.localDiagnosticsReport().canonicalJSONData() else { return "Unavailable" }
         return String(decoding: data, as: UTF8.self)
+    }
+
+    private var diagnosticAccessibilitySummary: String {
+        _ = coordinator.diagnosticsRevision
+        return coordinator.localDiagnosticsReport().accessibilitySummary
     }
 
     private var transferItem: LocalReportTransferItem? {

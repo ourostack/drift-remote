@@ -106,6 +106,7 @@ private struct PairingTargetSelector: View {
         .overlay(Capsule().stroke(DriftStyle.stroke, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("pairing.target")
+        .accessibilityLabel("Target device")
     }
 }
 
