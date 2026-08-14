@@ -32,6 +32,7 @@ struct TestReportView: View {
             }
             .padding(20)
         }
+        .accessibilityIdentifier("report.scroll")
         .scrollDismissesKeyboard(.immediately)
         .background(DriftStyle.background)
         .foregroundStyle(DriftStyle.textPrimary)

@@ -10,17 +10,29 @@ final class RemoteUITests: XCTestCase {
     }
 
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<8 where !element.isHittable {
-            let scrollView = app.scrollViews.firstMatch
-            scrollView.exists ? scrollView.swipeUp() : app.swipeUp()
+        let scrollView = app.scrollViews["report.scroll"]
+        for _ in 0..<8 where !isComfortablyHittable(element, in: scrollView, app: app) {
+            app.swipeUp()
         }
     }
 
     private func revealAbove(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<8 where !element.isHittable {
-            let scrollView = app.scrollViews.firstMatch
+        let scrollView = app.scrollViews["report.scroll"]
+        for _ in 0..<8 where !isComfortablyHittable(element, in: scrollView, app: app) {
             scrollView.exists ? scrollView.swipeDown() : app.swipeDown()
         }
+    }
+
+    private func isComfortablyHittable(
+        _ element: XCUIElement,
+        in scrollView: XCUIElement,
+        app: XCUIApplication
+    ) -> Bool {
+        guard element.isHittable else { return false }
+        if app.keyboards.firstMatch.exists, element.frame.intersects(app.keyboards.firstMatch.frame) { return false }
+        guard scrollView.exists else { return true }
+        let visibleFrame = scrollView.frame.insetBy(dx: 0, dy: 20)
+        return visibleFrame.contains(CGPoint(x: element.frame.midX, y: element.frame.midY))
     }
 
     private func replaceText(in element: XCUIElement, with text: String) {
