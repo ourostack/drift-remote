@@ -19,8 +19,7 @@ final class RemoteUITests: XCTestCase {
             }
             let visibleFrame = scrollView.frame.insetBy(dx: 0, dy: 20)
             let moveContentUp = element.frame.midY >= visibleFrame.midY
-            let distance = scrollView.frame.width < 500 ? 0.15 : 0.05
-            drag(scrollView, movingContentUp: moveContentUp, distance: distance)
+            drag(scrollView, movingContentUp: moveContentUp, distance: 0.15)
         }
     }
 
@@ -31,9 +30,9 @@ final class RemoteUITests: XCTestCase {
     ) {
         let startY = movingContentUp ? 0.5 + distance : 0.5
         let endY = movingContentUp ? 0.5 : 0.5 + distance
-        scrollView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startY)).press(
+        scrollView.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: startY)).press(
             forDuration: 0.1,
-            thenDragTo: scrollView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: endY)),
+            thenDragTo: scrollView.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: endY)),
             withVelocity: .slow,
             thenHoldForDuration: 0
         )
@@ -122,12 +121,27 @@ final class RemoteUITests: XCTestCase {
 
     private func replaceText(in element: XCUIElement, with text: String) {
         element.tap()
+        if !waitForKeyboardFocus(in: element, timeout: 0.5) {
+            element.tap()
+        }
+        guard waitForKeyboardFocus(in: element, timeout: 2) else {
+            XCTFail("\(element.identifier) did not acquire keyboard focus")
+            return
+        }
         let existing = element.value as? String
         let existingCount = existing == element.placeholderValue ? 0 : existing?.count ?? 0
         if existingCount > 0 {
             element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: existingCount))
         }
         if !text.isEmpty { element.typeText(text) }
+    }
+
+    private func waitForKeyboardFocus(in element: XCUIElement, timeout: TimeInterval) -> Bool {
+        let expectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "hasKeyboardFocus == true"),
+            object: element
+        )
+        return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
     }
 
     private func waitForValue(_ expectedValue: String, in element: XCUIElement, timeout: TimeInterval = 2) -> Bool {
