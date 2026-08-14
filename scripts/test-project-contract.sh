@@ -31,7 +31,8 @@ grep -Fq 'Drift may connect automatically.' DriftRemote/UI/PairingHelpView.swift
 grep -Fq 'If it doesn’t, open Settings › Bluetooth' DriftRemote/UI/PairingHelpView.swift
 grep -Fq '.accessibilityLabel("Connection help")' DriftRemote/UI/RemoteView.swift
 grep -Fq 'case .home: "Sends the standard Home command to the other device."' DriftRemote/UI/RemoteView.swift
-grep -Fq 'Text(compact ? "Tap • Hold to drag • Two fingers to scroll" : session.detail)' DriftRemote/UI/RemoteView.swift
+grep -Fq 'StatusHeaderLayout.usesCompactInstructions(' DriftRemote/UI/RemoteView.swift
+grep -Fq '"Tap • Hold to drag • Two fingers to scroll"' DriftRemote/UI/RemoteView.swift
 grep -Fq '.navigationTitle("Test Report")' DriftRemote/UI/TestReportView.swift
 grep -Fq '.navigationTitle("Diagnostics")' DriftRemote/UI/TestReportView.swift
 grep -Fq '.accessibilityIdentifier("diagnostics.preview")' DriftRemote/UI/TestReportView.swift
