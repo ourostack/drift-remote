@@ -30,6 +30,14 @@ final class IdleTimerPolicyOwnerTests: XCTestCase {
         XCTAssertTrue(endpoint.assignments.isEmpty)
     }
 
+    func testPeripheralDiagnosticDefaultsAreEmptyAndSafelyClearable() {
+        let fake = IdleTimerFakePeripheralController()
+
+        XCTAssertTrue(fake.diagnosticJournal.isEmpty)
+        fake.clearDiagnosticJournal()
+        XCTAssertTrue(fake.diagnosticJournal.isEmpty)
+    }
+
     func testCoordinatorDemandsOnlyWhileVisibleActiveAndInputAccepted() {
         let endpoint = FakeIdleTimerEndpoint(initial: false)
         let owner = IdleTimerPolicyOwner(endpoint: endpoint)

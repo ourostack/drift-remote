@@ -9,6 +9,21 @@ final class RemoteUITests: XCTestCase {
         return app
     }
 
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<8 where !element.isHittable {
+            app.swipeUp()
+        }
+    }
+
+    private func replaceText(in element: XCUIElement, with text: String) {
+        element.tap()
+        let existingCount = (element.value as? String)?.count ?? 0
+        if existingCount > 0 {
+            element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: existingCount))
+        }
+        if !text.isEmpty { element.typeText(text) }
+    }
+
     func testConnectedRemoteHasTrackpadAndControls() {
         let app = launch("connected")
         XCTAssertEqual(app.staticTexts["remote.status.title"].label, "Connected")
@@ -191,6 +206,45 @@ final class RemoteUITests: XCTestCase {
         XCTAssertTrue(app.buttons["diagnostics.share"].exists)
         XCTAssertTrue(app.buttons["diagnostics.clear"].exists)
         XCTAssertFalse(app.textFields["diagnostics.freeText"].exists)
+    }
+
+    func testDirectSupportFixturesOpenTheirProductionSheets() {
+        let report = launch("testReport")
+        XCTAssertTrue(report.navigationBars["Test Report"].waitForExistence(timeout: 2))
+        report.terminate()
+
+        let diagnostics = launch("diagnostics")
+        XCTAssertTrue(diagnostics.navigationBars["Diagnostics"].waitForExistence(timeout: 2))
+    }
+
+    func testReportFieldsPersistStructuredEditsAndInvokeLocalShareExporter() {
+        let app = launch("testReport")
+        XCTAssertTrue(app.navigationBars["Test Report"].waitForExistence(timeout: 2))
+        let major = app.textFields["report.targetOS.major"]
+        let minor = app.textFields["report.targetOS.minor"]
+        let patch = app.textFields["report.targetOS.patch"]
+        XCTAssertTrue(major.waitForExistence(timeout: 2))
+
+        replaceText(in: major, with: "26")
+        replaceText(in: minor, with: "4")
+        replaceText(in: patch, with: "1")
+        XCTAssertEqual(major.value as? String, "26")
+        XCTAssertEqual(minor.value as? String, "4")
+        XCTAssertEqual(patch.value as? String, "1")
+
+        replaceText(in: patch, with: "")
+        XCTAssertEqual(major.value as? String, "")
+        replaceText(in: major, with: "26")
+
+        let videoApp = app.textFields["report.videoApp"]
+        reveal(videoApp, in: app)
+        replaceText(in: videoApp, with: "Safari")
+        XCTAssertEqual(videoApp.value as? String, "Safari")
+
+        let share = app.buttons["report.share"]
+        reveal(share, in: app)
+        share.tap()
+        XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5))
     }
 
     func testMainRemoteKeepsReportControlsOutOfItsHierarchy() {

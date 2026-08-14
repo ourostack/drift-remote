@@ -1644,6 +1644,9 @@ final class HIDPeripheralControllerTests: XCTestCase {
             return !labels.contains(where: { $0.localizedCaseInsensitiveContains("identifier") || $0.localizedCaseInsensitiveContains("uuid") })
         })
 
+        controller.clearDiagnosticJournal()
+        XCTAssertTrue(controller.diagnosticJournal.isEmpty)
+
         let beforeStopEpoch = controller.latestSnapshot.connectionEpoch
         controller.stop()
         let stoppedEpoch = controller.latestSnapshot.connectionEpoch
