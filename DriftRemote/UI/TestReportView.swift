@@ -81,30 +81,36 @@ struct TestReportView: View {
     private var targetSection: some View {
         ReportCard(title: "What you tested") {
             ReportFieldRow(title: "Target", labelIdentifier: "report.targetClass.label") {
-                Picker("Target", selection: binding(\.targetClass)) {
-                    ForEach(TargetDeviceClass.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                .labelsHidden()
-                .accessibilityIdentifier("report.targetClass")
+                ReportChoiceMenu(
+                    title: "Target",
+                    identifier: "report.targetClass",
+                    selection: binding(\.targetClass),
+                    options: TargetDeviceClass.allCases,
+                    optionLabel: { $0.label }
+                )
             }
 
             ReportFieldRow(title: "Association", labelIdentifier: "report.association.label") {
-                Picker("Association", selection: binding(\.association)) {
-                    ForEach(AssociationKind.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                .labelsHidden()
-                .accessibilityIdentifier("report.association")
+                ReportChoiceMenu(
+                    title: "Association",
+                    identifier: "report.association",
+                    selection: binding(\.association),
+                    options: AssociationKind.allCases,
+                    optionLabel: { $0.label }
+                )
             }
 
             ReportFieldRow(
                 title: "Apple Account observation",
                 labelIdentifier: "report.accountCorrelation.label"
             ) {
-                Picker("Apple Account observation", selection: binding(\.accountCorrelation)) {
-                    ForEach(AccountCorrelation.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                .labelsHidden()
-                .accessibilityIdentifier("report.accountCorrelation")
+                ReportChoiceMenu(
+                    title: "Apple Account observation",
+                    identifier: "report.accountCorrelation",
+                    selection: binding(\.accountCorrelation),
+                    options: AccountCorrelation.allCases,
+                    optionLabel: { $0.label }
+                )
             }
 
             VStack(alignment: .leading, spacing: 8) {
@@ -156,7 +162,7 @@ struct TestReportView: View {
                 .accessibilityIdentifier("report.userWarning")
 
             TextField("Video app", text: boundedDraftBinding($videoAppDraft, limit: 80))
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(ReportTextFieldStyle())
                 .focused($focusedNote, equals: .videoApp)
                 .onSubmit { persistNoteDrafts() }
                 .accessibilityIdentifier("report.videoApp")
@@ -165,7 +171,7 @@ struct TestReportView: View {
                 .foregroundStyle(DriftStyle.textSecondary)
                 .accessibilityIdentifier("report.videoApp.limit")
             TextField("Adapter / TV", text: boundedDraftBinding($adapterTVDraft, limit: 160))
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(ReportTextFieldStyle())
                 .focused($focusedNote, equals: .adapterTV)
                 .onSubmit { persistNoteDrafts() }
                 .accessibilityIdentifier("report.adapterTV")
@@ -207,8 +213,11 @@ struct TestReportView: View {
                 .accessibilityIdentifier("report.share")
             }
 
-            Button("Reset Test Report", role: .destructive) { confirmReset = true }
-                .frame(maxWidth: .infinity, minHeight: 44)
+            Button(role: .destructive) { confirmReset = true } label: {
+                Text("Reset Test Report")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
                 .accessibilityIdentifier("report.reset")
 
             if let reportErrorMessage = coordinator.reportErrorMessage {
@@ -229,11 +238,13 @@ struct TestReportView: View {
         keyPath: WritableKeyPath<PhysicalTestReportV1, WorkflowResult>
     ) -> some View {
         ReportFieldRow(title: title, labelIdentifier: "report.workflow.\(identifier).label") {
-            Picker(title, selection: binding(keyPath)) {
-                ForEach(WorkflowResult.allCases, id: \.self) { Text($0.label).tag($0) }
-            }
-            .labelsHidden()
-            .accessibilityIdentifier("report.workflow.\(identifier)")
+            ReportChoiceMenu(
+                title: title,
+                identifier: "report.workflow.\(identifier)",
+                selection: binding(keyPath),
+                options: WorkflowResult.allCases,
+                optionLabel: { $0.label }
+            )
         }
     }
 
@@ -245,7 +256,7 @@ struct TestReportView: View {
                 .accessibilityIdentifier("report.targetOS.\(title.lowercased()).label")
             TextField(title, text: targetOSBinding(component))
                 .keyboardType(.numberPad)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(ReportTextFieldStyle())
                 .accessibilityLabel("Target OS \(title.lowercased())")
                 .accessibilityIdentifier("report.targetOS.\(title.lowercased())")
         }
@@ -424,8 +435,11 @@ struct DiagnosticsView: View {
                     .accessibilityIdentifier("diagnostics.share")
                 }
 
-                Button("Clear Diagnostics", role: .destructive) { confirmClear = true }
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                Button(role: .destructive) { confirmClear = true } label: {
+                    Text("Clear Diagnostics")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
                     .accessibilityIdentifier("diagnostics.clear")
             }
             .padding(20)
@@ -503,6 +517,50 @@ private struct ReportFieldRow<Control: View>: View {
             .font(.driftRounded(.subheadline, weight: .medium))
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier(labelIdentifier)
+    }
+}
+
+private struct ReportChoiceMenu<Value: Hashable>: View {
+    let title: String
+    let identifier: String
+    @Binding var selection: Value
+    let options: [Value]
+    let optionLabel: (Value) -> String
+
+    var body: some View {
+        Menu {
+            ForEach(options, id: \.self) { option in
+                Button(optionLabel(option)) { selection = option }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(optionLabel(selection))
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption2.weight(.semibold))
+            }
+            .font(.driftRounded(.body))
+            .foregroundStyle(DriftStyle.textPrimary)
+            .frame(minWidth: 112, minHeight: 44, alignment: .trailing)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("\(title), \(optionLabel(selection))")
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+private struct ReportTextFieldStyle: TextFieldStyle {
+    func _body(configuration: TextField<Self._Label>) -> some View {
+        configuration
+            .font(.driftRounded(.body))
+            .foregroundStyle(DriftStyle.textPrimary)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(DriftStyle.surfacePressed)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(DriftStyle.stroke, lineWidth: 1)
+            )
     }
 }
 

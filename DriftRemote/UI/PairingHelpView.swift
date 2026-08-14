@@ -9,13 +9,7 @@ struct PairingHelpView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Picker("Target", selection: $target) {
-                        ForEach(TargetKind.allCases, id: \.self) { target in
-                            Text(target.label).tag(target)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("pairing.target")
+                    PairingTargetSelector(selection: $target)
 
                     if target == .iphone {
                         Text("First turn on Settings › Accessibility › Touch › AssistiveTouch on the iPhone you want to control.")
@@ -81,6 +75,37 @@ struct PairingHelpView: View {
         }
         .preferredColorScheme(.dark)
         .accessibilityIdentifier("pairing.sheet")
+    }
+}
+
+private struct PairingTargetSelector: View {
+    @Binding var selection: TargetKind
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(TargetKind.allCases, id: \.self) { target in
+                Button {
+                    selection = target
+                } label: {
+                    Text(target.label)
+                        .font(.driftRounded(.subheadline, weight: .semibold))
+                        .foregroundStyle(target == selection ? DriftStyle.background : DriftStyle.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(target == selection ? DriftStyle.textPrimary : Color.clear)
+                        .clipShape(Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("pairing.target.\(target.rawValue)")
+                .accessibilityAddTraits(target == selection ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(DriftStyle.surfacePressed)
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(DriftStyle.stroke, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("pairing.target")
     }
 }
 

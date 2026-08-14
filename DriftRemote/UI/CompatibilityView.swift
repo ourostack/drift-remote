@@ -21,8 +21,11 @@ struct CompatibilityView: View {
                     .foregroundStyle(DriftStyle.textSecondary)
                     .padding(.top, 12)
 
-                Button("Reset Results", role: .destructive) { confirmReset = true }
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                Button(role: .destructive) { confirmReset = true } label: {
+                    Text("Reset Results")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
                     .accessibilityIdentifier("compatibility.reset")
             }
             .padding(20)
