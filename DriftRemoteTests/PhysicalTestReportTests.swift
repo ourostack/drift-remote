@@ -247,6 +247,30 @@ final class PhysicalTestReportTests: XCTestCase {
         )
     }
 
+    func testTargetOSDraftPreservesPartialStructuredInputUntilCompleteOrFullyCleared() {
+        var draft = TargetOSDraft(.unknown)
+        XCTAssertEqual(draft.components, ["", "", ""])
+
+        XCTAssertNil(draft.update(component: 0, value: " 26 "))
+        XCTAssertNil(draft.update(component: 1, value: "4"))
+        XCTAssertEqual(
+            draft.update(component: 2, value: "1"),
+            .version(.init(major: 26, minor: 4, patch: 1))
+        )
+        XCTAssertEqual(draft.components, ["26", "4", "1"])
+
+        XCTAssertNil(draft.update(component: 2, value: "70000"))
+        XCTAssertNil(draft.update(component: 2, value: ""))
+        XCTAssertNil(draft.update(component: 1, value: ""))
+        XCTAssertEqual(draft.update(component: 0, value: ""), .unknown)
+        XCTAssertEqual(draft.components, ["", "", ""])
+
+        XCTAssertEqual(
+            TargetOSDraft(.version(.init(major: 17, minor: 6, patch: 2))).components,
+            ["17", "6", "2"]
+        )
+    }
+
     func testResetRemovesOnlyReportBlob() throws {
         let backend = MemoryPreferenceBackend(storage: [
             PhysicalTestReportStore.storageKey: Data([1]),

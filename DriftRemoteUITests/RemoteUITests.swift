@@ -233,7 +233,10 @@ final class RemoteUITests: XCTestCase {
         XCTAssertEqual(patch.value as? String, "1")
 
         replaceText(in: patch, with: "")
-        XCTAssertEqual(major.value as? String, "")
+        XCTAssertEqual(major.value as? String, "26")
+        XCTAssertEqual(minor.value as? String, "4")
+        replaceText(in: minor, with: "")
+        replaceText(in: major, with: "")
         replaceText(in: major, with: "26")
 
         let videoApp = app.textFields["report.videoApp"]
@@ -244,7 +247,7 @@ final class RemoteUITests: XCTestCase {
         let share = app.buttons["report.share"]
         reveal(share, in: app)
         share.tap()
-        XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 5))
     }
 
     func testMainRemoteKeepsReportControlsOutOfItsHierarchy() {

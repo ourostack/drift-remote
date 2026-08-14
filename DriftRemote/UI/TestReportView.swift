@@ -4,7 +4,14 @@ import UniformTypeIdentifiers
 struct TestReportView: View {
     @ObservedObject var coordinator: RemoteCoordinator
     @Environment(\.dismiss) private var dismiss
-    @State private var confirmReset = false
+    @State private var confirmReset: Bool
+    @State private var targetOSDraft: TargetOSDraft
+
+    init(coordinator: RemoteCoordinator) {
+        self.coordinator = coordinator
+        _confirmReset = State(initialValue: false)
+        _targetOSDraft = State(initialValue: TargetOSDraft(coordinator.physicalReport.targetOS))
+    }
 
     var body: some View {
         ScrollView {
@@ -30,6 +37,9 @@ struct TestReportView: View {
         .confirmationDialog("Reset the test report?", isPresented: $confirmReset, titleVisibility: .visible) {
             Button("Reset Report", role: .destructive) { coordinator.resetPhysicalReport() }
             Button("Keep Report", role: .cancel) {}
+        }
+        .onChange(of: coordinator.physicalReport.targetOS) { _, targetOS in
+            targetOSDraft = TargetOSDraft(targetOS)
         }
     }
 
@@ -179,28 +189,11 @@ struct TestReportView: View {
 
     private func targetOSBinding(_ component: Int) -> Binding<String> {
         Binding(
-            get: {
-                guard case let .version(version) = coordinator.physicalReport.targetOS else { return "" }
-                return String([version.major, version.minor, version.patch][component])
-            },
+            get: { targetOSDraft.components[component] },
             set: { value in
+                guard let targetOS = targetOSDraft.update(component: component, value: value) else { return }
                 var report = coordinator.physicalReport
-                let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmed.isEmpty {
-                    report.targetOS = .unknown
-                } else if let parsed = UInt16(trimmed) {
-                    let prior: NumericOSVersion = if case let .version(version) = report.targetOS {
-                        version
-                    } else {
-                        NumericOSVersion(major: 0, minor: 0, patch: 0)
-                    }
-                    let parts = [prior.major, prior.minor, prior.patch]
-                    report.targetOS = .version(.init(
-                        major: component == 0 ? parsed : parts[0],
-                        minor: component == 1 ? parsed : parts[1],
-                        patch: component == 2 ? parsed : parts[2]
-                    ))
-                }
+                report.targetOS = targetOS
                 coordinator.savePhysicalReport(report)
             }
         )
@@ -213,10 +206,41 @@ struct TestReportView: View {
     }
 }
 
+struct TargetOSDraft: Equatable {
+    private(set) var components: [String]
+
+    init(_ targetOS: TargetOSVersion) {
+        switch targetOS {
+        case .unknown:
+            components = ["", "", ""]
+        case let .version(version):
+            components = [String(version.major), String(version.minor), String(version.patch)]
+        }
+    }
+
+    mutating func update(component: Int, value: String) -> TargetOSVersion? {
+        components[component] = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if components.allSatisfy(\.isEmpty) { return .unknown }
+        guard let major = UInt16(components[0]),
+              let minor = UInt16(components[1]),
+              let patch = UInt16(components[2]) else { return nil }
+        return .version(NumericOSVersion(
+            major: major,
+            minor: minor,
+            patch: patch
+        ))
+    }
+}
+
 struct DiagnosticsView: View {
     @ObservedObject var coordinator: RemoteCoordinator
     @Environment(\.dismiss) private var dismiss
-    @State private var confirmClear = false
+    @State private var confirmClear: Bool
+
+    init(coordinator: RemoteCoordinator) {
+        self.coordinator = coordinator
+        _confirmClear = State(initialValue: false)
+    }
 
     var body: some View {
         ScrollView {
