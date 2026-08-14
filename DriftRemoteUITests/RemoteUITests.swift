@@ -138,6 +138,37 @@ final class RemoteUITests: XCTestCase {
         let app = launch("pairingHelp")
         XCTAssertTrue(app.navigationBars["Connection Help"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.segmentedControls["pairing.target"].exists)
+        XCTAssertTrue(app.buttons["pairing.compatibility"].exists)
+        XCTAssertTrue(app.buttons["pairing.report"].exists)
+    }
+
+    func testReportIsBehindConnectionHelpAndExposesLocalShareResetAndDiagnostics() {
+        let app = launch("pairingHelp")
+        let report = app.buttons["pairing.report"]
+        guard report.waitForExistence(timeout: 2) else {
+            XCTFail("Test Report entry is missing from Connection Help")
+            return
+        }
+        report.tap()
+
+        XCTAssertTrue(app.navigationBars["Test Report"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["report.share"].exists)
+        XCTAssertTrue(app.buttons["report.reset"].exists)
+        XCTAssertTrue(app.buttons["report.targetClass"].exists)
+        XCTAssertTrue(app.buttons["report.association"].exists)
+        XCTAssertTrue(app.textFields["report.videoApp"].exists)
+        XCTAssertTrue(app.textFields["report.adapterTV"].exists)
+        XCTAssertTrue(app.staticTexts["report.userWarning"].exists)
+        XCTAssertTrue(app.staticTexts["report.diagnostics.preview"].exists)
+        XCTAssertFalse(app.textFields["report.diagnostics.freeText"].exists)
+    }
+
+    func testMainRemoteKeepsReportControlsOutOfItsHierarchy() {
+        let app = launch("connected")
+        XCTAssertTrue(app.descendants(matching: .any)["remote.trackpad"].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.buttons["report.share"].exists)
+        XCTAssertFalse(app.buttons["report.reset"].exists)
+        XCTAssertFalse(app.staticTexts["report.diagnostics.preview"].exists)
     }
 
     func testCompatibilityHasIndependentHomeAndDragRows() {

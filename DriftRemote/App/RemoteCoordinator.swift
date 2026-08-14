@@ -30,6 +30,7 @@ final class RemoteCoordinator: ObservableObject {
     @Published private(set) var session: RemoteSession
     @Published private(set) var interactionEpoch: UInt64 = 0
     @Published private(set) var compatibility: [CompatibilityCheck: CompatibilityResult]
+    @Published private(set) var physicalReport: PhysicalTestReportV1
     @Published var selectedTarget: TargetKind {
         didSet { preferences.selectedTarget = selectedTarget }
     }
@@ -39,6 +40,7 @@ final class RemoteCoordinator: ObservableObject {
     private let peripheralFactory: @MainActor () -> any HIDPeripheralControlling
     private let haptic: (RemoteHapticEvent) -> Void
     private let idleTimerOwner: IdleTimerPolicyOwner
+    private let physicalReportStore: PhysicalTestReportStore
     private var lookupTask: Task<Void, Never>?
     private var pointerEngine = PointerEngine()
     private var dragActive = false
@@ -52,12 +54,15 @@ final class RemoteCoordinator: ObservableObject {
         fixtureName: String? = RemoteCoordinator.launchFixture,
         peripheralFactory: @escaping @MainActor () -> any HIDPeripheralControlling = { HIDPeripheralController() },
         haptic: ((RemoteHapticEvent) -> Void)? = nil,
-        idleTimerOwner: IdleTimerPolicyOwner = IdleTimerPolicyOwner()
+        idleTimerOwner: IdleTimerPolicyOwner = IdleTimerPolicyOwner(),
+        physicalReportStore: PhysicalTestReportStore = PhysicalTestReportStore()
     ) {
         self.preferences = preferences
         self.peripheralFactory = peripheralFactory
         self.haptic = haptic ?? Haptics.play
         self.idleTimerOwner = idleTimerOwner
+        self.physicalReportStore = physicalReportStore
+        self.physicalReport = physicalReportStore.load()
         self.selectedTarget = Self.launchTarget ?? preferences.selectedTarget
         self.compatibility = preferences.compatibility
 
@@ -195,6 +200,12 @@ final class RemoteCoordinator: ObservableObject {
         guard !fixtureMode else { return }
         preferences.resetCompatibility()
     }
+
+    func savePhysicalReport(_ report: PhysicalTestReportV1) {}
+
+    func resetPhysicalReport() {}
+
+    func localTestReportBundle() -> LocalTestReportBundle? { nil }
 
     #if DEBUG
     func advanceInteractionEpochForTesting() {

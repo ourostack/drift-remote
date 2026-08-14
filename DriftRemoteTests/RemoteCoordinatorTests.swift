@@ -236,6 +236,43 @@ final class RemoteCoordinatorTests: XCTestCase {
         coordinator.perform(.click)
     }
 
+    func testPhysicalReportSaveResetAndExactShareBundleUseCanonicalState() throws {
+        let backend = MemoryPreferenceBackend(storage: ["drift.onboardingCompleted": true])
+        let store = PhysicalTestReportStore(
+            backend: backend,
+            controllerContext: {
+                .init(controllerClass: .iphone, controllerOS: .init(major: 26, minor: 4, patch: 1))
+            }
+        )
+        let fake = FakePeripheralController()
+        let coordinator = RemoteCoordinator(
+            preferences: DriftPreferences(backend: backend),
+            fixtureName: nil,
+            peripheralFactory: { fake },
+            haptic: { _ in },
+            physicalReportStore: store
+        )
+        var report = coordinator.physicalReport
+        report.targetClass = .ipad
+        report.association = .returning
+        report.videoApp = "Safari"
+
+        coordinator.savePhysicalReport(report)
+        XCTAssertEqual(coordinator.physicalReport.targetClass, .ipad)
+        XCTAssertNotNil(backend.storage[PhysicalTestReportStore.storageKey])
+
+        coordinator.scenePhaseChanged(.active)
+        fake.emitConnected(capabilities: RemoteCapability.allCases, connectionEpoch: 7)
+        let bundle = try XCTUnwrap(coordinator.localTestReportBundle())
+        XCTAssertEqual(bundle.userProvidedObservations.physical.targetClass, .ipad)
+        XCTAssertEqual(bundle.automaticDiagnostics.snapshot.connectionEpoch, 7)
+        XCTAssertEqual(try bundle.shareItem(format: .json).data, try bundle.jsonData())
+
+        coordinator.resetPhysicalReport()
+        XCTAssertEqual(coordinator.physicalReport.targetClass, .unknown)
+        XCTAssertNil(backend.storage[PhysicalTestReportStore.storageKey])
+    }
+
     private func makeCoordinator(
         fake: FakePeripheralController,
         activate: Bool = true,
