@@ -473,4 +473,114 @@ final class AutomaticDiagnosticReportTests: XCTestCase {
             LocalReportShareItem(filename: "Drift-Remote-Test-Report.txt", data: expectedTextData)
         )
     }
+
+    func testDiagnosticAccessibilitySummaryDescribesReadyConnectedInputWithoutRawJSON() {
+        let report = AutomaticDiagnosticReportV1(
+            appVersion: "1.0",
+            buildNumber: "3",
+            controllerClass: .iphone,
+            controllerOS: .init(major: 26, minor: 4, patch: 1),
+            snapshot: .testSnapshot(
+                hasActiveCentral: true,
+                activeSubscribedRoles: [.reportMouse],
+                capabilities: [.pointer],
+                acceptsUserInput: true
+            ),
+            history: []
+        )
+
+        XCTAssertEqual(
+            report.accessibilitySummary,
+            "Bluetooth on. Remote service ready. Target connected. Input available. No recent diagnostic events."
+        )
+        XCTAssertFalse(report.accessibilitySummary.contains("{"))
+        XCTAssertFalse(report.accessibilitySummary.contains("schemaVersion"))
+    }
+
+    func testDiagnosticAccessibilitySummaryMapsEveryBluetoothAndServiceState() {
+        let managerExpectations: [(HIDManagerState, String)] = [
+            (.unknown, "Bluetooth status unknown."),
+            (.resetting, "Bluetooth restarting."),
+            (.unsupported, "Bluetooth unsupported."),
+            (.unauthorized, "Bluetooth access not allowed."),
+            (.poweredOff, "Bluetooth off."),
+            (.poweredOn, "Bluetooth on.")
+        ]
+        for (managerState, expected) in managerExpectations {
+            XCTAssertTrue(
+                diagnosticReport(managerState: managerState).accessibilitySummary.hasPrefix(expected),
+                "Missing spoken mapping for \(managerState)"
+            )
+        }
+
+        let phaseExpectations: [(HIDDatabasePhase, String)] = [
+            (.absent, "Remote service not installed."),
+            (.installing, "Remote service setting up."),
+            (.ready, "Remote service ready."),
+            (.rejected, "Remote service unavailable.")
+        ]
+        for (databasePhase, expected) in phaseExpectations {
+            XCTAssertTrue(
+                diagnosticReport(databasePhase: databasePhase).accessibilitySummary.contains(expected),
+                "Missing spoken mapping for \(databasePhase)"
+            )
+        }
+    }
+
+    func testDiagnosticAccessibilitySummaryDescribesPausedTargetAndPluralizedHistory() {
+        let oneEvent = diagnosticEntry(sequence: 1)
+        let twoEvents = [oneEvent, diagnosticEntry(sequence: 2)]
+
+        XCTAssertTrue(diagnosticReport(history: [oneEvent]).accessibilitySummary.hasSuffix("1 recent diagnostic event."))
+        XCTAssertEqual(
+            diagnosticReport(
+                targetControl: .suspended,
+                hasActiveCentral: true,
+                acceptsUserInput: false,
+                history: twoEvents
+            ).accessibilitySummary,
+            "Bluetooth on. Remote service ready. Target connected but paused. Input unavailable. 2 recent diagnostic events."
+        )
+        XCTAssertTrue(diagnosticReport().accessibilitySummary.contains("No target connected."))
+    }
+
+    private func diagnosticReport(
+        managerState: HIDManagerState = .poweredOn,
+        databasePhase: HIDDatabasePhase = .ready,
+        targetControl: HIDTargetControl = .active,
+        hasActiveCentral: Bool = false,
+        acceptsUserInput: Bool = false,
+        history: [HIDDiagnosticEntry] = []
+    ) -> AutomaticDiagnosticReportV1 {
+        AutomaticDiagnosticReportV1(
+            appVersion: "1.0",
+            buildNumber: "3",
+            controllerClass: .iphone,
+            controllerOS: .init(major: 26, minor: 4, patch: 1),
+            snapshot: .testSnapshot(
+                managerState: managerState,
+                databasePhase: databasePhase,
+                targetControl: targetControl,
+                hasActiveCentral: hasActiveCentral,
+                acceptsUserInput: acceptsUserInput
+            ),
+            history: history
+        )
+    }
+
+    private func diagnosticEntry(sequence: UInt64) -> HIDDiagnosticEntry {
+        HIDDiagnosticEntry(
+            sequence: sequence,
+            elapsedDeciseconds: UInt32(sequence),
+            connectionEpoch: 1,
+            databaseGeneration: 1,
+            label: .managerChanged,
+            role: nil,
+            managerState: .poweredOn,
+            protocolMode: nil,
+            semantic: nil,
+            isActive: nil,
+            count: nil
+        )
+    }
 }
