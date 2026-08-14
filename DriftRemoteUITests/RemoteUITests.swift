@@ -283,6 +283,13 @@ final class RemoteUITests: XCTestCase {
         replaceText(in: videoApp, with: "Safari")
         XCTAssertTrue(waitForValue("Safari", in: videoApp))
 
+        let sharePreview = app.descendants(matching: .any)["report.share.preview"]
+        XCTAssertTrue(sharePreview.waitForExistence(timeout: 2))
+        let shareBytes = sharePreview.value as? String
+        XCTAssertTrue(shareBytes?.contains(#""targetOS":{"kind":"unknown"}"#) == true)
+        XCTAssertFalse(shareBytes?.contains(#""targetOS":{"kind":"version""#) == true)
+        XCTAssertTrue(shareBytes?.contains(#""videoApp":"Safari""#) == true)
+
         let share = app.buttons["report.share"]
         reveal(share, in: app)
         share.tap()
@@ -325,6 +332,26 @@ final class RemoteUITests: XCTestCase {
         reveal(persistedVideoApp, in: app)
         XCTAssertEqual(persistedVideoApp.value as? String, "Apple TV")
         XCTAssertEqual(persistedAdapter.value as? String, "USB-C adapter")
+    }
+
+    func testBackgroundingPersistsVoluntaryNoteBeforeTermination() {
+        var app = launch("testReport")
+        XCTAssertTrue(app.navigationBars["Test Report"].waitForExistence(timeout: 2))
+        resetReport(in: app)
+        let videoApp = app.textFields["report.videoApp"]
+        reveal(videoApp, in: app)
+        replaceText(in: videoApp, with: "Apple TV")
+        XCTAssertTrue(waitForValue("Apple TV", in: videoApp))
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
+
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 2))
+        app.terminate()
+
+        app = launch("testReport")
+        let persistedVideoApp = app.textFields["report.videoApp"]
+        reveal(persistedVideoApp, in: app)
+        XCTAssertEqual(persistedVideoApp.value as? String, "Apple TV")
     }
 
     func testMainRemoteKeepsReportControlsOutOfItsHierarchy() {
