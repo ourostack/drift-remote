@@ -249,6 +249,16 @@ final class RemoteUITests: XCTestCase {
     func testReportFieldsPersistStructuredEditsAndInvokeLocalShareExporter() {
         let app = launch("testReport")
         XCTAssertTrue(app.navigationBars["Test Report"].waitForExistence(timeout: 2))
+        resetReport(in: app)
+
+        let targetClass = app.buttons["report.targetClass"]
+        revealAbove(targetClass, in: app)
+        targetClass.tap()
+        let ipadTarget = app.buttons["iPad"]
+        XCTAssertTrue(ipadTarget.waitForExistence(timeout: 2))
+        ipadTarget.tap()
+        XCTAssertEqual(targetClass.label, "Target, iPad")
+
         let major = app.textFields["report.targetOS.major"]
         let minor = app.textFields["report.targetOS.minor"]
         let patch = app.textFields["report.targetOS.patch"]
