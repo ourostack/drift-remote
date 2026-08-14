@@ -79,6 +79,13 @@ final class VisualSnapshotTests: XCTestCase {
         XCTAssertNotNil(diagnosticsRenderer.uiImage)
     }
 
+    func testReportFieldsStackOnlyAtAccessibilitySizes() {
+        XCTAssertTrue(TestReportLayout.stacksFields(for: .accessibility1))
+        XCTAssertTrue(TestReportLayout.stacksFields(for: .accessibility5))
+        XCTAssertFalse(TestReportLayout.stacksFields(for: .large))
+        XCTAssertFalse(TestReportLayout.stacksFields(for: .xxxLarge))
+    }
+
     func testReportErrorStateRenders() {
         let backend = MemoryPreferenceBackend()
         let store = PhysicalTestReportStore(

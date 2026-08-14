@@ -233,6 +233,47 @@ final class RemoteUITests: XCTestCase {
         XCTAssertFalse(app.textFields["report.diagnostics.freeText"].exists)
     }
 
+    func testReportKeepsEveryQuestionVisiblyLabeledInOrder() {
+        let app = launch("testReport")
+        XCTAssertTrue(app.navigationBars["Test Report"].waitForExistence(timeout: 2))
+
+        let targetLabels = [
+            ("report.targetClass.label", "Target"),
+            ("report.association.label", "Association"),
+            ("report.accountCorrelation.label", "Apple Account observation"),
+            ("report.targetOS.label", "Target OS")
+        ]
+        let workflowLabels = [
+            ("report.workflow.connect.label", "Connect"),
+            ("report.workflow.reconnect.label", "Reconnect"),
+            ("report.workflow.interruptionRecovery.label", "Interruption recovery"),
+            ("report.workflow.videoLaunch.label", "Launch video"),
+            ("report.workflow.playback.label", "Playback"),
+            ("report.workflow.sleepWake.label", "Sleep and wake")
+        ]
+        let componentLabels = [
+            ("report.targetOS.major.label", "Major"),
+            ("report.targetOS.minor.label", "Minor"),
+            ("report.targetOS.patch.label", "Patch")
+        ]
+
+        for (identifier, title) in targetLabels + workflowLabels + componentLabels {
+            let label = app.staticTexts[identifier]
+            XCTAssertTrue(label.exists, "Missing persistent visible label \(identifier)")
+            XCTAssertEqual(label.label, title)
+        }
+
+        for labels in [targetLabels, workflowLabels] {
+            for pair in zip(labels, labels.dropFirst()) {
+                XCTAssertLessThan(
+                    app.staticTexts[pair.0.0].frame.midY,
+                    app.staticTexts[pair.1.0].frame.midY,
+                    "Visible report questions are out of order"
+                )
+            }
+        }
+    }
+
     func testDiagnosticsIsSeparateReadOnlyLocalShareAndClearSurface() {
         let app = launch("pairingHelp")
         let diagnostics = app.buttons["pairing.diagnostics"]
