@@ -254,6 +254,22 @@ final class RemoteUITests: XCTestCase {
         }
     }
 
+    func testPairingTargetSelectorHasAStableHumanNameAndSelectedChoiceSemantics() {
+        let app = launch("pairingHelp", extraArguments: ["-drift-target", "ipad"])
+        XCTAssertTrue(app.navigationBars["Connection Help"].waitForExistence(timeout: 2))
+
+        let selector = app.descendants(matching: .any)["pairing.target"]
+        XCTAssertTrue(selector.waitForExistence(timeout: 2))
+        XCTAssertEqual(selector.label, "Target device")
+
+        let ipad = app.buttons["pairing.target.ipad"]
+        let iphone = app.buttons["pairing.target.iphone"]
+        XCTAssertEqual(ipad.label, "iPad")
+        XCTAssertEqual(iphone.label, "iPhone")
+        XCTAssertTrue(ipad.isSelected)
+        XCTAssertFalse(iphone.isSelected)
+    }
+
     func testCompatibilityActivationFramesMeetMinimumSize() {
         let app = launch("compatibilityMixed")
         XCTAssertTrue(app.navigationBars["What Works"].waitForExistence(timeout: 2))
@@ -408,6 +424,48 @@ final class RemoteUITests: XCTestCase {
         XCTAssertTrue(app.buttons["diagnostics.share"].exists)
         XCTAssertTrue(app.buttons["diagnostics.clear"].exists)
         XCTAssertFalse(app.textFields["diagnostics.freeText"].exists)
+    }
+
+    func testOptionalContextKeepsStableNamesAfterValuesAreEntered() {
+        let app = launch("testReport")
+        XCTAssertTrue(app.navigationBars["Test Report"].waitForExistence(timeout: 2))
+        resetReport(in: app)
+
+        let videoApp = app.textFields["report.videoApp"]
+        reveal(videoApp, in: app)
+        replaceText(in: videoApp, with: "Apple TV")
+        XCTAssertTrue(waitForValue("Apple TV", in: videoApp))
+        XCTAssertEqual(videoApp.label, "Video app")
+
+        let adapter = app.textFields["report.adapterTV"]
+        reveal(adapter, in: app)
+        replaceText(in: adapter, with: "USB-C adapter")
+        XCTAssertTrue(waitForValue("USB-C adapter", in: adapter))
+        XCTAssertEqual(adapter.label, "Adapter or TV")
+    }
+
+    func testDebugInputTraceHasAStableHumanNameAndMeaningfulValue() {
+        let app = launch("connected", extraArguments: ["-drift-inject-two-touch-scroll"])
+        let trace = app.descendants(matching: .any)["remote.trackpad.trace"]
+
+        XCTAssertTrue(trace.waitForExistence(timeout: 2))
+        XCTAssertEqual(trace.label, "Input trace")
+        XCTAssertTrue((trace.value as? String)?.contains("scroll") == true)
+    }
+
+    func testDiagnosticsPreviewSpeaksHumanSummaryInsteadOfRawJSON() {
+        let app = launch("diagnostics")
+        XCTAssertTrue(app.navigationBars["Diagnostics"].waitForExistence(timeout: 2))
+        let preview = app.staticTexts["diagnostics.preview"]
+
+        XCTAssertTrue(preview.waitForExistence(timeout: 2))
+        XCTAssertEqual(preview.label, "Diagnostic summary")
+        XCTAssertEqual(
+            preview.value as? String,
+            "Bluetooth on. Remote service ready. Target connected. Input available. No recent diagnostic events."
+        )
+        XCTAssertFalse(preview.label.contains("schemaVersion"))
+        XCTAssertFalse((preview.value as? String)?.contains("schemaVersion") == true)
     }
 
     func testDirectSupportFixturesOpenTheirProductionSheets() {
