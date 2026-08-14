@@ -4,10 +4,12 @@ import UniformTypeIdentifiers
 struct TestReportView: View {
     @ObservedObject var coordinator: RemoteCoordinator
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var confirmReset: Bool
     @State private var targetOSDraft: TargetOSDraft
     @State private var videoAppDraft: String
     @State private var adapterTVDraft: String
+    @State private var notePersistenceGeneration: UInt = 0
     @FocusState private var focusedNote: ReportNoteField?
 
     init(coordinator: RemoteCoordinator) {
@@ -48,9 +50,23 @@ struct TestReportView: View {
             targetOSDraft = TargetOSDraft(targetOS)
         }
         .onChange(of: focusedNote) { previous, current in
-            if previous != nil, current != nil, previous != current { persistNoteDrafts() }
+            guard previous != nil, previous != current else { return }
+            if current == nil {
+                scheduleNotePersistence()
+            } else {
+                notePersistenceGeneration &+= 1
+                persistNoteDrafts()
+            }
         }
-        .onDisappear { persistNoteDrafts() }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase != .active else { return }
+            notePersistenceGeneration &+= 1
+            persistNoteDrafts()
+        }
+        .onDisappear {
+            notePersistenceGeneration &+= 1
+            persistNoteDrafts()
+        }
     }
 
     private var controllerSection: some View {
@@ -142,10 +158,11 @@ struct TestReportView: View {
     }
 
     private var actions: some View {
-        VStack(spacing: 10) {
-            if let transferItem {
+        let currentTransferItem = transferItem
+        return VStack(spacing: 10) {
+            if let currentTransferItem {
                 ShareLink(
-                    item: transferItem,
+                    item: currentTransferItem,
                     preview: SharePreview("Drift Remote Test Report", image: Image(systemName: "doc.text"))
                 ) {
                     Label("Share Test Report", systemImage: "square.and.arrow.up")
@@ -168,6 +185,9 @@ struct TestReportView: View {
                     .foregroundStyle(DriftStyle.error)
                     .accessibilityIdentifier("report.error")
             }
+        }
+        .overlay(alignment: .topLeading) {
+            debugSharePreview(currentTransferItem)
         }
     }
 
@@ -222,6 +242,7 @@ struct TestReportView: View {
 
     private func persistNoteDrafts() {
         var report = coordinator.physicalReport
+        guard report.videoApp != videoAppDraft || report.adapterTV != adapterTVDraft else { return }
         report.videoApp = videoAppDraft
         report.adapterTV = adapterTVDraft
         coordinator.savePhysicalReport(report)
@@ -230,7 +251,17 @@ struct TestReportView: View {
         adapterTVDraft = coordinator.physicalReport.adapterTV
     }
 
+    private func scheduleNotePersistence() {
+        let generation = notePersistenceGeneration
+        Task { @MainActor in
+            await Task.yield()
+            guard notePersistenceGeneration == generation else { return }
+            persistNoteDrafts()
+        }
+    }
+
     private func resetReport() {
+        notePersistenceGeneration &+= 1
         coordinator.resetPhysicalReport()
         targetOSDraft = TargetOSDraft(coordinator.physicalReport.targetOS)
         videoAppDraft = coordinator.physicalReport.videoApp
@@ -239,6 +270,7 @@ struct TestReportView: View {
 
     private var transferItem: LocalReportTransferItem? {
         var report = coordinator.physicalReport
+        report.targetOS = targetOSDraft.valueForExport
         report.videoApp = videoAppDraft
         report.adapterTV = adapterTVDraft
         let bundle = LocalTestReportBundle(
@@ -249,6 +281,20 @@ struct TestReportView: View {
         guard let item = try? bundle.shareItem(format: .json) else { return nil }
         return LocalReportTransferItem(item: item)
     }
+
+    @ViewBuilder private func debugSharePreview(_ transferItem: LocalReportTransferItem?) -> some View {
+        #if DEBUG
+        if let transferItem {
+            Color.clear
+                .frame(width: 1, height: 1)
+                .accessibilityElement()
+                .accessibilityIdentifier("report.share.preview")
+                .accessibilityValue(String(decoding: transferItem.item.data, as: UTF8.self))
+        }
+        #else
+        EmptyView()
+        #endif
+    }
 }
 
 private enum ReportNoteField: Hashable {
@@ -258,6 +304,8 @@ private enum ReportNoteField: Hashable {
 
 struct TargetOSDraft: Equatable {
     private(set) var components: [String]
+
+    var valueForExport: TargetOSVersion { resolvedValue ?? .unknown }
 
     init(_ targetOS: TargetOSVersion) {
         switch targetOS {
@@ -270,6 +318,10 @@ struct TargetOSDraft: Equatable {
 
     mutating func update(component: Int, value: String) -> TargetOSVersion? {
         components[component] = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return resolvedValue
+    }
+
+    private var resolvedValue: TargetOSVersion? {
         if components.allSatisfy(\.isEmpty) { return .unknown }
         guard let major = UInt16(components[0]),
               let minor = UInt16(components[1]),

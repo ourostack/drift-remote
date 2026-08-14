@@ -345,7 +345,8 @@ final class RemoteUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.exists)
 
         XCUIDevice.shared.press(.home)
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 2))
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCTAssertTrue(springboard.wait(for: .runningForeground, timeout: 2))
         app.terminate()
 
         app = launch("testReport")
