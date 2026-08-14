@@ -479,7 +479,7 @@ final class RemoteUITests: XCTestCase {
 
         resetReport(in: app)
 
-        XCTAssertEqual(major.value as? String, major.placeholderValue)
+        XCTAssertTrue(waitForValue(major.placeholderValue ?? "", in: major))
     }
 
     func testVoluntaryMultiwordNotesPreserveSpacesAcrossPersistenceBoundary() {
