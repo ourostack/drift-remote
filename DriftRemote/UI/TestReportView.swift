@@ -30,6 +30,7 @@ struct TestReportView: View {
             }
             .padding(20)
         }
+        .scrollDismissesKeyboard(.immediately)
         .background(DriftStyle.background)
         .foregroundStyle(DriftStyle.textPrimary)
         .navigationTitle("Test Report")

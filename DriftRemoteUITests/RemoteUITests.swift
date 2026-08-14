@@ -11,7 +11,15 @@ final class RemoteUITests: XCTestCase {
 
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<8 where !element.isHittable {
-            app.swipeUp()
+            let scrollView = app.scrollViews.firstMatch
+            scrollView.exists ? scrollView.swipeUp() : app.swipeUp()
+        }
+    }
+
+    private func revealAbove(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<8 where !element.isHittable {
+            let scrollView = app.scrollViews.firstMatch
+            scrollView.exists ? scrollView.swipeDown() : app.swipeDown()
         }
     }
 
@@ -25,11 +33,24 @@ final class RemoteUITests: XCTestCase {
         if !text.isEmpty { element.typeText(text) }
     }
 
+    private func waitForValue(_ expectedValue: String, in element: XCUIElement, timeout: TimeInterval = 2) -> Bool {
+        let expectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", expectedValue),
+            object: element
+        )
+        return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
+    }
+
     private func resetReport(in app: XCUIApplication) {
         let reset = app.buttons["report.reset"]
         reveal(reset, in: app)
         reset.tap()
-        app.buttons["Reset Report"].tap()
+        let confirmation = app.buttons["Reset Report"]
+        guard confirmation.waitForExistence(timeout: 2) else {
+            XCTFail("Reset confirmation did not appear")
+            return
+        }
+        confirmation.tap()
     }
 
     func testConnectedRemoteHasTrackpadAndControls() {
@@ -250,7 +271,7 @@ final class RemoteUITests: XCTestCase {
         let videoApp = app.textFields["report.videoApp"]
         reveal(videoApp, in: app)
         replaceText(in: videoApp, with: "Safari")
-        XCTAssertEqual(videoApp.value as? String, "Safari")
+        XCTAssertTrue(waitForValue("Safari", in: videoApp))
 
         let share = app.buttons["report.share"]
         reveal(share, in: app)
@@ -262,8 +283,8 @@ final class RemoteUITests: XCTestCase {
         let app = launch("testReport")
         XCTAssertTrue(app.navigationBars["Test Report"].waitForExistence(timeout: 2))
         resetReport(in: app)
-        for _ in 0..<8 { app.swipeDown() }
         let major = app.textFields["report.targetOS.major"]
+        revealAbove(major, in: app)
         XCTAssertTrue(major.waitForExistence(timeout: 2))
         replaceText(in: major, with: "26")
         XCTAssertEqual(major.value as? String, "26")
