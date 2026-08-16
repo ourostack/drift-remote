@@ -150,6 +150,8 @@ private struct QueuedReport {
         case battery
 
         var isCoalescibleMotion: Bool { self == .motion || self == .dragMotion }
+        var isReservedRelease: Bool { self == .dragRelease || self == .takeoverRelease }
+        var isSafetyBarrier: Bool { self == .requiredNeutral || isReservedRelease }
 
         var diagnostic: HIDDiagnosticSemantic {
             switch self {
@@ -187,6 +189,12 @@ private struct PendingTakeover {
 private struct PendingActionNeutral {
     let data: Data
     let target: ReportTarget
+}
+
+private enum HIDQueueCapacity {
+    static let ordinary = 56
+    static let ordinaryWhileHolding = 55
+    static let maximum = 57
 }
 
 private struct HIDReadinessPayload: Equatable {
@@ -491,12 +499,22 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         guard var origin = dragOrigin, !origin.releasePending else { return false }
         origin.releasePending = true
         dragOrigin = origin
-        return enqueueOrSend(
+        let admitted = enqueueOrSend(
             baseline(for: origin.target.role),
             target: origin.target,
             neutral: nil,
             semantic: .dragRelease
         )
+        if !admitted,
+           var current = dragOrigin,
+           current.releasePending,
+           current.target.centralID == origin.target.centralID,
+           current.target.role == origin.target.role,
+           current.target.stamp == origin.target.stamp {
+            current.releasePending = false
+            dragOrigin = current
+        }
+        return admitted
     }
 
     var pendingReportCount: Int { queue.count }
@@ -1197,8 +1215,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
             neutral: nil,
             semantic: .takeoverRelease
         )
-        queue.insert(release, at: 0)
-        drain()
+        _ = enqueueReservedRelease(release, prioritizing: true)
     }
 
     private func finalizeTakeover() {
@@ -1288,11 +1305,16 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
             drain()
             return true
         }
-        let normalCapacity = dragOrigin == nil && !reservingRelease ? 56 : 55
-        if reservingRelease, queue.count >= 55 { return false }
-        if semantic == .dragRelease || semantic == .takeoverRelease {
-            guard queue.count < 57 else { return false }
-        } else if queue.count >= normalCapacity {
+        let report = makeQueuedReport(data: data, target: target, neutral: neutral, semantic: semantic)
+        if semantic.isReservedRelease {
+            return enqueueReservedRelease(report, prioritizing: semantic == .takeoverRelease)
+        }
+
+        let normalCapacity = dragOrigin == nil && !reservingRelease
+            ? HIDQueueCapacity.ordinary
+            : HIDQueueCapacity.ordinaryWhileHolding
+        if reservingRelease, queue.count >= HIDQueueCapacity.ordinaryWhileHolding { return false }
+        if queue.count >= normalCapacity {
             if semantic.isCoalescibleMotion,
                let oldestMotion = queue.firstIndex(where: { $0.semantic.isCoalescibleMotion }) {
                 queue.remove(at: oldestMotion)
@@ -1303,9 +1325,56 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
             guard queue.count < normalCapacity else { return false }
         }
 
-        queue.append(makeQueuedReport(data: data, target: target, neutral: neutral, semantic: semantic))
+        queue.append(report)
         drain()
         return true
+    }
+
+    private func enqueueReservedRelease(_ report: QueuedReport, prioritizing: Bool) -> Bool {
+        precondition(report.semantic.isReservedRelease)
+        if let existingIndex = queue.firstIndex(where: {
+            $0.semantic.isReservedRelease &&
+                $0.target.centralID == report.target.centralID &&
+                $0.target.role == report.target.role &&
+                $0.target.stamp == report.target.stamp
+        }) {
+            if prioritizing, queue[existingIndex].semantic != .takeoverRelease {
+                queue.remove(at: existingIndex)
+                queue.insert(report, at: 0)
+            }
+            drain()
+            return true
+        }
+
+        guard reserveSafetySlot(for: report) else { return false }
+        if prioritizing {
+            queue.insert(report, at: 0)
+        } else {
+            queue.append(report)
+        }
+        drain()
+        return true
+    }
+
+    private func reserveSafetySlot(for report: QueuedReport) -> Bool {
+        guard queue.count >= HIDQueueCapacity.maximum else { return true }
+        guard let disposable = queue.lastIndex(where: { !$0.semantic.isSafetyBarrier }) else {
+            appendJournal(
+                .queueBackpressured,
+                role: report.target.role.publicRole,
+                semantic: report.semantic.diagnostic,
+                count: queue.count
+            )
+            return false
+        }
+        let dropped = queue.remove(at: disposable)
+        appendJournal(
+            .queueBackpressured,
+            role: dropped.target.role.publicRole,
+            semantic: dropped.semantic.diagnostic,
+            count: queue.count
+        )
+        return queue.count < HIDQueueCapacity.maximum
     }
 
     private func coalesceAdjacentScroll(_ data: Data, target: ReportTarget) -> Bool {
@@ -1431,8 +1500,15 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
             pendingActionNeutral = nil
             resumeDeferredTransitionAfterActionNeutral()
         } else {
+            let report = makeQueuedReport(
+                data: data,
+                target: target,
+                neutral: nil,
+                semantic: .requiredNeutral
+            )
+            guard reserveSafetySlot(for: report) else { return }
             actionBarrier = nil
-            queue.insert(makeQueuedReport(data: data, target: target, neutral: nil, semantic: .requiredNeutral), at: 0)
+            queue.insert(report, at: 0)
         }
     }
 
@@ -1493,7 +1569,9 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         let data = logicalValues[.battery] ?? Data([batteryMonitor.current])
         if manager.notify(data, characteristic: characteristic, centralID: centralID, central: target.central) {
             if stampIsCurrent(target.stamp, centralID: centralID, role: .battery) { logicalValues[.battery] = data }
-        } else if queue.count < 56 {
+        } else if queue.count < (dragOrigin == nil
+            ? HIDQueueCapacity.ordinary
+            : HIDQueueCapacity.ordinaryWhileHolding) {
             queue.append(makeQueuedReport(data: data, target: target, neutral: nil, semantic: .battery))
         }
     }
