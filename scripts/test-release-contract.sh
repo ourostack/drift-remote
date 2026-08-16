@@ -85,7 +85,13 @@ grep -Fq 'Device Information Service or a PnP ID' "$repo_root/docs/distribution-
 [[ "$(grep -c '`human-auth-blocked`' "$repo_root/docs/distribution-feasibility.md")" == "3" ]]
 grep -Fq 'one successful build 3 upload' "$repo_root/docs/distribution-feasibility.md"
 grep -Fq 'retry only after authoritative rejection and a fresh empty inventory' "$repo_root/docs/distribution-feasibility.md"
-grep -Fq 'Roadmap progress: Units 0–4h.5 are complete' "$repo_root/AUTOPILOT-STATE.md"
+if rg -n 'Unit 5 release alignment is active|Run Unit 5c full exact-head candidate verification' "$repo_root/AUTOPILOT-STATE.md"; then
+  print -u2 "Stale Unit 5 recovery state found"
+  exit 1
+fi
+grep -Fq 'Reviewed boundary: exact candidate `2f4d6305e456552fe8e6115f5df995a5c3420557` / tree `5286430b3a74ea17c8ff2d6daaba619816534599` received no BLOCKER, four MAJOR, and two MINOR findings in Unit 6a.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Remediation: Units 6b.1, 6b.2, 6b.4, 6b.5, and 6b.6 are complete; Unit 6b.3 final-source-bound coverage is next.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'No PR is open, no physical success is claimed, and Build 3 upload remains fail-closed.' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'Build 3 upload remains fail-closed' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'all three private guidance routes remain `human-auth-blocked`' "$repo_root/AUTOPILOT-STATE.md"
 if rg -n 'Gate: Unit 0a|before Unit 1a|Build 2 validates|Build 2 fixes' "$repo_root/AUTOPILOT-STATE.md" "$repo_root/README.md" "$manifest"; then
