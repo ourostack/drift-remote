@@ -191,10 +191,16 @@ private struct PendingActionNeutral {
     let target: ReportTarget
 }
 
-private enum HIDQueueCapacity {
-    static let ordinary = 56
-    static let ordinaryWhileHolding = 55
-    static let maximum = 57
+struct HIDQueueCapacity: Equatable {
+    let ordinary: Int
+    let ordinaryWhileHolding: Int
+    let maximum: Int
+
+    static let production = HIDQueueCapacity(
+        ordinary: 56,
+        ordinaryWhileHolding: 55,
+        maximum: 57
+    )
 }
 
 private struct HIDReadinessPayload: Equatable {
@@ -240,6 +246,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     private var manager: (any PeripheralManaging)?
     private let managerFactory: @MainActor (CBPeripheralManagerDelegate) -> any PeripheralManaging
     private let monotonicNow: @MainActor () -> TimeInterval
+    private let queueCapacity: HIDQueueCapacity
     private let actionNeutralScheduler: @MainActor (@escaping @MainActor () -> Void) -> Void
     private let batteryMonitor = DeviceBatteryMonitor()
 
@@ -300,6 +307,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
             )
         },
         monotonicNow: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        queueCapacity: HIDQueueCapacity = .production,
         actionNeutralScheduler: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void = { action in
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(32))
@@ -309,6 +317,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     ) {
         self.managerFactory = managerFactory
         self.monotonicNow = monotonicNow
+        self.queueCapacity = queueCapacity
         self.actionNeutralScheduler = actionNeutralScheduler
         super.init()
         seedLogicalValues()
@@ -1311,9 +1320,9 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         }
 
         let normalCapacity = dragOrigin == nil && !reservingRelease
-            ? HIDQueueCapacity.ordinary
-            : HIDQueueCapacity.ordinaryWhileHolding
-        if reservingRelease, queue.count >= HIDQueueCapacity.ordinaryWhileHolding { return false }
+            ? queueCapacity.ordinary
+            : queueCapacity.ordinaryWhileHolding
+        if reservingRelease, queue.count >= queueCapacity.ordinaryWhileHolding { return false }
         if queue.count >= normalCapacity {
             if semantic.isCoalescibleMotion,
                let oldestMotion = queue.firstIndex(where: { $0.semantic.isCoalescibleMotion }) {
@@ -1357,7 +1366,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     private func reserveSafetySlot(for report: QueuedReport) -> Bool {
-        guard queue.count >= HIDQueueCapacity.maximum else { return true }
+        guard queue.count >= queueCapacity.maximum else { return true }
         guard let disposable = queue.lastIndex(where: { !$0.semantic.isSafetyBarrier }) else {
             appendJournal(
                 .queueBackpressured,
@@ -1374,7 +1383,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
             semantic: dropped.semantic.diagnostic,
             count: queue.count
         )
-        return queue.count < HIDQueueCapacity.maximum
+        return queue.count < queueCapacity.maximum
     }
 
     private func coalesceAdjacentScroll(_ data: Data, target: ReportTarget) -> Bool {
@@ -1570,8 +1579,8 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         if manager.notify(data, characteristic: characteristic, centralID: centralID, central: target.central) {
             if stampIsCurrent(target.stamp, centralID: centralID, role: .battery) { logicalValues[.battery] = data }
         } else if queue.count < (dragOrigin == nil
-            ? HIDQueueCapacity.ordinary
-            : HIDQueueCapacity.ordinaryWhileHolding) {
+            ? queueCapacity.ordinary
+            : queueCapacity.ordinaryWhileHolding) {
             queue.append(makeQueuedReport(data: data, target: target, neutral: nil, semantic: .battery))
         }
     }
