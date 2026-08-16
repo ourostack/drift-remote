@@ -769,7 +769,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         }
 
         if removedPendingAction, pendingTakeover != nil {
-            finalizeTakeover()
+            resumeDeferredTransitionAfterActionNeutral()
             return
         }
 
