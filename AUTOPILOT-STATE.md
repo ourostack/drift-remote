@@ -13,11 +13,13 @@
 - Baseline: `origin/main` at `239f578`; version 1.0 build 2 remains `VALID` and `IN_BETA_TESTING` in `Drift Remote Internal`.
 - Branch/worktree: `root/roadmap-chain` in `/Users/arimendelow/Projects/drift-remote-roadmap-chain`.
 - Doing: `/Users/arimendelow/desk/drift-remote/roadmap-chain/drift-remote/2026-08-13-roadmap-chain/doing.md`.
-- Gate: Unit 0a baseline/standards continuity, followed by Unit 0b private authoritative guidance requests.
+- Roadmap progress: Units 0–4h.5 are complete; Unit 5 release alignment is active.
+- Guidance: all three private guidance routes remain `human-auth-blocked`; no case was filed and no spend, legal acceptance, or public post occurred.
+- Release: Build 3 upload remains fail-closed until the written Apple/SIG gate opens.
 
 ## Next action
 
-- Commit and push this continuity/source record, record its exact SHA in Desk, then attempt the three no-spend private guidance channels before Unit 1a.
+- Run Unit 5c full exact-head candidate verification, then continue through cold review, PR checks, exact-head merge, and merged-main signed archive/App Store validation without uploading while authority is blocked.
 
 ## Rules during autopilot
 
@@ -35,11 +37,10 @@ Read this file, the doing document above, `docs/distribution-feasibility.md`, an
 
 ## Current evidence
 
-- Baseline unit suite: 57/57 passed on each pinned iPhone and iPad simulator.
-- Baseline UI suite: 12/12 passed on each pinned iPhone and iPad simulator.
-- Baseline generic iOS Simulator Debug and generic iOS device Release builds pass without app-target warnings.
+- Exact pre-release candidate before Unit 5 alignment: `4d578dc8b137cf8729ca048dc4409cd53e4ce885`; 191/191 unit and 37/37 UI tests passed on each pinned form factor, with 3,114/3,114 added executable Swift lines covered and a distinct clean final visual review.
+- Unit 5a pushed tests-only release contract: `48e7d327c3a6a6c66fb6cf3453e8679ac77467a5`; red only on intentionally stale build-2/copy/privacy/release surfaces.
 - Build 1 physical evidence: automatic connection, pointer movement, and click worked on Ari's iPhone-to-iPad setup.
-- Build 2 physical evidence: Home and hold-to-drag remain pending retest.
+- Build 2 physical evidence: Home and hold-to-drag remain pending retest; background-to-foreground reconnect was observed to fail on build 2 and is a mandatory build-3 physical row.
 - Standards decision: HOGP 1.2 requires Device Information/PnP ID; Drift has no verified assigned vendor identity, and upload waits for authoritative Apple/SIG guidance.
 
 ## Stop condition

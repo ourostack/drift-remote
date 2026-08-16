@@ -1,6 +1,6 @@
 # Distribution feasibility
 
-**Assessment date:** 2026-08-13  
+**Assessment date:** 2026-08-16
 **Current boundary:** developer-only experiment; no claim of Bluetooth qualification or App Store distribution readiness
 
 Drift Remote uses public `CBPeripheralManager` APIs to publish a clean-room HID-over-GATT peripheral from an iPhone or iPad. The current build publishes the HID and Battery services. It does not publish the Device Information Service or a PnP ID, and it does not contain a Bluetooth SIG- or USB-IF-assigned vendor identifier.
@@ -19,6 +19,16 @@ Apple documents the public [`CBPeripheralManager`](https://developer.apple.com/d
 
 Drift also declares the `bluetooth-peripheral` background mode. That declaration allows Core Bluetooth background behavior described by Apple; it does not justify input while the app is inactive. Product behavior remains foreground-controlled: inactive/background transitions stop accepting input and require a fresh neutral baseline after return.
 
+## Private guidance state
+
+| Route | State | Case |
+|---|---|---|
+| Apple CoreBluetooth technical support | `human-auth-blocked` | None filed; authenticated private form required, and no paid/limited incident is authorized. |
+| Apple distribution-policy support | `human-auth-blocked` | None filed; authenticated private contact form required. |
+| Bluetooth SIG qualification support | `human-auth-blocked` | None filed; existing member authentication required, and no membership/terms/fee is authorized. |
+
+Prepared private packets and exact resume triggers are retained in the Desk task evidence. Processing builds 1 and 2 is not written clearance for build 3, the adopted HID service, HOGP conformance, or broader distribution.
+
 ## Release decision
 
 Development, tests, review, a signed archive, and App Store validation for version 1.0 build 3 may proceed. Upload or attachment of build 3 is fail-closed until both of these are in writing for this exact app shape and developer-only internal stage:
@@ -32,6 +42,12 @@ Builds 1 and 2 remain evidence from a private developer experiment. No additiona
 
 - Automatic connection is recorded as observed behavior, never attributed to Apple Account synchronization; Drift receives no such causal signal.
 - Build 1 physically proved connection, pointer movement, and click on Ari's iPhone-to-iPad setup.
-- Build 2 contains Home and hold-to-drag fixes, but their physical result remains unverified until retested.
+- Build 2 contains Home and hold-to-drag candidate changes, but their physical result remains unverified until retested. Its observed failure to reconnect after background is consistent with the foreground lifecycle gap repaired in the build-3 candidate; only a physical build-3 loop can validate that repair.
 - Simulator tests validate Drift's state machine and UI. They do not prove over-air HID delivery, platform acceptance, TV/video-app behavior, or standards qualification.
 - No central identifier, account identifier, device name, credential, report payload, or private signing material belongs in committed evidence.
+
+## Delivery discipline
+
+Before any delivery, inventory App Store Connect for version 1.0 build 3 and bind the merged source, generated project, archive, and IPA identities. The target is one successful build 3 upload at most. An ambiguous transport result must be reconciled against server state before any retry; retry only after authoritative rejection and a fresh empty inventory. Never create a second successful build 3 delivery.
+
+Attachment is limited to the exact existing `Drift Remote Internal` developer-only group. Do not create a group, invite a tester, change the tester set, or persist tester identifiers. Upload remains prohibited while the private guidance states above are blocked, regardless of archive or validation success.
