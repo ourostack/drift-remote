@@ -13,13 +13,15 @@
 - Baseline: `origin/main` at `239f578`; version 1.0 build 2 remains `VALID` and `IN_BETA_TESTING` in `Drift Remote Internal`.
 - Branch/worktree: `root/roadmap-chain` in `/Users/arimendelow/Projects/drift-remote-roadmap-chain`.
 - Doing: `/Users/arimendelow/desk/drift-remote/roadmap-chain/drift-remote/2026-08-13-roadmap-chain/doing.md`.
-- Roadmap progress: Units 0–4h.5 are complete; Unit 5 release alignment is active.
+- Reviewed boundary: exact candidate `2f4d6305e456552fe8e6115f5df995a5c3420557` / tree `5286430b3a74ea17c8ff2d6daaba619816534599` received no BLOCKER, four MAJOR, and two MINOR findings in Unit 6a.
+- Remediation: Units 6b.1, 6b.2, 6b.4, 6b.5, and 6b.6 are complete; Unit 6b.3 final-source-bound coverage is next.
 - Guidance: all three private guidance routes remain `human-auth-blocked`; no case was filed and no spend, legal acceptance, or public post occurred.
 - Release: Build 3 upload remains fail-closed until the written Apple/SIG gate opens.
+- No PR is open, no physical success is claimed, and Build 3 upload remains fail-closed.
 
 ## Next action
 
-- Run Unit 5c full exact-head candidate verification, then continue through cold review, PR checks, exact-head merge, and merged-main signed archive/App Store validation without uploading while authority is blocked.
+- Run Unit 6b.3's source/result-hash-bound coverage oracle, then obtain a distinct fixed-SHA cold re-review before opening the PR. Continue through checks, exact-head review/merge, and merged-main signed archive/App Store validation without uploading while authority is blocked.
 
 ## Rules during autopilot
 
@@ -37,8 +39,9 @@ Read this file, the doing document above, `docs/distribution-feasibility.md`, an
 
 ## Current evidence
 
-- Exact pre-release candidate before Unit 5 alignment: `4d578dc8b137cf8729ca048dc4409cd53e4ce885`; 191/191 unit and 37/37 UI tests passed on each pinned form factor, with 3,114/3,114 added executable Swift lines covered and a distinct clean final visual review.
-- Unit 5a pushed tests-only release contract: `48e7d327c3a6a6c66fb6cf3453e8679ac77467a5`; red only on intentionally stale build-2/copy/privacy/release surfaces.
+- The Unit 5 candidate `2f4d6305e456552fe8e6115f5df995a5c3420557` passed the original full candidate matrix before Unit 6a review; its coverage-oracle enforcement is explicitly superseded pending Unit 6b.3 and is not current final evidence.
+- Unit 6a's exact-candidate review found already-down touch replay, drag-release reservation exhaustion, fail-open coverage classification, contradictory share ownership, non-global idle leases, and stale recovery truth. The first, second, fourth, fifth, and sixth slices are closed by pushed red→green evidence; coverage remains the sole open remediation slice.
+- Current pushed remediation implementations are touch cancellation `9070f34`, drag release `52f47af`, process-global idle lease `0e0560f`, and exact privacy contract `03aaf4a`; full unit suites last passed 200/200 per form factor before the non-Swift privacy/recovery edits.
 - Build 1 physical evidence: automatic connection, pointer movement, and click worked on Ari's iPhone-to-iPad setup.
 - Build 2 physical evidence: Home and hold-to-drag remain pending retest; background-to-foreground reconnect was observed to fail on build 2 and is a mandatory build-3 physical row.
 - Standards decision: HOGP 1.2 requires Device Information/PnP ID; Drift has no verified assigned vendor identity, and upload waits for authoritative Apple/SIG guidance.
