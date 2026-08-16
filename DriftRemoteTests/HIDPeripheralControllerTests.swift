@@ -338,6 +338,33 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
     }
 
+    func testActionRoleUnsubscribeDuringPendingDragTakeoverStillReleasesOriginBeforeCandidateBaseline() throws {
+        let scheduler = ManualActionScheduler()
+        let harness = try makeHarness(scheduler: scheduler)
+        let first = UUID()
+        let second = UUID()
+        harness.controller.subscribe(centralID: first, characteristic: harness.reportMouse)
+        harness.controller.subscribe(centralID: first, characteristic: harness.keyboard)
+        harness.manager.notifications.removeAll()
+
+        XCTAssertTrue(harness.controller.beginDrag())
+        XCTAssertTrue(harness.controller.sendBack())
+        harness.controller.subscribe(centralID: second, characteristic: harness.reportMouse)
+
+        harness.controller.unsubscribe(centralID: first, characteristic: harness.keyboard)
+        scheduler.runAll()
+
+        XCTAssertEqual(harness.manager.notifications.map(\.centralID), [first, first, first, second])
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [
+            HIDReport.primaryClick.data,
+            HIDReport.escape.data,
+            HIDReport.mouseNeutral.data,
+            HIDReport.mouseNeutral.data
+        ])
+        XCTAssertFalse(harness.controller.hasPendingDragRelease)
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+    }
+
     func testBackpressuredNeutralIsDiscardedWhenItsRoleUnsubscribesAndTakeoverCompletes() throws {
         let scheduler = ManualActionScheduler()
         let harness = try makeHarness(scheduler: scheduler)
