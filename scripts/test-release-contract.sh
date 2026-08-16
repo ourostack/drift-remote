@@ -90,13 +90,13 @@ if rg -n 'Unit 5 release alignment is active|Run Unit 5c full exact-head candida
   exit 1
 fi
 grep -Fq 'Reviewed boundary: exact candidate `2f4d6305e456552fe8e6115f5df995a5c3420557` / tree `5286430b3a74ea17c8ff2d6daaba619816534599` received no BLOCKER, four MAJOR, and two MINOR findings in Unit 6a.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'Remediation: the first Unit 6b fixed candidate `14035b46de58fd530fe7071929da7ad7b5af041e` / tree `77f0da6393fe9279f91575b1f61d40658624749f` received one MAJOR; Unit 6b.7 origin-release preservation is active.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'Complete Unit 6b.7 red-to-green verification, then obtain another distinct fixed-SHA cold re-review before opening the PR.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Remediation: Unit 6b.7 is closed by exact pushed red `d1d35145e7f7dcf470e17c20fc1ff98b522c2d37` / tree `ac69e3d2b2401be1a9e25ce4b153a79e36254b49`, source green `5899291a2764a75d4f2eaa4c30b272510bf67ee9` / tree `8846a94cc3a5acf31d8d88fb7166ca5ebf7bb4f8`, and complete evidence head `bad09356d884d9023f232f38e9eb54fdf44bfdd0` / tree `c676f6b5201747644c1c77d716bb894f39f690b1`; a distinct fixed-SHA cold re-review is active.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Dispatch a fresh cold reviewer against the exact current pushed head; only a `CONVERGED` verdict may advance to PR and CI.' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'No PR is open, no physical success is claimed, and Build 3 upload remains fail-closed.' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'Build 3 upload remains fail-closed' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'all three private guidance routes remain `human-auth-blocked`' "$repo_root/AUTOPILOT-STATE.md"
-if rg -n 'Gate: Unit 0a|before Unit 1a|Build 2 validates|Build 2 fixes|Unit 6b\.3 final-source-bound coverage is next|Run Unit 6b\.3|distinct fixed-SHA cold re-review is next|Obtain a distinct fixed-SHA cold re-review of the current' "$repo_root/AUTOPILOT-STATE.md" "$repo_root/README.md" "$manifest"; then
-  print -u2 "Stale build-2 or Unit-0 release state found"
+if rg -n 'Gate: Unit 0a|before Unit 1a|Build 2 validates|Build 2 fixes|Unit 6b\.3 final-source-bound coverage is next|Run Unit 6b\.3|distinct fixed-SHA cold re-review is next|Obtain a distinct fixed-SHA cold re-review of the current|Unit 6b\.7 origin-release preservation is active|Complete Unit 6b\.7 red-to-green verification' "$repo_root/AUTOPILOT-STATE.md" "$repo_root/README.md" "$manifest"; then
+  print -u2 "Stale build-2, Unit-0, or Unit-6b.7 recovery state found"
   exit 1
 fi
 grep -Fq 'source_build_number=' "$repo_root/scripts/archive.sh"
