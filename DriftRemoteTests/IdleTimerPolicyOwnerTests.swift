@@ -30,6 +30,37 @@ final class IdleTimerPolicyOwnerTests: XCTestCase {
         XCTAssertTrue(endpoint.assignments.isEmpty)
     }
 
+    func testOverlappingOwnersHoldTheSharedLeaseUntilFinalRelease() {
+        let endpoint = FakeIdleTimerEndpoint(initial: false)
+        let first = IdleTimerPolicyOwner(endpoint: endpoint)
+        let second = IdleTimerPolicyOwner(endpoint: endpoint)
+
+        first.setDemand(true)
+        second.setDemand(true)
+        XCTAssertTrue(endpoint.isIdleTimerDisabled)
+        XCTAssertEqual(endpoint.assignments, [true])
+
+        first.setDemand(false)
+        XCTAssertTrue(endpoint.isIdleTimerDisabled)
+        XCTAssertEqual(endpoint.assignments, [true])
+
+        second.setDemand(false)
+        XCTAssertFalse(endpoint.isIdleTimerDisabled)
+        XCTAssertEqual(endpoint.assignments, [true, false])
+    }
+
+    func testOwnerTeardownReleasesAnOutstandingLease() {
+        let endpoint = FakeIdleTimerEndpoint(initial: false)
+        var owner: IdleTimerPolicyOwner? = IdleTimerPolicyOwner(endpoint: endpoint)
+
+        owner?.setDemand(true)
+        XCTAssertTrue(endpoint.isIdleTimerDisabled)
+        owner = nil
+
+        XCTAssertFalse(endpoint.isIdleTimerDisabled)
+        XCTAssertEqual(endpoint.assignments, [true, false])
+    }
+
     func testPeripheralDiagnosticDefaultsAreEmptyAndSafelyClearable() {
         let fake = IdleTimerFakePeripheralController()
 
