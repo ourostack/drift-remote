@@ -32,8 +32,9 @@ final class IdleTimerPolicyOwnerTests: XCTestCase {
 
     func testOverlappingOwnersHoldTheSharedLeaseUntilFinalRelease() {
         let endpoint = FakeIdleTimerEndpoint(initial: false)
-        let first = IdleTimerPolicyOwner(endpoint: endpoint)
-        let second = IdleTimerPolicyOwner(endpoint: endpoint)
+        let leaseCoordinator = IdleTimerLeaseCoordinator(endpoint: endpoint)
+        let first = IdleTimerPolicyOwner(leaseCoordinator: leaseCoordinator)
+        let second = IdleTimerPolicyOwner(leaseCoordinator: leaseCoordinator)
 
         first.setDemand(true)
         second.setDemand(true)
@@ -51,7 +52,8 @@ final class IdleTimerPolicyOwnerTests: XCTestCase {
 
     func testOwnerTeardownReleasesAnOutstandingLease() {
         let endpoint = FakeIdleTimerEndpoint(initial: false)
-        var owner: IdleTimerPolicyOwner? = IdleTimerPolicyOwner(endpoint: endpoint)
+        let leaseCoordinator = IdleTimerLeaseCoordinator(endpoint: endpoint)
+        var owner: IdleTimerPolicyOwner? = IdleTimerPolicyOwner(leaseCoordinator: leaseCoordinator)
 
         owner?.setDemand(true)
         XCTAssertTrue(endpoint.isIdleTimerDisabled)
@@ -59,6 +61,23 @@ final class IdleTimerPolicyOwnerTests: XCTestCase {
 
         XCTAssertFalse(endpoint.isIdleTimerDisabled)
         XCTAssertEqual(endpoint.assignments, [true, false])
+    }
+
+    func testDefaultOwnersUseTheProcessGlobalProductionLease() {
+        let original = UIApplication.shared.isIdleTimerDisabled
+        UIApplication.shared.isIdleTimerDisabled = false
+        defer { UIApplication.shared.isIdleTimerDisabled = original }
+        let first = IdleTimerPolicyOwner()
+        let second = IdleTimerPolicyOwner()
+
+        first.setDemand(true)
+        second.setDemand(true)
+        XCTAssertTrue(UIApplication.shared.isIdleTimerDisabled)
+
+        first.setDemand(false)
+        XCTAssertTrue(UIApplication.shared.isIdleTimerDisabled)
+        second.setDemand(false)
+        XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled)
     }
 
     func testPeripheralDiagnosticDefaultsAreEmptyAndSafelyClearable() {
