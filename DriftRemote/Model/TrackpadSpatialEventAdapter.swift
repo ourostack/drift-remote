@@ -72,12 +72,14 @@ struct TrackpadSpatialEventAdapter<SourceID: Hashable> {
         router.resolveDragStart(accepted: accepted)
     }
 
-    mutating func cancelAndReset() -> [TrackpadRouterIntent] {
-        let intents = router.cancel()
+    mutating func cancelActiveSequence() -> [TrackpadRouterIntent] {
+        router.cancel()
+    }
+
+    mutating func resetAtGestureBoundary() {
         router = TrackpadTouchRouter()
         routedIDs.removeAll(keepingCapacity: true)
         activeTouchCount = 0
-        return intents
     }
 
     private mutating func allocateRoutedID() -> UInt64 {

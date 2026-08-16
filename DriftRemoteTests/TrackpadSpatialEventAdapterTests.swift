@@ -50,8 +50,8 @@ final class TrackpadSpatialEventAdapterTests: XCTestCase {
         XCTAssertEqual(adapter.process([touch("finger", 1, 0, 0)]), [])
         XCTAssertEqual(adapter.hold(at: 1.4), [.beginDrag])
         adapter.resolveDragStart(accepted: true)
-        XCTAssertEqual(adapter.cancelAndReset(), [.endDrag])
-        XCTAssertEqual(adapter.cancelAndReset(), [])
+        XCTAssertEqual(adapter.cancelActiveSequence(), [.endDrag])
+        XCTAssertEqual(adapter.cancelActiveSequence(), [])
 
         XCTAssertEqual(adapter.process([touch("finger", 1.5, 0, 0, .ended)]), [])
         XCTAssertEqual(adapter.activeTouchCount, 0)
@@ -64,7 +64,7 @@ final class TrackpadSpatialEventAdapterTests: XCTestCase {
         var adapter = TrackpadSpatialEventAdapter<String>()
 
         XCTAssertEqual(adapter.process([touch("finger", 0, 0, 0)]), [])
-        XCTAssertEqual(adapter.cancelAndReset(), [])
+        XCTAssertEqual(adapter.cancelActiveSequence(), [])
 
         XCTAssertEqual(adapter.process([touch("finger", 0.1, 8, 0)]), [])
         XCTAssertEqual(adapter.hold(at: 0.5), [])
@@ -82,7 +82,7 @@ final class TrackpadSpatialEventAdapterTests: XCTestCase {
             touch("one", 0, -1, 0),
             touch("two", 0, 1, 0)
         ]), [])
-        XCTAssertEqual(adapter.cancelAndReset(), [])
+        XCTAssertEqual(adapter.cancelActiveSequence(), [])
 
         XCTAssertEqual(adapter.process([
             touch("one", 0.1, -1, 12),
@@ -104,6 +104,33 @@ final class TrackpadSpatialEventAdapterTests: XCTestCase {
             touch("one", 1.016, -1, 12),
             touch("two", 1.016, 1, 12)
         ]), [.scroll(1)])
+    }
+
+    func testGestureBoundaryResetDiscardsAbandonedSourceIDs() {
+        var adapter = TrackpadSpatialEventAdapter<String>()
+
+        XCTAssertEqual(adapter.process([touch("abandoned", 0, 0, 0)]), [])
+        XCTAssertEqual(adapter.cancelActiveSequence(), [])
+        XCTAssertEqual(adapter.activeTouchCount, 1)
+
+        adapter.resetAtGestureBoundary()
+        XCTAssertEqual(adapter.activeTouchCount, 0)
+        XCTAssertEqual(adapter.process([touch("fresh", 1, 0, 0)]), [])
+        XCTAssertEqual(adapter.process([touch("fresh", 1.1, 0, 0, .ended)]), [.click])
+    }
+
+    func testTouchArrivingDuringCancellationIsSuppressedBeforeReconnect() {
+        var adapter = TrackpadSpatialEventAdapter<String>()
+
+        XCTAssertEqual(adapter.cancelActiveSequence(), [])
+        XCTAssertEqual(adapter.process([touch("finger", 0, 0, 0)]), [])
+        XCTAssertEqual(adapter.cancelActiveSequence(), [])
+        XCTAssertEqual(adapter.process([touch("finger", 0.1, 10, 0)]), [])
+        XCTAssertEqual(adapter.hold(at: 0.5), [])
+        XCTAssertEqual(adapter.process([touch("finger", 0.6, 10, 0, .ended)]), [])
+
+        XCTAssertEqual(adapter.process([touch("fresh", 1, 0, 0)]), [])
+        XCTAssertEqual(adapter.process([touch("fresh", 1.1, 0, 0, .ended)]), [.click])
     }
 
     private func touch(

@@ -331,7 +331,10 @@ private struct TrackpadView: View {
             if !connected { cancelInteraction(traceEvent: "disconnect") }
         }
         .onAppear { injectTwoTouchFixtureIfRequested() }
-        .onDisappear { cancelInteraction(traceEvent: "disappear") }
+        .onDisappear {
+            cancelInteraction(traceEvent: "disappear")
+            adapter.resetAtGestureBoundary()
+        }
     }
 
     private func handleSpatialEvents(_ events: SpatialEventCollection) {
@@ -352,7 +355,9 @@ private struct TrackpadView: View {
             if touchInputs.contains(where: { $0.phase != .active }) {
                 coordinator.unavailableTrackpadTap()
             }
-            _ = adapter.cancelAndReset()
+            process(adapter.cancelActiveSequence())
+            _ = adapter.process(inputs)
+            process(adapter.cancelActiveSequence())
             return
         }
 
@@ -428,7 +433,7 @@ private struct TrackpadView: View {
         holdTask?.cancel()
         holdTask = nil
         let wasActive = adapter.activeTouchCount > 0
-        process(adapter.cancelAndReset())
+        process(adapter.cancelActiveSequence())
         coordinator.cancelTrackpadInteraction()
         if wasActive { appendTrace(traceEvent) }
         withAnimation(.easeOut(duration: 0.18)) { glowPoint = nil }
@@ -440,6 +445,7 @@ private struct TrackpadView: View {
         } else {
             finishTouchSequence()
         }
+        adapter.resetAtGestureBoundary()
     }
 
     private func finishTouchSequence() {
