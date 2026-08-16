@@ -90,11 +90,12 @@ if rg -n 'Unit 5 release alignment is active|Run Unit 5c full exact-head candida
   exit 1
 fi
 grep -Fq 'Reviewed boundary: exact candidate `2f4d6305e456552fe8e6115f5df995a5c3420557` / tree `5286430b3a74ea17c8ff2d6daaba619816534599` received no BLOCKER, four MAJOR, and two MINOR findings in Unit 6a.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'Remediation: Units 6b.1, 6b.2, 6b.4, 6b.5, and 6b.6 are complete; Unit 6b.3 final-source-bound coverage is next.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Remediation: Units 6b.1 through 6b.6 are complete at exact candidate `766e3848946be2529597f52002ee50601e719d33` / tree `ed76000e23400c932d261932ec14121aea337d65`; distinct fixed-SHA cold re-review is next.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Obtain a distinct fixed-SHA cold re-review of the current clean pushed head before opening the PR.' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'No PR is open, no physical success is claimed, and Build 3 upload remains fail-closed.' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'Build 3 upload remains fail-closed' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'all three private guidance routes remain `human-auth-blocked`' "$repo_root/AUTOPILOT-STATE.md"
-if rg -n 'Gate: Unit 0a|before Unit 1a|Build 2 validates|Build 2 fixes' "$repo_root/AUTOPILOT-STATE.md" "$repo_root/README.md" "$manifest"; then
+if rg -n 'Gate: Unit 0a|before Unit 1a|Build 2 validates|Build 2 fixes|Unit 6b\.3 final-source-bound coverage is next|Run Unit 6b\.3' "$repo_root/AUTOPILOT-STATE.md" "$repo_root/README.md" "$manifest"; then
   print -u2 "Stale build-2 or Unit-0 release state found"
   exit 1
 fi
