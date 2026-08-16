@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "mergeBase": "239f57819e666bca6156ad90ea9ff9ce35398202",
-  "sourceRevision": "ef69be5d056b1b8b8750b1bbc705378672a932c0",
+  "sourceRevision": "5899291a2764a75d4f2eaa4c30b272510bf67ee9",
   "sources": {
     "DriftRemote/App/DriftRemoteApp.swift": "ab6418979888e1ed687748dd07f4882430f5dcda502589d5b9c0d1643fb6b05d",
     "DriftRemote/App/IdleTimerPolicyOwner.swift": "bb7dc2fe28ab8b46c6415e57d76b7b3cc8fec0c09b47aa0479e63acb61e11deb",
     "DriftRemote/App/RemoteCoordinator.swift": "d2f065abd8b4eec9a20523ca61651896686c839ae4bbe3cdd12a6029c9acc5bb",
-    "DriftRemote/Bluetooth/HIDPeripheralController.swift": "a599e5521b8ec72162e96de740cf6256471e0c8e8ef1053fd727874500a269c7",
+    "DriftRemote/Bluetooth/HIDPeripheralController.swift": "242b8e488741b5d21caf034ebfa46eec056d5ef098bece9bb8b68686644b3c45",
     "DriftRemote/Model/CanonicalJSON.swift": "4f083a4aabc54acc3a36cc568768d1339c3f127a22402679863ed61136ef3f86",
     "DriftRemote/Model/DiagnosticReport.swift": "6b60b29c42cbf9d7bff050535bcde873e1a97902ef498d5112b7ff7369c30566",
     "DriftRemote/Model/HIDConnectionSnapshot.swift": "a594e5e56348859025f8f8009a978a25de196692999d40c02341421ae43e06f8",
@@ -22,11 +22,11 @@
     "DriftRemote/UI/TestReportView.swift": "0a3afbce652bb40b47c6afa5c578e037a1bd2f82e47c730469980a906d10505f"
   },
   "results": {
-    "TestResults/unit-iphone.xcresult": "bfca7ef83099a57eb886a480d8d14479adf4b6590c4ff6f81e527eee4ae7ce1e",
-    "TestResults/unit-ipad.xcresult": "5b238f4f8e066c8ad350dad30cecfcebce8f28ab9b46e91aa9d3f39bffd78ef0",
-    "TestResults/ui-iphone.xcresult": "f93dbb113c7532e0c5d05caa064bb3b5d06c1ccce8aa5ebae10c904981a718d7",
-    "TestResults/ui-ipad.xcresult": "dbd173448a468f75b32af758f3c6437d17e3c2176589e3ef344cbf3f883e0bd8",
-    "TestResults/unit-6b3-final-accessibility-report-iphone.xcresult": "18f128e913bda3aea94d9b618e38b45aee8cd0f2ccd0cdd98edb4d0283c00b79"
+    "TestResults/unit-iphone.xcresult": "ef2d0f608ec74f15c61a05deee4b23e2995b8004157592660276080843c37825",
+    "TestResults/unit-ipad.xcresult": "00ce3523d2808108450d996b20729a69f64267943e7e2e309754ec1fb12f002d",
+    "TestResults/ui-iphone.xcresult": "059fb1f7c78a7e5803025ab4b7c81342d7d1932b48f1fc396a8496b9bae22ac0",
+    "TestResults/ui-ipad.xcresult": "b5202e53f1837377fede1c83376fa94ab3e11ebdc463d76fe29cf4da21209619",
+    "TestResults/unit-6b3-final-accessibility-report-iphone.xcresult": "1ef886df066398e30d58ad96e8e31096d5f9fab5a81938b0734a14a9702553ec"
   },
   "exceptions": {
     "DriftRemote/App/DriftRemoteApp.swift": {
