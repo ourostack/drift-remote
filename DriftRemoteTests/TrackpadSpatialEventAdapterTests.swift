@@ -53,8 +53,57 @@ final class TrackpadSpatialEventAdapterTests: XCTestCase {
         XCTAssertEqual(adapter.cancelAndReset(), [.endDrag])
         XCTAssertEqual(adapter.cancelAndReset(), [])
 
+        XCTAssertEqual(adapter.process([touch("finger", 1.5, 0, 0, .ended)]), [])
+        XCTAssertEqual(adapter.activeTouchCount, 0)
+
         XCTAssertEqual(adapter.process([touch("fresh", 2, 0, 0)]), [])
         XCTAssertEqual(adapter.process([touch("fresh", 2.1, 0, 0, .ended)]), [.click])
+    }
+
+    func testCancellationSuppressesContinuingSingleTouchUntilItEnds() {
+        var adapter = TrackpadSpatialEventAdapter<String>()
+
+        XCTAssertEqual(adapter.process([touch("finger", 0, 0, 0)]), [])
+        XCTAssertEqual(adapter.cancelAndReset(), [])
+
+        XCTAssertEqual(adapter.process([touch("finger", 0.1, 8, 0)]), [])
+        XCTAssertEqual(adapter.hold(at: 0.5), [])
+        XCTAssertEqual(adapter.process([touch("finger", 0.6, 8, 0, .ended)]), [])
+        XCTAssertEqual(adapter.activeTouchCount, 0)
+
+        XCTAssertEqual(adapter.process([touch("finger", 1, 4, 4)]), [])
+        XCTAssertEqual(adapter.process([touch("finger", 1.1, 4, 4, .ended)]), [.click])
+    }
+
+    func testCancellationSuppressesContinuingTouchPairUntilBothEnd() {
+        var adapter = TrackpadSpatialEventAdapter<String>()
+
+        XCTAssertEqual(adapter.process([
+            touch("one", 0, -1, 0),
+            touch("two", 0, 1, 0)
+        ]), [])
+        XCTAssertEqual(adapter.cancelAndReset(), [])
+
+        XCTAssertEqual(adapter.process([
+            touch("one", 0.1, -1, 12),
+            touch("two", 0.1, 1, 12)
+        ]), [])
+        XCTAssertEqual(adapter.process([
+            touch("one", 0.116, -1, 24),
+            touch("two", 0.116, 1, 24)
+        ]), [])
+        XCTAssertEqual(adapter.process([touch("one", 0.2, -1, 24, .ended)]), [])
+        XCTAssertEqual(adapter.process([touch("two", 0.2, 1, 24, .ended)]), [])
+        XCTAssertEqual(adapter.activeTouchCount, 0)
+
+        XCTAssertEqual(adapter.process([
+            touch("one", 1, -1, 0),
+            touch("two", 1, 1, 0)
+        ]), [])
+        XCTAssertEqual(adapter.process([
+            touch("one", 1.016, -1, 12),
+            touch("two", 1.016, 1, 12)
+        ]), [.scroll(1)])
     }
 
     private func touch(
