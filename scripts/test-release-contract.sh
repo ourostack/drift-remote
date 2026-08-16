@@ -49,9 +49,15 @@ grep -Fq 'stored only on this controller' "$repo_root/PrivacySite/index.html"
 grep -Fq 'Share Test Report' "$repo_root/PrivacySite/index.html"
 grep -Fq 'Share Diagnostics' "$repo_root/PrivacySite/index.html"
 grep -Fq 'system share sheet' "$repo_root/PrivacySite/index.html"
+grep -Fq 'The recipient and selected provider can access what you send.' "$repo_root/PrivacySite/index.html"
+grep -Fq 'Feedback you send to the developer can be accessed by the developer.' "$repo_root/PrivacySite/index.html"
 grep -Fq 'OS-provided Bluetooth encryption' "$repo_root/PrivacySite/index.html"
 if grep -Fq 'does not collect, store off-device, transmit, sell, or share personal data' "$repo_root/PrivacySite/index.html"; then
   print -u2 "Privacy policy still denies the deliberate local storage and system-share paths"
+  exit 1
+fi
+if grep -Fq 'Only the developer can access this feedback' "$repo_root/PrivacySite/index.html"; then
+  print -u2 "Privacy policy overclaims access after an arbitrary share-sheet destination"
   exit 1
 fi
 grep -Fq 'may connect automatically' "$repo_root/README.md"
