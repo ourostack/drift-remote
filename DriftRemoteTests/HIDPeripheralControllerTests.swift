@@ -124,6 +124,82 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(harness.manager.notifications.last?.data, HIDReport.mouseNeutral.data)
     }
 
+    func testReservedReleaseEvictsOnlyDisposableWorkAtInjectedHardCeiling() throws {
+        let harness = try makeHarness(
+            queueCapacity: HIDQueueCapacity(ordinary: 1, ordinaryWhileHolding: 1, maximum: 1)
+        )
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        harness.controller.subscribe(centralID: central, characteristic: harness.keyboard)
+        harness.manager.notifications.removeAll()
+
+        XCTAssertTrue(harness.controller.beginDrag())
+        harness.manager.acceptsNotifications = false
+        XCTAssertTrue(harness.controller.sendBack())
+        XCTAssertEqual(harness.controller.pendingReportCount, 1)
+
+        XCTAssertTrue(harness.controller.endDrag())
+        XCTAssertEqual(harness.controller.pendingReportCount, 1)
+        XCTAssertTrue(harness.controller.hasPendingDragRelease)
+        XCTAssertEqual(harness.controller.diagnosticJournal.last?.label, .queueBackpressured)
+        XCTAssertEqual(harness.controller.diagnosticJournal.last?.semantic, .action)
+    }
+
+    func testDefensiveReleaseRefusalRollsBackForRetry() throws {
+        let scheduler = ManualActionScheduler()
+        let harness = try makeHarness(
+            scheduler: scheduler,
+            queueCapacity: HIDQueueCapacity(ordinary: 1, ordinaryWhileHolding: 1, maximum: 1)
+        )
+        let central = UUID()
+        harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
+        harness.controller.subscribe(centralID: central, characteristic: harness.keyboard)
+        harness.manager.notifications.removeAll()
+
+        XCTAssertTrue(harness.controller.beginDrag())
+        XCTAssertTrue(harness.controller.sendBack())
+        harness.manager.acceptsNotifications = false
+        scheduler.runAll()
+        XCTAssertEqual(harness.controller.pendingReportCount, 1)
+
+        XCTAssertFalse(harness.controller.endDrag())
+        XCTAssertFalse(harness.controller.hasPendingDragRelease)
+        XCTAssertEqual(harness.controller.diagnosticJournal.last?.label, .queueBackpressured)
+        XCTAssertEqual(harness.controller.diagnosticJournal.last?.semantic, .dragRelease)
+
+        harness.manager.acceptsNotifications = true
+        harness.controller.managerReady()
+        XCTAssertTrue(harness.controller.endDrag(), "a defensive refusal must leave release ownership retryable")
+        XCTAssertFalse(harness.controller.endDrag())
+        XCTAssertEqual(harness.manager.notifications.last?.data, HIDReport.mouseNeutral.data)
+    }
+
+    func testTakeoverPrioritizesAnExistingExplicitDragRelease() throws {
+        let harness = try makeHarness()
+        let first = UUID()
+        let second = UUID()
+        harness.controller.subscribe(centralID: first, characteristic: harness.reportMouse)
+        harness.controller.subscribe(centralID: first, characteristic: harness.keyboard)
+        harness.manager.notifications.removeAll()
+        harness.manager.acceptsNotifications = false
+
+        XCTAssertTrue(harness.controller.beginDrag())
+        XCTAssertTrue(harness.controller.sendBack())
+        XCTAssertTrue(harness.controller.endDrag())
+        XCTAssertEqual(harness.controller.pendingReportCount, 3)
+
+        harness.controller.subscribe(centralID: second, characteristic: harness.reportMouse)
+        XCTAssertEqual(harness.controller.pendingReportCount, 3)
+
+        harness.manager.acceptsNotifications = true
+        harness.controller.managerReady()
+        XCTAssertEqual(Array(harness.manager.notifications.prefix(2).map(\.centralID)), [first, second])
+        XCTAssertEqual(Array(harness.manager.notifications.prefix(2).map(\.data)), [
+            HIDReport.mouseNeutral.data, HIDReport.mouseNeutral.data
+        ])
+        XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
+    }
+
     func testRepeatedTakeoverDeduplicatesTheReservedOriginRelease() throws {
         let harness = try makeHarness()
         let first = UUID()
@@ -1775,15 +1851,19 @@ final class HIDPeripheralControllerTests: XCTestCase {
         controller.stop()
     }
 
-    private func makeHarness(scheduler: ManualActionScheduler? = nil) throws -> Harness {
+    private func makeHarness(
+        scheduler: ManualActionScheduler? = nil,
+        queueCapacity: HIDQueueCapacity = .production
+    ) throws -> Harness {
         let manager = FakePeripheralManager()
         let controller = if let scheduler {
             HIDPeripheralController(
                 managerFactory: { _ in manager },
+                queueCapacity: queueCapacity,
                 actionNeutralScheduler: { scheduler.schedule($0) }
             )
         } else {
-            HIDPeripheralController(managerFactory: { _ in manager })
+            HIDPeripheralController(managerFactory: { _ in manager }, queueCapacity: queueCapacity)
         }
         controller.start()
         controller.setApplicationActive(true)
