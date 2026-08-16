@@ -8,6 +8,7 @@ contract-test:
 	./scripts/test-release-contract.sh
 	./scripts/test-icon-contract.sh
 	./scripts/test-coverage-scope-contract.sh
+	ruby ./scripts/test-coverage-policy.rb
 
 test: bootstrap contract-test
 	./scripts/test.sh

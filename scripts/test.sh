@@ -12,6 +12,7 @@ rm -rf "$result_root/unit-iphone.xcresult" "$result_root/unit-ipad.xcresult"
 "$repo_root/scripts/test-release-contract.sh"
 "$repo_root/scripts/test-icon-contract.sh"
 "$repo_root/scripts/test-coverage-scope-contract.sh"
+ruby "$repo_root/scripts/test-coverage-policy.rb"
 
 for id in "$iphone_id" "$ipad_id"; do
   xcrun simctl boot "$id" >/dev/null 2>&1 || true
