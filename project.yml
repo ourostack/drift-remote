@@ -35,6 +35,7 @@ targets:
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "3"
         INFOPLIST_FILE: DriftRemote/Resources/Info.plist
+        LM_SKIP_METADATA_EXTRACTION: true
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SUPPORTS_MACCATALYST: false
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: false

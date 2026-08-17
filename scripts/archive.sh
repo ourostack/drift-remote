@@ -28,12 +28,15 @@ fi
 
 redact_xcodebuild_output() {
   local line
+  local saw_warning=0
   while IFS= read -r line; do
+    [[ "${(L)line}" == *"warning:"* ]] && saw_warning=1
     [[ -n "$key_path" ]] && line="${line//$key_path/<redacted-key-path>}"
     [[ -n "$key_id" ]] && line="${line//$key_id/<redacted-key-id>}"
     [[ -n "$issuer_id" ]] && line="${line//$issuer_id/<redacted-issuer-id>}"
     print -r -- "$line"
   done
+  (( saw_warning == 0 ))
 }
 
 rm -rf "$archive_path" "$export_path"
