@@ -299,7 +299,9 @@ final class RemoteCoordinator: ObservableObject {
             peripheral?.setApplicationActive(false)
             session = RemoteSession.fixture(named: "controllerSuspended")!
         case .active:
-            if peripheral == nil, preferences.onboardingCompleted {
+            if !preferences.onboardingCompleted {
+                session = RemoteSession.fixture(named: "permissionPrimer")!
+            } else if peripheral == nil {
                 beginBluetooth()
             } else {
                 peripheral?.setApplicationActive(true)
