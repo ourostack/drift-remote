@@ -20,7 +20,9 @@
 
 ## Next action
 
-- Resume only after authenticated private Apple and Bluetooth SIG routes produce written answers. Upload the retained IPA only if both written answers open this exact developer-only internal stage; then read back `VALID` and internal-group attachment before Ari runs the physical matrix.
+- Owner: Ari first authenticates the existing private Apple Developer and Bluetooth SIG member support routes, then either supplies their written replies or explicitly authorizes submission of the reviewed packets through eligible no-spend private channels.
+- Support continuation: after that authorization, an agent may submit and read back only the reviewed eligible private requests while `uploadAllowed` remains `false`; a paid/limited incident, membership, terms, identifier, qualification, fee, or public post still requires separate approval.
+- Release continuation: Unit 7b upload begins only if written Apple technical/distribution and Bluetooth SIG answers open this exact developer-only internal stage; then upload the retained IPA once, read back `VALID` and internal-group attachment, and hand the physical matrix to Ari.
 - Do not rebuild, renumber, upload, attach a group, invite a tester, or claim TestFlight availability while the gate remains closed.
 
 ## Rules during autopilot
@@ -35,7 +37,7 @@
 
 ## Recovery
 
-Read this file, the doing document above, `docs/distribution-feasibility.md`, the active Desk task card, and the retained `manifest.json`. Fetch `origin/main`, verify the retained IPA/archive hashes before use, inspect product and Desk status, and read any private guidance responses. Resume Unit 7b only if the exact written-authority predicate is satisfied; otherwise preserve this non-terminal blocked state.
+Read this file, the doing document above, `docs/distribution-feasibility.md`, the active Desk task card, and the retained `manifest.json`. Fetch `origin/main`, verify the retained IPA/archive hashes before use, inspect product and Desk status, and read any private guidance responses. Support acquisition may resume after Ari authenticates the existing private routes and provides replies or explicit no-spend submission authority; keep upload closed throughout. Resume Unit 7b only if the exact written-authority predicate is then satisfied; otherwise preserve this non-terminal blocked state.
 
 ## Current evidence
 
