@@ -16,12 +16,15 @@ jq -e '.channels[0].testflight.build.number == "3"' "$manifest" >/dev/null
 jq -e '.channels[0].testflight.build.whatsNew | contains("Build 3") and contains("reconnection") and contains("two-finger Scroll") and contains("local Test Report") and contains("background") and contains("compatibility tests")' "$manifest" >/dev/null
 jq -e '.channels[0].testflight.betaApp.description | contains("foreground-controlled") and contains("does not identify the target") and contains("no receiver app or Wi-Fi")' "$manifest" >/dev/null
 jq -e '
-  .releasePolicy.stage == "developer-only-internal" and
+  .releasePolicy.stage == "developer-only-internal-delivered" and
   .releasePolicy.authority == {
     "appleTechnical":"human-auth-blocked",
     "appleDistribution":"human-auth-blocked",
     "bluetoothSIG":"human-auth-blocked",
-    "uploadAllowed":false
+    "internalDeliveryDecision":"operator-authorized",
+    "internalDeliveryDecisionAt":"2026-08-17T16:35:19Z",
+    "uploadAllowed":false,
+    "uploadClosure":"successful-upload-consumed"
   } and
   .releasePolicy.testers == {
     "targetExistingGroup":"Drift Remote Internal",
@@ -32,6 +35,12 @@ jq -e '
     "version":"1.0",
     "build":"3",
     "maximumSuccessfulUploads":1,
+    "successfulUploads":1,
+    "buildId":"ff82a34f-9c20-4a65-a107-c3a17ceb3328",
+    "uploadedAt":"2026-08-17T09:46:52-07:00",
+    "processingState":"VALID",
+    "internalBuildState":"IN_BETA_TESTING",
+    "targetGroupId":"e3478d27-82bf-4546-8ac1-4064f2434b64",
     "inventoryBeforeUpload":true,
     "reconcileAmbiguousAttemptBeforeRetry":true,
     "retryOnlyAfterAuthoritativeRejectionAndEmptyInventory":true
@@ -87,20 +96,21 @@ grep -Fq 'Device Information Service or a PnP ID' "$repo_root/docs/distribution-
 [[ "$(grep -c '`human-auth-blocked`' "$repo_root/docs/distribution-feasibility.md")" == "3" ]]
 grep -Fq 'one successful build 3 upload' "$repo_root/docs/distribution-feasibility.md"
 grep -Fq 'retry only after authoritative rejection and a fresh empty inventory' "$repo_root/docs/distribution-feasibility.md"
+grep -Fq 'Build 3 is now `VALID` and `IN_BETA_TESTING`' "$repo_root/docs/distribution-feasibility.md"
+grep -Fq 'The support questions remain open evidence for any wider distribution decision; they are not retroactively treated as an internal-upload prerequisite.' "$repo_root/docs/distribution-feasibility.md"
 if rg -n 'Unit 5 release alignment is active|Run Unit 5c full exact-head candidate verification|Baseline: `origin/main` at `239f578`|Branch/worktree: `root/roadmap-chain`|Reviewed boundary: exact candidate|another distinct fixed-SHA cold re-review is active|Dispatch a fresh cold reviewer against the exact current pushed head|No PR is open' "$repo_root/AUTOPILOT-STATE.md"; then
   print -u2 "Stale pre-merge recovery state found"
   exit 1
 fi
-grep -Fq 'Outcome: `BLOCKED_WAITING_EXTERNAL`; engineering and signed-artifact preflight are complete, but build 3 was not uploaded or delivered.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Outcome: `INTERNAL_RELEASE_COMPLETE`; version 1.0 build 3 is ready for the existing internal tester on iPhone and iPad.' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'Artifact source: merged `main` at `be21200c808c253ea8ac19f4796f5e97ee4e566a`, tree `0299b87957d8a03e92958e273c8f473484f3b8b0`; PR #5 delivered the reviewed feature tree and PR #6 delivered warning-fatal release hygiene.' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'Artifact: version 1.0 build 3 IPA SHA-256 `113e6cfd0e346e3b6f916234cdc6fd08b160731fa5a443f2d38a229368f87b61`; signed archive/IPA, manifest, and redacted logs are retained on the build host at `/Users/arimendelow/Projects/_retired-worktree-artifacts/2026-08-16/drift-remote-1.0-build3-be21200`.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'App Store preflight: authenticated validation passed without upload; version 1.0 build 3 remains absent; `Drift Remote Internal` still contains only builds 1 and 2; tester set/count stayed unchanged at 1 and invitation delta stayed 0; no raw tester data or fingerprint was persisted.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'Authority: Apple technical, Apple distribution-policy, and Bluetooth SIG routes are each `human-auth-blocked`; no case was filed, no written response exists, and `uploadAllowed` remains `false`.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'Physical evidence: build-3 device testing has not run because the build is not delivered; Ari owns the iPhone/iPad, foreground-recovery, Home, drag, scroll, HDMI, idle-timer, and restoration observations.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'Owner: Ari first authenticates the existing private Apple Developer and Bluetooth SIG member support routes, then either supplies their written replies or explicitly authorizes submission of the reviewed packets through eligible no-spend private channels.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'Support continuation: after that authorization, an agent may submit and read back only the reviewed eligible private requests while `uploadAllowed` remains `false`; a paid/limited incident, membership, terms, identifier, qualification, fee, or public post still requires separate approval.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'Release continuation: Unit 7b upload begins only if written Apple technical/distribution and Bluetooth SIG answers open this exact developer-only internal stage; then upload the retained IPA once, read back `VALID` and internal-group attachment, and hand the physical matrix to Ari.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'Do not rebuild, renumber, upload, attach a group, invite a tester, or claim TestFlight availability while the gate remains closed.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'TestFlight delivery: build resource `ff82a34f-9c20-4a65-a107-c3a17ceb3328` is `VALID`, `IN_BETA_TESTING`, and attached only to `Drift Remote Internal`; builds 1/2/3 are attached, the existing tester count remains 1 with state `INSTALLED`, and invitation state is unchanged.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Authority: Ari explicitly superseded the worker-created written-Apple/SIG prerequisite for this existing internal delivery. The three support routes remain `human-auth-blocked` and optional for now; they stay relevant before wider distribution.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Physical evidence: build 3 is ready for Ari’s direct iPhone/iPad foreground-recovery, Home, drag, scroll, HDMI, idle-timer, and restoration matrix; no physical result is inferred from TestFlight state.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Owner: Ari installs build 3 from TestFlight on iPhone and iPad and records the direct two-device matrix.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Release closure: do not rebuild, renumber, retry the consumed build-3 upload, create a group, invite a tester, or alter the existing tester relationship.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Wider distribution: external TestFlight and the App Store remain closed pending direct physical evidence and a new explicit decision informed by the Apple/Bluetooth qualification gaps.' "$repo_root/AUTOPILOT-STATE.md"
 if rg -n 'Resume only after authenticated private Apple and Bluetooth SIG routes produce written answers' "$repo_root/AUTOPILOT-STATE.md"; then
   print -u2 "Recovery still deadlocks before support submission"
   exit 1
