@@ -1,6 +1,6 @@
 # Distribution feasibility
 
-**Assessment date:** 2026-08-16
+**Assessment date:** 2026-08-17
 **Current boundary:** developer-only experiment; no claim of Bluetooth qualification or App Store distribution readiness
 
 Drift Remote uses public `CBPeripheralManager` APIs to publish a clean-room HID-over-GATT peripheral from an iPhone or iPad. The current build publishes the HID and Battery services. It does not publish the Device Information Service or a PnP ID, and it does not contain a Bluetooth SIG- or USB-IF-assigned vendor identifier.
@@ -27,16 +27,18 @@ Drift also declares the `bluetooth-peripheral` background mode. That declaration
 | Apple distribution-policy support | `human-auth-blocked` | None filed; authenticated private contact form required. |
 | Bluetooth SIG qualification support | `human-auth-blocked` | None filed; existing member authentication required, and no membership/terms/fee is authorized. |
 
-Prepared private packets and exact resume triggers are retained in the Desk task evidence. Processing builds 1 and 2 is not written clearance for build 3, the adopted HID service, HOGP conformance, or broader distribution.
+Prepared private packets remain retained in the Desk task evidence. The support questions remain open evidence for any wider distribution decision; they are not retroactively treated as an internal-upload prerequisite. Processing any internal build is not written clearance for the adopted HID service, HOGP conformance, external TestFlight, or public distribution.
 
 ## Release decision
 
-Development, tests, review, a signed archive, and App Store validation for version 1.0 build 3 may proceed. Upload or attachment of build 3 is fail-closed until both of these are in writing for this exact app shape and developer-only internal stage:
+On 2026-08-17 Ari explicitly superseded the worker-created written-Apple/SIG prerequisite for the existing developer-only internal group and authorized one upload of the exact retained build-3 IPA, attachment only to `Drift Remote Internal`, and no tester change. Build 3 is now `VALID` and `IN_BETA_TESTING`: App Store Connect build `ff82a34f-9c20-4a65-a107-c3a17ceb3328`, uploaded at `2026-08-17T09:46:52-07:00`, is attached only to group `e3478d27-82bf-4546-8ac1-4064f2434b64`. Builds 1, 2, and 3 are attached; the existing tester count remains one with state `INSTALLED`, and invitation state is unchanged.
 
-1. Apple confirms that publishing the adopted HID service through Core Bluetooth is supported for third-party distribution in this use case.
-2. The Bluetooth SIG confirms the qualification and vendor-identity path and the exact point at which it applies to developer-only internal TestFlight distribution.
+This internal delivery is a private compatibility experiment, not a conformance, qualification, external-beta, or App Store readiness claim. Before widening distribution, the decision still needs direct build-3 physical evidence and an explicit resolution of both open questions:
 
-Builds 1 and 2 remain evidence from a private developer experiment. No additional tester may be invited, and external TestFlight or App Store distribution may not begin, without a new explicit decision grounded in the authoritative replies and any required qualification work.
+1. Whether Apple supports publishing the adopted HID service through Core Bluetooth for third-party distribution in this use case.
+2. Which Bluetooth SIG qualification and legitimate vendor-identity path applies before wider distribution.
+
+No additional tester may be invited, and external TestFlight or App Store distribution may not begin, without a new explicit decision grounded in physical evidence, the authoritative gaps above, and any required qualification work.
 
 ## Evidence discipline
 
@@ -48,6 +50,6 @@ Builds 1 and 2 remain evidence from a private developer experiment. No additiona
 
 ## Delivery discipline
 
-Before any delivery, inventory App Store Connect for version 1.0 build 3 and bind the merged source, generated project, archive, and IPA identities. The target is one successful build 3 upload at most. An ambiguous transport result must be reconciled against server state before any retry; retry only after authoritative rejection and a fresh empty inventory. Never create a second successful build 3 delivery.
+Before delivery, App Store Connect was inventoried for version 1.0 build 3 and the merged source, generated project, archive, and IPA identities were bound. The target was one successful build 3 upload at most. The upload succeeded once, and a later read-back connection error was reconciled against the server-created `VALID` build without retry. The retained rule remains: retry only after authoritative rejection and a fresh empty inventory. Never create a second successful build 3 delivery.
 
-Attachment is limited to the exact existing `Drift Remote Internal` developer-only group. Do not create a group, invite a tester, change the tester set, or persist tester identifiers. Upload remains prohibited while the private guidance states above are blocked, regardless of archive or validation success.
+Attachment remains limited to the exact existing `Drift Remote Internal` developer-only group. Do not create a group, invite a tester, change the tester set, persist tester identifiers, or retry the consumed build-3 upload. Apple/SIG guidance is a wider-distribution gate, not a reason to undo or repeat this completed internal delivery.
