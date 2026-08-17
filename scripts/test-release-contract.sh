@@ -97,8 +97,14 @@ grep -Fq 'Artifact: version 1.0 build 3 IPA SHA-256 `113e6cfd0e346e3b6f916234cdc
 grep -Fq 'App Store preflight: authenticated validation passed without upload; version 1.0 build 3 remains absent; `Drift Remote Internal` still contains only builds 1 and 2; tester set/count stayed unchanged at 1 and invitation delta stayed 0; no raw tester data or fingerprint was persisted.' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'Authority: Apple technical, Apple distribution-policy, and Bluetooth SIG routes are each `human-auth-blocked`; no case was filed, no written response exists, and `uploadAllowed` remains `false`.' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'Physical evidence: build-3 device testing has not run because the build is not delivered; Ari owns the iPhone/iPad, foreground-recovery, Home, drag, scroll, HDMI, idle-timer, and restoration observations.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'Resume only after authenticated private Apple and Bluetooth SIG routes produce written answers. Upload the retained IPA only if both written answers open this exact developer-only internal stage; then read back `VALID` and internal-group attachment before Ari runs the physical matrix.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Owner: Ari first authenticates the existing private Apple Developer and Bluetooth SIG member support routes, then either supplies their written replies or explicitly authorizes submission of the reviewed packets through eligible no-spend private channels.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Support continuation: after that authorization, an agent may submit and read back only the reviewed eligible private requests while `uploadAllowed` remains `false`; a paid/limited incident, membership, terms, identifier, qualification, fee, or public post still requires separate approval.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Release continuation: Unit 7b upload begins only if written Apple technical/distribution and Bluetooth SIG answers open this exact developer-only internal stage; then upload the retained IPA once, read back `VALID` and internal-group attachment, and hand the physical matrix to Ari.' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'Do not rebuild, renumber, upload, attach a group, invite a tester, or claim TestFlight availability while the gate remains closed.' "$repo_root/AUTOPILOT-STATE.md"
+if rg -n 'Resume only after authenticated private Apple and Bluetooth SIG routes produce written answers' "$repo_root/AUTOPILOT-STATE.md"; then
+  print -u2 "Recovery still deadlocks before support submission"
+  exit 1
+fi
 if rg -n 'Gate: Unit 0a|before Unit 1a|Build 2 validates|Build 2 fixes|Unit 6b\.3 final-source-bound coverage is next|Run Unit 6b\.3|distinct fixed-SHA cold re-review is next|Obtain a distinct fixed-SHA cold re-review of the current|Remediation: Unit 6b\.7 is closed|Unit 6b\.7 origin-release preservation is active|Complete Unit 6b\.7 red-to-green verification' "$repo_root/AUTOPILOT-STATE.md" "$repo_root/README.md" "$manifest"; then
   print -u2 "Stale build-2, Unit-0, or Unit-6 recovery state found"
   exit 1
