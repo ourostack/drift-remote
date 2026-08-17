@@ -9,6 +9,7 @@ cd "$repo_root"
 [[ -f DriftRemote/Resources/Info.plist ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :NSBluetoothAlwaysUsageDescription' DriftRemote/Resources/Info.plist)" == "Drift uses Bluetooth to appear as a remote to another device you choose. It does not scan for or collect data from nearby devices." ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes:0' DriftRemote/Resources/Info.plist)" == "bluetooth-peripheral" ]]
+[[ "$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' DriftRemote/Resources/Info.plist)" == "false" ]]
 if /usr/libexec/PlistBuddy -c 'Print :NSBluetoothPeripheralUsageDescription' DriftRemote/Resources/Info.plist >/dev/null 2>&1; then
   print -u2 "Legacy Bluetooth usage key must not exist"
   exit 1
@@ -17,7 +18,9 @@ grep -q 'PRODUCT_BUNDLE_IDENTIFIER: app.driftremote' project.yml
 grep -q 'TARGETED_DEVICE_FAMILY: "1,2"' project.yml
 grep -q 'MARKETING_VERSION: "1.0"' project.yml
 grep -q 'CURRENT_PROJECT_VERSION: "3"' project.yml
+grep -q 'LM_FILTER_WARNINGS: true' project.yml
 [[ "$(grep -c 'CURRENT_PROJECT_VERSION = 3;' DriftRemote.xcodeproj/project.pbxproj)" == "2" ]]
+[[ "$(grep -c 'LM_FILTER_WARNINGS = YES;' DriftRemote.xcodeproj/project.pbxproj)" == "2" ]]
 if rg -q 'CURRENT_PROJECT_VERSION = 2;' DriftRemote.xcodeproj/project.pbxproj; then
   print -u2 "Generated project still contains build 2"
   exit 1

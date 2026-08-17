@@ -11,6 +11,7 @@ jq -e '.team.teamId == "743GT2AJ24" and .team.providerPublicId == "9735080289"' 
 jq -e '.channels[0].testflight.groups == [{"name":"Drift Remote Internal","type":"internal","feedbackEnabled":true}]' "$manifest" >/dev/null
 jq -e '.channels[0].testflight.build.autoNotifyEnabled == true and .channels[0].testflight.build.notifyTesters == false' "$manifest" >/dev/null
 jq -e '.channels[0].store.screenshots == []' "$manifest" >/dev/null
+jq -e '.channels[0].store.exportCompliance == {"usesEncryption":false,"exempt":false}' "$manifest" >/dev/null
 jq -e '.channels[0].testflight.build.number == "3"' "$manifest" >/dev/null
 jq -e '.channels[0].testflight.build.whatsNew | contains("Build 3") and contains("reconnection") and contains("two-finger Scroll") and contains("local Test Report") and contains("background") and contains("compatibility tests")' "$manifest" >/dev/null
 jq -e '.channels[0].testflight.betaApp.description | contains("foreground-controlled") and contains("does not identify the target") and contains("no receiver app or Wi-Fi")' "$manifest" >/dev/null
@@ -41,6 +42,7 @@ if rg -n 'Command-H' "$repo_root/DriftRemote" "$repo_root/README.md" "$repo_root
   exit 1
 fi
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :NSBluetoothAlwaysUsageDescription' "$info")" == "Drift uses Bluetooth to appear as a remote to another device you choose. It does not scan for or collect data from nearby devices." ]]
+[[ "$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$info")" == "false" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :NSPrivacyTracking' "$privacy")" == "false" ]]
 grep -q 'NSPrivacyAccessedAPICategoryUserDefaults' "$privacy"
 grep -q 'CA92.1' "$privacy"
@@ -102,6 +104,8 @@ fi
 grep -Fq 'source_build_number=' "$repo_root/scripts/archive.sh"
 grep -Fq 'DRIFT_TESTFLIGHT_BUILD_NUMBER:-$source_build_number' "$repo_root/scripts/archive.sh"
 grep -Fq 'ApplicationProperties:CFBundleVersion' "$repo_root/scripts/archive.sh"
+grep -Fq 'saw_warning=0' "$repo_root/scripts/archive.sh"
+grep -Fq '(( saw_warning == 0 ))' "$repo_root/scripts/archive.sh"
 if rg -n 'DRIFT_TESTFLIGHT_BUILD_NUMBER:-1|same Apple (ID|Account).*(connect|pair)|because.*Apple Account' "$repo_root/scripts/archive.sh" "$repo_root/DriftRemote" "$repo_root/README.md" "$repo_root/docs" "$repo_root/distribution"; then
   print -u2 "Hard-coded build default or conclusive Apple Account claim found"
   exit 1
