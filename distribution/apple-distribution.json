@@ -11,12 +11,15 @@
     "providerPublicId": "9735080289"
   },
   "releasePolicy": {
-    "stage": "developer-only-internal",
+    "stage": "developer-only-internal-delivered",
     "authority": {
       "appleTechnical": "human-auth-blocked",
       "appleDistribution": "human-auth-blocked",
       "bluetoothSIG": "human-auth-blocked",
-      "uploadAllowed": false
+      "internalDeliveryDecision": "operator-authorized",
+      "internalDeliveryDecisionAt": "2026-08-17T16:35:19Z",
+      "uploadAllowed": false,
+      "uploadClosure": "successful-upload-consumed"
     },
     "testers": {
       "targetExistingGroup": "Drift Remote Internal",
@@ -27,6 +30,12 @@
       "version": "1.0",
       "build": "3",
       "maximumSuccessfulUploads": 1,
+      "successfulUploads": 1,
+      "buildId": "ff82a34f-9c20-4a65-a107-c3a17ceb3328",
+      "uploadedAt": "2026-08-17T09:46:52-07:00",
+      "processingState": "VALID",
+      "internalBuildState": "IN_BETA_TESTING",
+      "targetGroupId": "e3478d27-82bf-4546-8ac1-4064f2434b64",
       "inventoryBeforeUpload": true,
       "reconcileAmbiguousAttemptBeforeRetry": true,
       "retryOnlyAfterAuthoritativeRejectionAndEmptyInventory": true
