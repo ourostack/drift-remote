@@ -87,18 +87,20 @@ grep -Fq 'Device Information Service or a PnP ID' "$repo_root/docs/distribution-
 [[ "$(grep -c '`human-auth-blocked`' "$repo_root/docs/distribution-feasibility.md")" == "3" ]]
 grep -Fq 'one successful build 3 upload' "$repo_root/docs/distribution-feasibility.md"
 grep -Fq 'retry only after authoritative rejection and a fresh empty inventory' "$repo_root/docs/distribution-feasibility.md"
-if rg -n 'Unit 5 release alignment is active|Run Unit 5c full exact-head candidate verification' "$repo_root/AUTOPILOT-STATE.md"; then
-  print -u2 "Stale Unit 5 recovery state found"
+if rg -n 'Unit 5 release alignment is active|Run Unit 5c full exact-head candidate verification|Baseline: `origin/main` at `239f578`|Branch/worktree: `root/roadmap-chain`|Reviewed boundary: exact candidate|another distinct fixed-SHA cold re-review is active|Dispatch a fresh cold reviewer against the exact current pushed head|No PR is open' "$repo_root/AUTOPILOT-STATE.md"; then
+  print -u2 "Stale pre-merge recovery state found"
   exit 1
 fi
-grep -Fq 'Reviewed boundary: exact candidate `2f4d6305e456552fe8e6115f5df995a5c3420557` / tree `5286430b3a74ea17c8ff2d6daaba619816534599` received no BLOCKER, four MAJOR, and two MINOR findings in Unit 6a.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'Remediation: Unit 6b.8 is closed by exact pushed red `d9d90bbf5d8287dad0a0f0980604637ef8fdf752` / tree `2ead9fc1882ce866ec5aacf575de01f736654130`, source green `c4144c5f940c3cbde5186a9e031515d6d2277e1b` / tree `e00ba8a3976717973633bb05dd3cce97129a7ea7`, and complete evidence head `51e2350ad5708f6617a0e910e4d411572c9f1d22` / tree `5e1e0e1ad8cf503600581a95c9e39ca4feffce09`; another distinct fixed-SHA cold re-review is active.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'Dispatch a fresh cold reviewer against the exact current pushed head; only a `CONVERGED` verdict may advance to PR and CI.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'No PR is open, no physical success is claimed, and Build 3 upload remains fail-closed.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'Build 3 upload remains fail-closed' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'all three private guidance routes remain `human-auth-blocked`' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Outcome: `BLOCKED_WAITING_EXTERNAL`; engineering and signed-artifact preflight are complete, but build 3 was not uploaded or delivered.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Merged source: `origin/main` at `be21200c808c253ea8ac19f4796f5e97ee4e566a`, tree `0299b87957d8a03e92958e273c8f473484f3b8b0`; PR #5 delivered the reviewed feature tree and PR #6 delivered warning-fatal release hygiene.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Artifact: version 1.0 build 3 IPA SHA-256 `113e6cfd0e346e3b6f916234cdc6fd08b160731fa5a443f2d38a229368f87b61`; signed archive/IPA, manifest, and redacted logs are retained on the build host at `/Users/arimendelow/Projects/_retired-worktree-artifacts/2026-08-16/drift-remote-1.0-build3-be21200`.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'App Store preflight: authenticated validation passed without upload; version 1.0 build 3 remains absent; `Drift Remote Internal` still contains only builds 1 and 2; tester set/count stayed unchanged at 1 and invitation delta stayed 0; no raw tester data or fingerprint was persisted.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Authority: Apple technical, Apple distribution-policy, and Bluetooth SIG routes are each `human-auth-blocked`; no case was filed, no written response exists, and `uploadAllowed` remains `false`.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Physical evidence: build-3 device testing has not run because the build is not delivered; Ari owns the iPhone/iPad, foreground-recovery, Home, drag, scroll, HDMI, idle-timer, and restoration observations.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Resume only after authenticated private Apple and Bluetooth SIG routes produce written answers. Upload the retained IPA only if both written answers open this exact developer-only internal stage; then read back `VALID` and internal-group attachment before Ari runs the physical matrix.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Do not rebuild, renumber, upload, attach a group, invite a tester, or claim TestFlight availability while the gate remains closed.' "$repo_root/AUTOPILOT-STATE.md"
 if rg -n 'Gate: Unit 0a|before Unit 1a|Build 2 validates|Build 2 fixes|Unit 6b\.3 final-source-bound coverage is next|Run Unit 6b\.3|distinct fixed-SHA cold re-review is next|Obtain a distinct fixed-SHA cold re-review of the current|Remediation: Unit 6b\.7 is closed|Unit 6b\.7 origin-release preservation is active|Complete Unit 6b\.7 red-to-green verification' "$repo_root/AUTOPILOT-STATE.md" "$repo_root/README.md" "$manifest"; then
-  print -u2 "Stale build-2, Unit-0, Unit-6b.7, or pre-6b.8 recovery state found"
+  print -u2 "Stale build-2, Unit-0, or Unit-6 recovery state found"
   exit 1
 fi
 grep -Fq 'source_build_number=' "$repo_root/scripts/archive.sh"
