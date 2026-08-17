@@ -2,20 +2,14 @@ import SwiftUI
 
 struct PairingHelpView: View {
     @Binding var target: TargetKind
-    let onCompatibility: () -> Void
+    @ObservedObject var coordinator: RemoteCoordinator
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Picker("Target", selection: $target) {
-                        ForEach(TargetKind.allCases, id: \.self) { target in
-                            Text(target.label).tag(target)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("pairing.target")
+                    PairingTargetSelector(selection: $target)
 
                     if target == .iphone {
                         Text("First turn on Settings › Accessibility › Touch › AssistiveTouch on the iPhone you want to control.")
@@ -39,11 +33,33 @@ struct PairingHelpView: View {
                             .foregroundStyle(DriftStyle.textSecondary)
                     }
 
-                    Button("Compatibility") { onCompatibility() }
-                        .font(.driftRounded(.body, weight: .semibold))
-                        .foregroundStyle(DriftStyle.accent)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .accessibilityIdentifier("pairing.compatibility")
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Test & Support")
+                            .font(.driftRounded(.headline, weight: .semibold))
+
+                        VStack(spacing: 8) {
+                            NavigationLink {
+                                CompatibilityView(coordinator: coordinator)
+                            } label: {
+                                HelpDestinationLabel(title: "What Works", symbol: "checkmark.circle")
+                            }
+                            .accessibilityIdentifier("pairing.whatWorks")
+
+                            NavigationLink {
+                                TestReportView(coordinator: coordinator)
+                            } label: {
+                                HelpDestinationLabel(title: "Test Report", symbol: "doc.text")
+                            }
+                            .accessibilityIdentifier("pairing.report")
+
+                            NavigationLink {
+                                DiagnosticsView(coordinator: coordinator)
+                            } label: {
+                                HelpDestinationLabel(title: "Diagnostics", symbol: "waveform.path.ecg")
+                            }
+                            .accessibilityIdentifier("pairing.diagnostics")
+                        }
+                    }
                 }
                 .padding(24)
             }
@@ -59,6 +75,61 @@ struct PairingHelpView: View {
         }
         .preferredColorScheme(.dark)
         .accessibilityIdentifier("pairing.sheet")
+    }
+}
+
+private struct PairingTargetSelector: View {
+    @Binding var selection: TargetKind
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(TargetKind.allCases, id: \.self) { target in
+                Button {
+                    selection = target
+                } label: {
+                    Text(target.label)
+                        .font(.driftRounded(.subheadline, weight: .semibold))
+                        .foregroundStyle(target == selection ? DriftStyle.background : DriftStyle.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(target == selection ? DriftStyle.textPrimary : Color.clear)
+                        .clipShape(Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("pairing.target.\(target.rawValue)")
+                .accessibilityAddTraits(target == selection ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(DriftStyle.surfacePressed)
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(DriftStyle.stroke, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("pairing.target")
+        .accessibilityLabel("Target device")
+    }
+}
+
+private struct HelpDestinationLabel: View {
+    let title: String
+    let symbol: String
+
+    var body: some View {
+        HStack {
+            Image(systemName: symbol)
+            Text(title)
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(DriftStyle.textSecondary)
+        }
+        .font(.driftRounded(.body, weight: .semibold))
+        .foregroundStyle(DriftStyle.textPrimary)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, minHeight: 50)
+        .background(DriftStyle.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(DriftStyle.stroke, lineWidth: 1))
     }
 }
 

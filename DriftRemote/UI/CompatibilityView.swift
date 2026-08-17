@@ -6,35 +6,36 @@ struct CompatibilityView: View {
     @State private var confirmReset = false
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                LazyVStack(spacing: 12) {
-                    ForEach(CompatibilityCheck.allCases, id: \.self) { check in
-                        CompatibilityRow(
-                            check: check,
-                            result: coordinator.compatibility[check] ?? .unverified,
-                            select: { coordinator.setCompatibility($0, for: check) }
-                        )
-                    }
+        ScrollView {
+            LazyVStack(spacing: 12) {
+                ForEach(CompatibilityCheck.allCases, id: \.self) { check in
+                    CompatibilityRow(
+                        check: check,
+                        result: coordinator.compatibility[check] ?? .unverified,
+                        select: { coordinator.setCompatibility($0, for: check) }
+                    )
+                }
 
-                    Text("Saved only on this device.")
-                        .font(.driftRounded(.caption))
-                        .foregroundStyle(DriftStyle.textSecondary)
-                        .padding(.top, 12)
+                Text("Saved only on this device.")
+                    .font(.driftRounded(.caption))
+                    .foregroundStyle(DriftStyle.textSecondary)
+                    .padding(.top, 12)
 
-                    Button("Reset results", role: .destructive) { confirmReset = true }
+                Button(role: .destructive) { confirmReset = true } label: {
+                    Text("Reset Results")
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .accessibilityIdentifier("compatibility.reset")
+                        .contentShape(Rectangle())
                 }
-                .padding(20)
+                    .accessibilityIdentifier("compatibility.reset")
             }
-            .background(DriftStyle.background)
-            .navigationTitle("What works")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
+            .padding(20)
+        }
+        .background(DriftStyle.background)
+        .navigationTitle("What Works")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { dismiss() }
             }
         }
         .preferredColorScheme(.dark)
@@ -116,6 +117,7 @@ private struct CompatibilityRow: View {
         case .pointer: "Pointer"
         case .click: "Click"
         case .drag: "Drag"
+        case .scroll: "Scroll"
         case .back: "Back"
         case .home: "Home"
         case .playPause: "Play/Pause"
@@ -126,6 +128,7 @@ private struct CompatibilityRow: View {
         switch check {
         case .pointer, .click: "Bluetooth pointer"
         case .drag: "Hold, then move"
+        case .scroll: "Two-finger • Beta"
         case .back: "Escape • Beta"
         case .home: "Consumer AC Home • Beta"
         case .playPause: "Consumer play/pause • Beta"

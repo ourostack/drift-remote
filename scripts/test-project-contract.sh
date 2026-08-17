@@ -15,27 +15,43 @@ if /usr/libexec/PlistBuddy -c 'Print :NSBluetoothPeripheralUsageDescription' Dri
 fi
 grep -q 'PRODUCT_BUNDLE_IDENTIFIER: app.driftremote' project.yml
 grep -q 'TARGETED_DEVICE_FAMILY: "1,2"' project.yml
-grep -q 'CURRENT_PROJECT_VERSION: "2"' project.yml
+grep -q 'MARKETING_VERSION: "1.0"' project.yml
+grep -q 'CURRENT_PROJECT_VERSION: "3"' project.yml
+[[ "$(grep -c 'CURRENT_PROJECT_VERSION = 3;' DriftRemote.xcodeproj/project.pbxproj)" == "2" ]]
+if rg -q 'CURRENT_PROJECT_VERSION = 2;' DriftRemote.xcodeproj/project.pbxproj; then
+  print -u2 "Generated project still contains build 2"
+  exit 1
+fi
 grep -q 'DriftRemote iPhone:' project.yml
 grep -q 'DriftRemote iPad:' project.yml
+jq -e '.UIBackgroundModes == ["bluetooth-peripheral"]' <(/usr/bin/plutil -convert json -o - DriftRemote/Resources/Info.plist) >/dev/null
 grep -Fq 'title: "Ready to connect"' DriftRemote/Model/RemoteSession.swift
 grep -Fq 'Your other device may connect automatically.' DriftRemote/Model/RemoteSession.swift
 grep -Fq 'Open Connection Help if you need the Bluetooth Settings fallback.' DriftRemote/Model/RemoteSession.swift
 grep -Fq '.navigationTitle("Connection Help")' DriftRemote/UI/PairingHelpView.swift
 grep -Fq '.navigationBarTitleDisplayMode(.inline)' DriftRemote/UI/PairingHelpView.swift
-if rg -q 'font\(\.system\(size:' DriftRemote/UI/PairingHelpView.swift DriftRemote/UI/CompatibilityView.swift; then
-  print -u2 "Help and compatibility text must use Dynamic Type styles"
+if rg -q 'font\(\.system\(size:' DriftRemote/UI/PairingHelpView.swift DriftRemote/UI/CompatibilityView.swift DriftRemote/UI/TestReportView.swift; then
+  print -u2 "Help, compatibility, and report text must use Dynamic Type styles"
   exit 1
 fi
 grep -Fq 'Drift may connect automatically.' DriftRemote/UI/PairingHelpView.swift
 grep -Fq 'If it doesn’t, open Settings › Bluetooth' DriftRemote/UI/PairingHelpView.swift
 grep -Fq '.accessibilityLabel("Connection help")' DriftRemote/UI/RemoteView.swift
 grep -Fq 'case .home: "Sends the standard Home command to the other device."' DriftRemote/UI/RemoteView.swift
-grep -Fq 'Text(compact ? "Tap to click • Hold to drag" : session.detail)' DriftRemote/UI/RemoteView.swift
+grep -Fq 'StatusHeaderLayout.usesCompactInstructions(' DriftRemote/UI/RemoteView.swift
+grep -Fq '"Tap • Hold to drag • Two fingers to scroll"' DriftRemote/UI/RemoteView.swift
+grep -Fq '.navigationTitle("Test Report")' DriftRemote/UI/TestReportView.swift
+grep -Fq '.navigationTitle("Diagnostics")' DriftRemote/UI/TestReportView.swift
+grep -Fq '.accessibilityIdentifier("diagnostics.preview")' DriftRemote/UI/TestReportView.swift
 
 screenshot_script="scripts/capture-screenshots.sh"
-grep -Fq 'portrait_fixtures=(readyToPair connected disconnected pairingHelp compatibilityMixed connectedMouseKeyboard connectedMouseConsumer connectedBoot)' "$screenshot_script"
-grep -Fq 'accessibility_fixtures=(pairingHelp compatibilityMixed)' "$screenshot_script"
+grep -Fq 'portrait_fixtures=(connected pairingHelp compatibilityMixed testReport diagnostics)' "$screenshot_script"
+grep -Fq 'accessibility_fixtures=(pairingHelp compatibilityMixed testReport)' "$screenshot_script"
 grep -Fq 'accessibility-extra-extra-extra-large' "$screenshot_script"
 grep -Fq 'landscape-connected-standard.png' "$screenshot_script"
 grep -Fq 'VisualSnapshotTests/testConnectedLandscapeSnapshot' "$screenshot_script"
+grep -Fq 'settled_frame_attempts=12' "$screenshot_script"
+grep -Fq 'settled_frame_interval=1' "$screenshot_script"
+grep -Fq 'cmp -s "$first" "$second"' "$screenshot_script"
+grep -Fq 'xcrun simctl uninstall "$id" "$bundle_id"' "$screenshot_script"
+grep -Fq 'Expected 18 screenshots' "$screenshot_script"

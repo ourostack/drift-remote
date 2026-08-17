@@ -26,6 +26,27 @@ final class HIDContractTests: XCTestCase {
         XCTAssertEqual(HIDReport.mouse(x: -127, y: 127).data, Data([0, 0x81, 0x7F, 0]))
     }
 
+    func testReportMouseCarriesSignedWheelWithoutPointerOrButtonMovement() {
+        XCTAssertEqual(
+            HIDReport.mouseReport(buttons: 0, x: 0, y: 0, wheel: 8).data,
+            Data([0, 0, 0, 8])
+        )
+        XCTAssertEqual(
+            HIDReport.mouseReport(buttons: 0, x: 0, y: 0, wheel: -8).data,
+            Data([0, 0, 0, 0xF8])
+        )
+        XCTAssertEqual(
+            HIDReport.mouseReport(buttons: 7, x: -127, y: 127, wheel: -127).data,
+            Data([7, 0x81, 0x7F, 0x81])
+        )
+    }
+
+    func testPointerDragAndBootMousePayloadsRemainWheelFree() {
+        XCTAssertEqual(HIDReport.mouse(x: 2, y: -3).data, Data([0, 2, 0xFD, 0]))
+        XCTAssertEqual(HIDReport.mouseReport(buttons: 1, x: 2, y: -3).data, Data([1, 2, 0xFD, 0]))
+        XCTAssertEqual(HIDReport.bootMouseReport(buttons: 0, x: 2, y: -3).data, Data([0, 2, 0xFD]))
+    }
+
     func testHomeAndPlayPauseUseIndependentConsumerUsages() {
         XCTAssertNotEqual(HIDReport.home.data, HIDReport.playPause.data)
         XCTAssertEqual(HIDReport.consumerNeutral.data, Data([0, 0]))

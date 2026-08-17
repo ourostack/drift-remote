@@ -8,8 +8,11 @@ output="$repo_root/artifacts/screenshots"
 scratch="$repo_root/build/screenshots"
 derived_data="$scratch/DerivedData"
 bundle_id="app.driftremote"
-portrait_fixtures=(readyToPair connected disconnected pairingHelp compatibilityMixed connectedMouseKeyboard connectedMouseConsumer connectedBoot)
-accessibility_fixtures=(pairingHelp compatibilityMixed)
+portrait_fixtures=(connected pairingHelp compatibilityMixed testReport diagnostics)
+accessibility_fixtures=(pairingHelp compatibilityMixed testReport)
+settled_frame_attempts=12
+settled_frame_interval=1
+presentation_window=4
 
 rm -rf "$output" "$scratch"
 mkdir -p "$output" "$scratch"
@@ -28,10 +31,27 @@ capture_fixture() {
   local id="$1"
   local fixture="$2"
   local destination="$3"
+  local stem="${destination:t:r}"
+  local first="$scratch/$stem-settle-a.png"
+  local second="$scratch/$stem-settle-b.png"
+  local attempt
+
   xcrun simctl terminate "$id" "$bundle_id" >/dev/null 2>&1 || true
   xcrun simctl launch "$id" "$bundle_id" -drift-fixture "$fixture" -AppleLanguages '(en)' -AppleLocale en_US >/dev/null
-  sleep 2
-  xcrun simctl io "$id" screenshot "$destination" >/dev/null
+  sleep "$presentation_window"
+
+  for attempt in {1..$settled_frame_attempts}; do
+    xcrun simctl io "$id" screenshot "$first" >/dev/null
+    sleep "$settled_frame_interval"
+    xcrun simctl io "$id" screenshot "$second" >/dev/null
+    if cmp -s "$first" "$second"; then
+      cp "$second" "$destination"
+      return 0
+    fi
+  done
+
+  print -u2 "Fixture $fixture did not reach a byte-identical settled frame after $settled_frame_attempts attempts"
+  return 1
 }
 
 capture_landscape() {
@@ -65,6 +85,7 @@ for entry in "iphone:$iphone_id:DriftRemote iPhone" "ipad:$ipad_id:DriftRemote i
 
   xcrun simctl boot "$id" >/dev/null 2>&1 || true
   xcrun simctl bootstatus "$id" -b
+  xcrun simctl uninstall "$id" "$bundle_id" >/dev/null 2>&1 || true
   xcrun simctl install "$id" "$app_path"
   xcrun simctl ui "$id" appearance dark
   xcrun simctl ui "$id" content_size large
@@ -84,5 +105,5 @@ for entry in "iphone:$iphone_id:DriftRemote iPhone" "ipad:$ipad_id:DriftRemote i
 done
 
 image_count="$(find "$output" -type f -name '*.png' | wc -l | tr -d ' ')"
-[[ "$image_count" == "22" ]] || { print -u2 "Expected 22 screenshots, found $image_count"; exit 1; }
-print "Captured 22 screenshots in $output"
+[[ "$image_count" == "18" ]] || { print -u2 "Expected 18 screenshots, found $image_count"; exit 1; }
+print "Captured 18 settled screenshots in $output"

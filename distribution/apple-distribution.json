@@ -10,6 +10,28 @@
     "teamId": "743GT2AJ24",
     "providerPublicId": "9735080289"
   },
+  "releasePolicy": {
+    "stage": "developer-only-internal",
+    "authority": {
+      "appleTechnical": "human-auth-blocked",
+      "appleDistribution": "human-auth-blocked",
+      "bluetoothSIG": "human-auth-blocked",
+      "uploadAllowed": false
+    },
+    "testers": {
+      "targetExistingGroup": "Drift Remote Internal",
+      "createGroups": false,
+      "inviteNew": false
+    },
+    "delivery": {
+      "version": "1.0",
+      "build": "3",
+      "maximumSuccessfulUploads": 1,
+      "inventoryBeforeUpload": true,
+      "reconcileAmbiguousAttemptBeforeRetry": true,
+      "retryOnlyAfterAuthoritativeRejectionAndEmptyInventory": true
+    }
+  },
   "channels": [
     {
       "id": "ios-testflight",
@@ -41,12 +63,13 @@
           }
         ],
         "build": {
-          "whatsNew": "Build 2 fixes Home with Consumer AC Home and adds hold-to-drag: press and hold the trackpad, then move. Keep Drift open and wake or unlock the target; it may connect automatically. If it does not, choose Drift Remote in Settings › Bluetooth. On an iPhone target, enable AssistiveTouch first. Please retest Pointer, Click, Drag, Back, Home, and Play/Pause, then report both device models and iOS versions, the video app, adapter and TV, control results, and reconnect behavior.",
+          "number": "3",
+          "whatsNew": "Build 3 hardens reconnection, adds beta two-finger Scroll, and adds a local Test Report plus bounded Diagnostics. Keep Drift foregrounded while controlling; after returning from background, wait for Connected before input. Please retest Pointer, Click, Drag, Scroll, Back, Home, Play/Pause, and three reconnects. These are compatibility tests, not claims that every control works on every device. Reports stay local unless you choose Share.",
           "autoNotifyEnabled": true,
           "notifyTesters": false
         },
         "betaApp": {
-          "description": "Drift turns this iPhone or iPad into a simple Bluetooth remote for another Apple device connected to a TV. Keep Drift open and the target may connect automatically; if it does not, choose Drift Remote in Settings › Bluetooth. There is no receiver app or Wi-Fi required.",
+          "description": "Drift is a foreground-controlled Bluetooth remote for another Apple device connected to a TV. Keep Drift open; the target may connect automatically, or you can choose Drift Remote in Settings › Bluetooth. Drift does not identify the target, and there is no receiver app or Wi-Fi required.",
           "feedbackEmail": "ari@mendelow.me",
           "privacyPolicyUrl": "https://arimendelow.github.io/drift-remote-privacy/"
         }

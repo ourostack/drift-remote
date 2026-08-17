@@ -4,8 +4,11 @@ import UIKit
 struct RemoteView: View {
     @ObservedObject var coordinator: RemoteCoordinator
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var pairingHelp = false
     @State private var compatibility = false
+    @State private var testReport = false
+    @State private var diagnostics = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -28,7 +31,13 @@ struct RemoteView: View {
                         helpEmphasized: coordinator.session.kind == .lookingLonger,
                         helpAction: { pairingHelp = true }
                     )
-                    .frame(height: 54)
+                    .frame(
+                        height: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize) ? nil : 54
+                    )
+                    .fixedSize(
+                        horizontal: false,
+                        vertical: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize)
+                    )
 
                     if !compact { Spacer().frame(height: 16) } else { Spacer().frame(height: 8) }
 
@@ -57,18 +66,36 @@ struct RemoteView: View {
         .sheet(isPresented: $pairingHelp) {
             PairingHelpView(
                 target: $coordinator.selectedTarget,
-                onCompatibility: { compatibility = true }
+                coordinator: coordinator
             )
             .presentationCornerRadius(30)
         }
         .sheet(isPresented: $compatibility) {
-            CompatibilityView(coordinator: coordinator)
+            NavigationStack {
+                CompatibilityView(coordinator: coordinator)
+            }
+            .presentationCornerRadius(30)
+        }
+        .sheet(isPresented: $testReport) {
+            NavigationStack {
+                TestReportView(coordinator: coordinator)
+            }
+            .presentationCornerRadius(30)
+        }
+        .sheet(isPresented: $diagnostics) {
+            NavigationStack {
+                DiagnosticsView(coordinator: coordinator)
+            }
                 .presentationCornerRadius(30)
         }
         .onAppear {
+            coordinator.viewAppeared()
             pairingHelp = coordinator.opensPairingHelpInitially
             compatibility = coordinator.opensCompatibilityInitially
+            testReport = coordinator.opensTestReportInitially
+            diagnostics = coordinator.opensDiagnosticsInitially
         }
+        .onDisappear { coordinator.viewDisappeared() }
     }
 }
 
@@ -77,6 +104,7 @@ private struct StatusHeader: View {
     let compact: Bool
     let helpEmphasized: Bool
     let helpAction: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var statusColor: Color {
         switch session.kind {
@@ -87,42 +115,131 @@ private struct StatusHeader: View {
         }
     }
 
+    @ViewBuilder
     var body: some View {
-        HStack(spacing: 12) {
-            Circle()
-                .fill(statusColor)
-                .frame(width: 9, height: 9)
-                .overlay(Circle().stroke(statusColor.opacity(0.2), lineWidth: 7))
-                .padding(.leading, 4)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(session.title)
-                    .font(.driftRounded(.headline, weight: .semibold))
-                    .foregroundStyle(DriftStyle.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .accessibilityIdentifier("remote.status.title")
-                if !compact || session.isConnected {
-                    Text(compact ? "Tap to click • Hold to drag" : session.detail)
-                        .font(.driftRounded(.caption))
-                        .foregroundStyle(DriftStyle.textSecondary)
-                        .lineLimit(compact ? 1 : 2)
-                        .minimumScaleFactor(0.72)
-                        .accessibilityIdentifier("remote.status.detail")
+        if StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    statusDot
+                    Spacer()
+                    helpButton
                 }
+                statusCopy
             }
-            Spacer(minLength: 8)
-            Button(action: helpAction) {
-                Image(systemName: "questionmark")
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(helpEmphasized ? DriftStyle.background : DriftStyle.textPrimary)
-                    .frame(width: 44, height: 44)
-                    .background(helpEmphasized ? DriftStyle.warning : DriftStyle.surface)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(DriftStyle.stroke, lineWidth: 1))
+        } else {
+            HStack(spacing: 12) {
+                statusDot
+                statusCopy
+                Spacer(minLength: 8)
+                helpButton
             }
-            .accessibilityIdentifier("remote.help")
-            .accessibilityLabel("Connection help")
+        }
+    }
+
+    private var statusDot: some View {
+        Circle()
+            .fill(statusColor)
+            .frame(width: 9, height: 9)
+            .overlay(Circle().stroke(statusColor.opacity(0.2), lineWidth: 7))
+            .padding(.leading, 4)
+    }
+
+    private var statusCopy: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(session.title)
+                .font(.driftRounded(.headline, weight: .semibold))
+                .foregroundStyle(DriftStyle.textPrimary)
+                .lineLimit(StatusHeaderLayout.titleLineLimit(for: dynamicTypeSize))
+                .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.8)
+                .fixedSize(
+                    horizontal: false,
+                    vertical: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize)
+                )
+                .accessibilityIdentifier("remote.status.title")
+            if !compact || session.isConnected || dynamicTypeSize.isAccessibilitySize {
+                Text(
+                    StatusHeaderLayout.usesCompactInstructions(
+                        compact: compact,
+                        dynamicTypeSize: dynamicTypeSize
+                    )
+                        ? "Tap • Hold to drag • Two fingers to scroll"
+                        : session.detail
+                )
+                    .font(.driftRounded(.caption))
+                    .foregroundStyle(DriftStyle.textSecondary)
+                    .lineLimit(StatusHeaderLayout.detailLineLimit(for: dynamicTypeSize))
+                    .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.72)
+                    .fixedSize(
+                        horizontal: false,
+                        vertical: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize)
+                    )
+                    .accessibilityIdentifier("remote.status.detail")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var helpButton: some View {
+        Button(action: helpAction) {
+            Image(systemName: "questionmark")
+                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .foregroundStyle(helpEmphasized ? DriftStyle.background : DriftStyle.textPrimary)
+                .frame(width: 44, height: 44)
+                .background(helpEmphasized ? DriftStyle.warning : DriftStyle.surface)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(DriftStyle.stroke, lineWidth: 1))
+        }
+        .accessibilityIdentifier("remote.help")
+        .accessibilityLabel("Connection help")
+    }
+}
+
+enum StatusHeaderLayout {
+    static func usesIntrinsicHeight(for dynamicTypeSize: DynamicTypeSize) -> Bool {
+        dynamicTypeSize.isAccessibilitySize
+    }
+
+    static func titleLineLimit(for dynamicTypeSize: DynamicTypeSize) -> Int? {
+        usesIntrinsicHeight(for: dynamicTypeSize) ? nil : 1
+    }
+
+    static func detailLineLimit(for dynamicTypeSize: DynamicTypeSize) -> Int? {
+        usesIntrinsicHeight(for: dynamicTypeSize) ? nil : 2
+    }
+
+    static func usesCompactInstructions(
+        compact: Bool,
+        dynamicTypeSize: DynamicTypeSize
+    ) -> Bool {
+        compact && !usesIntrinsicHeight(for: dynamicTypeSize)
+    }
+}
+
+private enum TrackpadSpatialSourceID: Hashable {
+    case system(SpatialEventCollection.Event.ID)
+    case fixture(UInt64)
+}
+
+extension TrackpadSpatialInputKind {
+    init(spatialKind: SpatialEventCollection.Event.Kind) {
+        if spatialKind == .touch {
+            self = .touch
+        } else if spatialKind == .pencil {
+            self = .pencil
+        } else {
+            self = .pointer
+        }
+    }
+}
+
+extension TrackpadSpatialInputPhase {
+    init(spatialPhase: SpatialEventCollection.Event.Phase) {
+        if spatialPhase == .active {
+            self = .active
+        } else if spatialPhase == .ended {
+            self = .ended
+        } else {
+            self = .cancelled
         }
     }
 }
@@ -131,16 +248,15 @@ private struct TrackpadView: View {
     @ObservedObject var coordinator: RemoteCoordinator
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @State private var engine = TrackpadInteractionEngine()
-    @State private var touchActive = false
-    @State private var beganAt = ContinuousClock.now
+    @State private var adapter = TrackpadSpatialEventAdapter<TrackpadSpatialSourceID>()
     @State private var holdTask: Task<Void, Never>?
     @State private var generation: UInt = 0
     @State private var trace: [String] = []
     @State private var glowPoint: CGPoint?
+    @State private var injectedFixture = false
 
     var body: some View {
-        GeometryReader { proxy in
+        GeometryReader { _ in
             ZStack {
                 RoundedRectangle(cornerRadius: 36, style: .continuous)
                     .fill(DriftStyle.surface)
@@ -185,71 +301,103 @@ private struct TrackpadView: View {
                     .frame(width: 1, height: 1)
                     .accessibilityElement()
                     .accessibilityIdentifier("remote.trackpad.trace")
+                    .accessibilityLabel("Input trace")
                     .accessibilityValue(trace.joined(separator: "|"))
                 #endif
             }
             .contentShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
             .gesture(
-                DragGesture(minimumDistance: 0, coordinateSpace: .local)
-                    .onChanged { value in handleChanged(value.location) }
-                    .onEnded { _ in handleEnded() }
+                SpatialEventGesture(coordinateSpace: .local)
+                    .onChanged(handleSpatialEvents)
+                    .onEnded { events in
+                        handleSpatialEvents(events)
+                        finishSpatialGesture()
+                    }
             )
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("remote.trackpad")
             .accessibilityLabel("Trackpad")
-            .accessibilityHint("Glide to move the pointer. Tap to click. Hold to drag.")
+            .accessibilityHint("Glide to move the pointer. Tap to click. Hold to drag. Use two fingers to scroll.")
             .accessibilityAddTraits(.allowsDirectInteraction)
         }
         .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { cancelInteraction(traceEvent: "cancel") }
         }
-        .onDisappear { cancelInteraction(traceEvent: "disappear") }
+        .onChange(of: coordinator.interactionEpoch) { _, _ in
+            cancelInteraction(traceEvent: "epoch")
+        }
+        .onChange(of: coordinator.session.isConnected) { _, connected in
+            if !connected { cancelInteraction(traceEvent: "disconnect") }
+        }
+        .onAppear { injectTwoTouchFixtureIfRequested() }
+        .onDisappear {
+            cancelInteraction(traceEvent: "disappear")
+            adapter.resetAtGestureBoundary()
+        }
     }
 
-    private func handleChanged(_ location: CGPoint) {
-        glowPoint = location
-        guard coordinator.session.isConnected else { return }
-        if !touchActive {
-            touchActive = true
-            beganAt = .now
+    private func handleSpatialEvents(_ events: SpatialEventCollection) {
+        handleSpatialInputs(events.map { event in
+            TrackpadSpatialInput(
+                id: TrackpadSpatialSourceID.system(event.id),
+                timestamp: event.timestamp,
+                kind: TrackpadSpatialInputKind(spatialKind: event.kind),
+                location: event.location,
+                phase: TrackpadSpatialInputPhase(spatialPhase: event.phase)
+            )
+        })
+    }
+
+    private func handleSpatialInputs(_ inputs: [TrackpadSpatialInput<TrackpadSpatialSourceID>]) {
+        let touchInputs = inputs.filter { $0.kind == .touch }
+        guard coordinator.session.isConnected else {
+            if touchInputs.contains(where: { $0.phase != .active }) {
+                coordinator.unavailableTrackpadTap()
+            }
+            process(adapter.cancelActiveSequence())
+            _ = adapter.process(inputs)
+            process(adapter.cancelActiveSequence())
+            return
+        }
+
+        let previousTouchCount = adapter.activeTouchCount
+        let frameTimestamp = touchInputs.map(\.timestamp).max()
+        if let latestActive = touchInputs.last(where: { $0.phase == .active }) {
+            glowPoint = latestActive.location
+        }
+
+        let intents = adapter.process(inputs)
+        let currentTouchCount = adapter.activeTouchCount
+        if previousTouchCount == 0, currentTouchCount > 0 {
             generation &+= 1
-            engine.begin(at: location)
             appendTrace("begin")
-            scheduleHold(for: generation)
-            return
+            if currentTouchCount == 1, let frameTimestamp {
+                scheduleHold(for: generation, beganAt: frameTimestamp)
+            }
         }
-        let intents = engine.move(to: location)
-        if intents.contains(where: { if case .motion = $0 { true } else { false } }) { holdTask?.cancel() }
-        process(intents)
-    }
-
-    private func handleEnded() {
-        generation &+= 1
-        holdTask?.cancel()
-        defer {
+        if currentTouchCount != 1 || intents.contains(where: \.isPointerMotion) {
+            holdTask?.cancel()
             holdTask = nil
-            touchActive = false
-            withAnimation(.easeOut(duration: 0.18)) { glowPoint = nil }
         }
-        guard coordinator.session.isConnected, touchActive else {
-            _ = engine.cancel()
-            coordinator.unavailableTrackpadTap()
-            return
+        process(intents)
+        if currentTouchCount == 0 {
+            finishTouchSequence()
         }
-        process(engine.end(elapsed: elapsedSeconds()))
     }
 
-    private func scheduleHold(for scheduledGeneration: UInt) {
+    private func scheduleHold(for scheduledGeneration: UInt, beganAt timestamp: TimeInterval) {
         holdTask?.cancel()
         holdTask = Task { @MainActor in
             do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
-            guard touchActive, generation == scheduledGeneration, coordinator.session.isConnected else { return }
-            process(engine.hold(elapsed: elapsedSeconds()))
+            guard adapter.activeTouchCount == 1,
+                  generation == scheduledGeneration,
+                  coordinator.session.isConnected else { return }
+            process(adapter.hold(at: timestamp + 0.4))
         }
     }
 
-    private func process(_ intents: [TrackpadInteractionIntent]) {
+    private func process(_ intents: [TrackpadRouterIntent]) {
         for intent in intents {
             switch intent {
             case let .motion(delta):
@@ -258,7 +406,7 @@ private struct TrackpadView: View {
             case .beginDrag:
                 appendTrace("beginDrag")
                 let accepted = coordinator.beginDrag()
-                engine.resolveDragStart(accepted: accepted)
+                adapter.resolveDragStart(accepted: accepted)
                 if accepted {
                     scheduleFixtureCancellationIfRequested(for: generation)
                 } else {
@@ -273,6 +421,9 @@ private struct TrackpadView: View {
             case .endDrag:
                 appendTrace("endDrag")
                 coordinator.endDrag()
+            case let .scroll(detents):
+                appendTrace("scroll")
+                coordinator.sendScroll(detents)
             }
         }
     }
@@ -281,17 +432,27 @@ private struct TrackpadView: View {
         generation &+= 1
         holdTask?.cancel()
         holdTask = nil
-        let wasActive = touchActive
-        process(engine.cancel())
+        let wasActive = adapter.activeTouchCount > 0
+        process(adapter.cancelActiveSequence())
         coordinator.cancelTrackpadInteraction()
-        touchActive = false
         if wasActive { appendTrace(traceEvent) }
         withAnimation(.easeOut(duration: 0.18)) { glowPoint = nil }
     }
 
-    private func elapsedSeconds() -> TimeInterval {
-        let elapsed = beganAt.duration(to: .now)
-        return Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+    private func finishSpatialGesture() {
+        if adapter.activeTouchCount > 0 {
+            cancelInteraction(traceEvent: "cancel")
+        } else {
+            finishTouchSequence()
+        }
+        adapter.resetAtGestureBoundary()
+    }
+
+    private func finishTouchSequence() {
+        generation &+= 1
+        holdTask?.cancel()
+        holdTask = nil
+        withAnimation(.easeOut(duration: 0.18)) { glowPoint = nil }
     }
 
     private func appendTrace(_ event: String) {
@@ -301,13 +462,59 @@ private struct TrackpadView: View {
 
     private func scheduleFixtureCancellationIfRequested(for scheduledGeneration: UInt) {
         #if DEBUG
-        guard ProcessInfo.processInfo.arguments.contains("-drift-auto-cancel-active-drag") else { return }
+        let arguments = ProcessInfo.processInfo.arguments
+        let cancelsDirectly = arguments.contains("-drift-auto-cancel-active-drag")
+        let advancesEpoch = arguments.contains("-drift-auto-advance-interaction-epoch")
+        let disconnects = arguments.contains("-drift-auto-disconnect-interaction")
+        guard cancelsDirectly || advancesEpoch || disconnects else { return }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(100))
-            guard touchActive, generation == scheduledGeneration else { return }
-            cancelInteraction(traceEvent: "cancel")
+            guard adapter.activeTouchCount > 0, generation == scheduledGeneration else { return }
+            if advancesEpoch {
+                coordinator.advanceInteractionEpochForTesting()
+            } else if disconnects {
+                coordinator.disconnectInteractionForTesting()
+            } else {
+                cancelInteraction(traceEvent: "cancel")
+            }
         }
         #endif
+    }
+
+    private func injectTwoTouchFixtureIfRequested() {
+        #if DEBUG
+        guard !injectedFixture else { return }
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-drift-inject-incomplete-touch") {
+            injectedFixture = true
+            handleSpatialInputs([
+                .init(id: .fixture(1), timestamp: 0, kind: .touch, location: .zero, phase: .active)
+            ])
+            finishSpatialGesture()
+            return
+        }
+        guard arguments.contains("-drift-inject-two-touch-scroll") else { return }
+        injectedFixture = true
+        handleSpatialInputs([
+            .init(id: .fixture(1), timestamp: 0, kind: .touch, location: CGPoint(x: -1, y: 0), phase: .active),
+            .init(id: .fixture(2), timestamp: 0, kind: .touch, location: CGPoint(x: 1, y: 0), phase: .active)
+        ])
+        handleSpatialInputs([
+            .init(id: .fixture(1), timestamp: 0.016, kind: .touch, location: CGPoint(x: -1, y: 12), phase: .active),
+            .init(id: .fixture(2), timestamp: 0.016, kind: .touch, location: CGPoint(x: 1, y: 12), phase: .active)
+        ])
+        handleSpatialInputs([
+            .init(id: .fixture(1), timestamp: 0.032, kind: .touch, location: CGPoint(x: -1, y: 12), phase: .ended),
+            .init(id: .fixture(2), timestamp: 0.032, kind: .touch, location: CGPoint(x: 1, y: 12), phase: .ended)
+        ])
+        #endif
+    }
+}
+
+private extension TrackpadRouterIntent {
+    var isPointerMotion: Bool {
+        if case .motion = self { return true }
+        return false
     }
 }
 

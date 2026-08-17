@@ -10,7 +10,7 @@ struct DriftRemoteApp: App {
             RemoteView(coordinator: coordinator)
                 .preferredColorScheme(.dark)
         }
-        .onChange(of: scenePhase) { _, phase in
+        .onChange(of: scenePhase, initial: true) { _, phase in
             coordinator.scenePhaseChanged(phase)
         }
     }

@@ -36,23 +36,96 @@ final class VisualSnapshotTests: XCTestCase {
             get: { target },
             set: { target = $0 }
         )
-        let helpRenderer = ImageRenderer(
-            content: PairingHelpView(target: targetBinding, onCompatibility: {})
-                .frame(width: 393, height: 852)
-                .environment(\.dynamicTypeSize, .accessibility5)
-        )
-        XCTAssertNotNil(helpRenderer.uiImage)
-
         let coordinator = RemoteCoordinator(
             preferences: DriftPreferences(backend: MemoryPreferenceBackend()),
             fixtureName: "compatibilityMixed",
             haptic: { _ in }
         )
+        let helpRenderer = ImageRenderer(
+            content: PairingHelpView(target: targetBinding, coordinator: coordinator)
+                .frame(width: 393, height: 852)
+                .environment(\.dynamicTypeSize, .accessibility5)
+        )
+        XCTAssertNotNil(helpRenderer.uiImage)
+
         let compatibilityRenderer = ImageRenderer(
-            content: CompatibilityView(coordinator: coordinator)
+            content: NavigationStack {
+                CompatibilityView(coordinator: coordinator)
+            }
                 .frame(width: 393, height: 852)
                 .environment(\.dynamicTypeSize, .accessibility5)
         )
         XCTAssertNotNil(compatibilityRenderer.uiImage)
+
+        var report = coordinator.physicalReport
+        report.targetOS = .version(.init(major: 26, minor: 4, patch: 1))
+        coordinator.savePhysicalReport(report)
+        let reportRenderer = ImageRenderer(
+            content: NavigationStack {
+                TestReportView(coordinator: coordinator)
+            }
+                .frame(width: 393, height: 852)
+                .environment(\.dynamicTypeSize, .accessibility5)
+        )
+        XCTAssertNotNil(reportRenderer.uiImage)
+
+        let diagnosticsRenderer = ImageRenderer(
+            content: NavigationStack {
+                DiagnosticsView(coordinator: coordinator)
+            }
+                .frame(width: 393, height: 852)
+                .environment(\.dynamicTypeSize, .accessibility5)
+        )
+        XCTAssertNotNil(diagnosticsRenderer.uiImage)
+    }
+
+    func testReportFieldsStackOnlyAtAccessibilitySizes() {
+        XCTAssertTrue(TestReportLayout.stacksFields(for: .accessibility1))
+        XCTAssertTrue(TestReportLayout.stacksFields(for: .accessibility5))
+        XCTAssertFalse(TestReportLayout.stacksFields(for: .large))
+        XCTAssertFalse(TestReportLayout.stacksFields(for: .xxxLarge))
+    }
+
+    func testStatusHeaderUsesIntrinsicHeightAndCompleteCopyAtAccessibilitySizes() {
+        XCTAssertFalse(StatusHeaderLayout.usesIntrinsicHeight(for: .large))
+        XCTAssertFalse(StatusHeaderLayout.usesIntrinsicHeight(for: .xxxLarge))
+        XCTAssertTrue(StatusHeaderLayout.usesIntrinsicHeight(for: .accessibility1))
+        XCTAssertTrue(StatusHeaderLayout.usesIntrinsicHeight(for: .accessibility5))
+
+        XCTAssertEqual(StatusHeaderLayout.titleLineLimit(for: .large), 1)
+        XCTAssertEqual(StatusHeaderLayout.detailLineLimit(for: .large), 2)
+        XCTAssertNil(StatusHeaderLayout.titleLineLimit(for: .accessibility1))
+        XCTAssertNil(StatusHeaderLayout.titleLineLimit(for: .accessibility5))
+        XCTAssertNil(StatusHeaderLayout.detailLineLimit(for: .accessibility1))
+        XCTAssertNil(StatusHeaderLayout.detailLineLimit(for: .accessibility5))
+
+        XCTAssertTrue(StatusHeaderLayout.usesCompactInstructions(compact: true, dynamicTypeSize: .large))
+        XCTAssertFalse(StatusHeaderLayout.usesCompactInstructions(compact: true, dynamicTypeSize: .accessibility1))
+        XCTAssertFalse(StatusHeaderLayout.usesCompactInstructions(compact: true, dynamicTypeSize: .accessibility5))
+        XCTAssertFalse(StatusHeaderLayout.usesCompactInstructions(compact: false, dynamicTypeSize: .large))
+    }
+
+    func testReportErrorStateRenders() {
+        let backend = MemoryPreferenceBackend()
+        let store = PhysicalTestReportStore(
+            backend: backend,
+            encoder: { _ in throw CocoaError(.fileWriteUnknown) }
+        )
+        let coordinator = RemoteCoordinator(
+            preferences: DriftPreferences(backend: backend),
+            fixtureName: "testReport",
+            haptic: { _ in },
+            physicalReportStore: store
+        )
+        coordinator.savePhysicalReport(coordinator.physicalReport)
+
+        let renderer = ImageRenderer(
+            content: NavigationStack {
+                TestReportView(coordinator: coordinator)
+            }
+                .frame(width: 393, height: 852)
+        )
+
+        XCTAssertNotNil(renderer.uiImage)
     }
 }

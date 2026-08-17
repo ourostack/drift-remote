@@ -28,7 +28,11 @@ enum RemoteHapticEvent: Equatable {
 @MainActor
 final class RemoteCoordinator: ObservableObject {
     @Published private(set) var session: RemoteSession
+    @Published private(set) var interactionEpoch: UInt64 = 0
     @Published private(set) var compatibility: [CompatibilityCheck: CompatibilityResult]
+    @Published private(set) var physicalReport: PhysicalTestReportV1
+    @Published private(set) var reportErrorMessage: String? = nil
+    @Published private(set) var diagnosticsRevision: UInt64 = 0
     @Published var selectedTarget: TargetKind {
         didSet { preferences.selectedTarget = selectedTarget }
     }
@@ -37,26 +41,55 @@ final class RemoteCoordinator: ObservableObject {
     private var peripheral: (any HIDPeripheralControlling)?
     private let peripheralFactory: @MainActor () -> any HIDPeripheralControlling
     private let haptic: (RemoteHapticEvent) -> Void
+    private let idleTimerOwner: IdleTimerPolicyOwner
+    private let physicalReportStore: PhysicalTestReportStore
     private var lookupTask: Task<Void, Never>?
     private var pointerEngine = PointerEngine()
     private var dragActive = false
+    private var applicationActive = false
+    private var viewVisible = false
+    private var inputAccepted = false
+    private var latestSnapshot = HIDConnectionSnapshotV1(
+        sequence: 0,
+        connectionEpoch: 0,
+        databaseGeneration: 0,
+        managerState: .unknown,
+        databasePhase: .absent,
+        databaseOrigin: .none,
+        protocolMode: .report,
+        targetControl: .active,
+        isAdvertising: false,
+        anonymousCentralCount: 0,
+        hasActiveCentral: false,
+        activeSubscribedRoles: [],
+        baselinePendingRoles: [],
+        capabilities: [],
+        acceptsUserInput: false
+    )
     private let fixtureMode: Bool
 
     init(
         preferences: DriftPreferences = DriftPreferences(),
         fixtureName: String? = RemoteCoordinator.launchFixture,
         peripheralFactory: @escaping @MainActor () -> any HIDPeripheralControlling = { HIDPeripheralController() },
-        haptic: ((RemoteHapticEvent) -> Void)? = nil
+        haptic: ((RemoteHapticEvent) -> Void)? = nil,
+        idleTimerOwner: IdleTimerPolicyOwner = IdleTimerPolicyOwner(),
+        physicalReportStore: PhysicalTestReportStore = PhysicalTestReportStore()
     ) {
         self.preferences = preferences
         self.peripheralFactory = peripheralFactory
         self.haptic = haptic ?? Haptics.play
+        self.idleTimerOwner = idleTimerOwner
+        self.physicalReportStore = physicalReportStore
+        self.physicalReport = physicalReportStore.load()
         self.selectedTarget = Self.launchTarget ?? preferences.selectedTarget
         self.compatibility = preferences.compatibility
 
         if let fixtureName, let fixture = RemoteSession.fixture(named: fixtureName) {
             self.session = fixture
             self.fixtureMode = true
+            self.inputAccepted = fixture.isConnected
+            self.latestSnapshot = Self.fixtureSnapshot(for: fixture)
             if fixtureName == "compatibilityMixed" {
                 self.compatibility = [.pointer: .passed, .click: .failed, .drag: .unverified, .back: .unverified, .home: .unverified, .playPause: .unverified]
             }
@@ -71,6 +104,30 @@ final class RemoteCoordinator: ObservableObject {
 
     var opensPairingHelpInitially: Bool { session.fixtureName == "pairingHelp" }
     var opensCompatibilityInitially: Bool { session.fixtureName == "compatibilityMixed" }
+    var opensTestReportInitially: Bool { session.fixtureName == "testReport" }
+    var opensDiagnosticsInitially: Bool { session.fixtureName == "diagnostics" }
+
+    func viewAppeared() {
+        viewVisible = true
+        updateIdleTimerDemand()
+    }
+
+    func viewDisappeared() {
+        viewVisible = false
+        updateIdleTimerDemand()
+    }
+
+    func stop() {
+        inputAccepted = false
+        viewVisible = false
+        updateIdleTimerDemand()
+        cancelTrackpadInteraction()
+        lookupTask?.cancel()
+        lookupTask = nil
+        peripheral?.delegate = nil
+        peripheral?.stop()
+        peripheral = nil
+    }
 
     func continuePermission() {
         guard !fixtureMode else {
@@ -89,8 +146,13 @@ final class RemoteCoordinator: ObservableObject {
         }
     }
 
+    func sendScroll(_ detents: Int8) {
+        guard detents != 0, session.availability(for: .scroll) == .available else { return }
+        if !fixtureMode { _ = peripheral?.sendScroll(detents: detents) }
+    }
+
     func beginDrag() -> Bool {
-        guard session.availability(for: .pointer) == .available, !dragActive else { return false }
+        guard session.availability(for: .drag) == .available, !dragActive else { return false }
         #if DEBUG
         let fixtureAcceptsDrag = !ProcessInfo.processInfo.arguments.contains("-drift-reject-drag")
         #else
@@ -161,27 +223,101 @@ final class RemoteCoordinator: ObservableObject {
         preferences.resetCompatibility()
     }
 
+    func savePhysicalReport(_ report: PhysicalTestReportV1) {
+        do {
+            try physicalReportStore.save(report)
+            physicalReport = physicalReportStore.load()
+            reportErrorMessage = nil
+        } catch {
+            reportErrorMessage = "Couldn’t save this report."
+        }
+    }
+
+    func resetPhysicalReport() {
+        physicalReportStore.reset()
+        physicalReport = physicalReportStore.load()
+        reportErrorMessage = nil
+    }
+
+    func localTestReportBundle() -> LocalTestReportBundle? {
+        let automatic = localDiagnosticsReport()
+        return LocalTestReportBundle(
+            physical: physicalReport,
+            compatibility: compatibility,
+            automatic: automatic
+        )
+    }
+
+    func localDiagnosticsReport() -> AutomaticDiagnosticReportV1 {
+        let info = Bundle.main.infoDictionary ?? [:]
+        return AutomaticDiagnosticReportV1(
+            appVersion: info["CFBundleShortVersionString"] as? String ?? "unknown",
+            buildNumber: info["CFBundleVersion"] as? String ?? "unknown",
+            controllerClass: physicalReport.controllerClass,
+            controllerOS: physicalReport.controllerOS,
+            snapshot: latestSnapshot,
+            history: peripheral?.diagnosticJournal ?? []
+        )
+    }
+
+    func localDiagnosticsShareItem() -> LocalReportShareItem? {
+        guard let data = try? localDiagnosticsReport().canonicalJSONData() else { return nil }
+        return LocalReportShareItem(filename: "Drift-Remote-Diagnostics.json", data: data)
+    }
+
+    func clearDiagnostics() {
+        peripheral?.clearDiagnosticJournal()
+        diagnosticsRevision &+= 1
+    }
+
+    #if DEBUG
+    func advanceInteractionEpochForTesting() {
+        guard fixtureMode else { return }
+        interactionEpoch &+= 1
+    }
+
+    func disconnectInteractionForTesting() {
+        guard fixtureMode else { return }
+        cancelTrackpadInteraction()
+        session = RemoteSession.fixture(named: "readyToPair")!
+    }
+    #endif
+
     func scenePhaseChanged(_ phase: ScenePhase) {
-        if phase != .active { cancelTrackpadInteraction() }
+        applicationActive = phase == .active
+        if phase != .active {
+            inputAccepted = false
+            cancelTrackpadInteraction()
+        }
+        updateIdleTimerDemand()
         guard !fixtureMode else { return }
         switch phase {
         case .inactive:
-            break
+            peripheral?.setApplicationActive(false)
         case .background:
             lookupTask?.cancel()
+            peripheral?.setApplicationActive(false)
             session = RemoteSession.fixture(named: "controllerSuspended")!
         case .active:
-            if peripheral == nil { beginBluetooth() } else { peripheral?.republishReadiness() }
+            if !preferences.onboardingCompleted {
+                session = RemoteSession.fixture(named: "permissionPrimer")!
+            } else if peripheral == nil {
+                beginBluetooth()
+            } else {
+                peripheral?.setApplicationActive(true)
+            }
         @unknown default:
             assertionFailure("Unhandled scene phase")
         }
     }
 
     private func beginBluetooth() {
+        guard peripheral == nil else { return }
         let controller = peripheralFactory()
         controller.delegate = self
         peripheral = controller
         controller.start()
+        if applicationActive { controller.setApplicationActive(true) }
     }
 
     private func enterWaiting() {
@@ -193,6 +329,34 @@ final class RemoteCoordinator: ObservableObject {
             guard !Task.isCancelled, let self, !self.session.isConnected else { return }
             self.session = RemoteSession.fixture(named: "lookingLonger")!
         }
+    }
+
+    private func updateIdleTimerDemand() {
+        idleTimerOwner.setDemand(viewVisible && applicationActive && inputAccepted)
+    }
+
+    private static func fixtureSnapshot(for session: RemoteSession) -> HIDConnectionSnapshotV1 {
+        let connected = session.isConnected
+        var roles: [HIDReportRole] = connected ? [.reportMouse] : []
+        if session.capabilities.contains(.back) { roles.append(.reportKeyboard) }
+        if session.capabilities.contains(.home) || session.capabilities.contains(.playPause) { roles.append(.consumer) }
+        return HIDConnectionSnapshotV1(
+            sequence: connected ? 1 : 0,
+            connectionEpoch: connected ? 1 : 0,
+            databaseGeneration: 1,
+            managerState: .poweredOn,
+            databasePhase: .ready,
+            databaseOrigin: .installed,
+            protocolMode: session.protocolMode,
+            targetControl: .active,
+            isAdvertising: true,
+            anonymousCentralCount: connected ? 1 : 0,
+            hasActiveCentral: connected,
+            activeSubscribedRoles: roles,
+            baselinePendingRoles: [],
+            capabilities: Array(session.capabilities),
+            acceptsUserInput: connected
+        )
     }
 
     #if DEBUG
@@ -215,30 +379,22 @@ final class RemoteCoordinator: ObservableObject {
 
 @MainActor
 extension RemoteCoordinator: HIDPeripheralControllerDelegate {
-    func peripheralController(_ controller: any HIDPeripheralEventSource, didChange event: HIDPeripheralEvent) {
-        if case .connected = event {} else { cancelTrackpadInteraction() }
-        switch event {
-        case .preparing:
-            lookupTask?.cancel()
-            session = RemoteSession.fixture(named: "preparing")!
-        case .ready, .disconnected, .targetResumed:
-            enterWaiting()
-        case let .connected(_, keyboard, consumer, mode):
-            lookupTask?.cancel()
+    func peripheralController(_ controller: any HIDPeripheralEventSource, didPublish snapshot: HIDConnectionSnapshotV1) {
+        latestSnapshot = snapshot
+        if snapshot.connectionEpoch != interactionEpoch {
+            cancelTrackpadInteraction()
+            interactionEpoch = snapshot.connectionEpoch
+        } else if !snapshot.acceptsUserInput {
+            cancelTrackpadInteraction()
+        }
+        lookupTask?.cancel()
+        session = RemoteSession(snapshot: snapshot, hadConnectedBefore: preferences.hadConnectedBefore)
+        inputAccepted = snapshot.acceptsUserInput
+        updateIdleTimerDemand()
+        if snapshot.acceptsUserInput {
             preferences.hadConnectedBefore = true
-            session = RemoteSession.connected(keyboard: keyboard, consumer: consumer, mode: mode)
-        case .poweredOff:
-            lookupTask?.cancel(); session = RemoteSession.fixture(named: "bluetoothOff")!
-        case .unauthorized:
-            lookupTask?.cancel(); session = RemoteSession.fixture(named: "permissionDenied")!
-        case .unsupported:
-            lookupTask?.cancel(); session = RemoteSession.fixture(named: "unsupportedHardware")!
-        case .resetting:
-            lookupTask?.cancel(); session = RemoteSession.fixture(named: "resetting")!
-        case .hidServiceRejected:
-            lookupTask?.cancel(); session = RemoteSession.fixture(named: "hidServiceRejected")!
-        case .targetSuspended:
-            lookupTask?.cancel(); session = RemoteSession.fixture(named: "targetSleeping")!
+        } else if session.kind == .readyToPair || session.kind == .looking {
+            enterWaiting()
         }
     }
 }
