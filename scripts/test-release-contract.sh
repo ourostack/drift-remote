@@ -92,7 +92,7 @@ if rg -n 'Unit 5 release alignment is active|Run Unit 5c full exact-head candida
   exit 1
 fi
 grep -Fq 'Outcome: `BLOCKED_WAITING_EXTERNAL`; engineering and signed-artifact preflight are complete, but build 3 was not uploaded or delivered.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'Merged source: `origin/main` at `be21200c808c253ea8ac19f4796f5e97ee4e566a`, tree `0299b87957d8a03e92958e273c8f473484f3b8b0`; PR #5 delivered the reviewed feature tree and PR #6 delivered warning-fatal release hygiene.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Artifact source: merged `main` at `be21200c808c253ea8ac19f4796f5e97ee4e566a`, tree `0299b87957d8a03e92958e273c8f473484f3b8b0`; PR #5 delivered the reviewed feature tree and PR #6 delivered warning-fatal release hygiene.' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'Artifact: version 1.0 build 3 IPA SHA-256 `113e6cfd0e346e3b6f916234cdc6fd08b160731fa5a443f2d38a229368f87b61`; signed archive/IPA, manifest, and redacted logs are retained on the build host at `/Users/arimendelow/Projects/_retired-worktree-artifacts/2026-08-16/drift-remote-1.0-build3-be21200`.' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'App Store preflight: authenticated validation passed without upload; version 1.0 build 3 remains absent; `Drift Remote Internal` still contains only builds 1 and 2; tester set/count stayed unchanged at 1 and invitation delta stayed 0; no raw tester data or fingerprint was persisted.' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'Authority: Apple technical, Apple distribution-policy, and Bluetooth SIG routes are each `human-auth-blocked`; no case was filed, no written response exists, and `uploadAllowed` remains `false`.' "$repo_root/AUTOPILOT-STATE.md"
