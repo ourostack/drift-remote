@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "mergeBase": "239f57819e666bca6156ad90ea9ff9ce35398202",
-  "sourceRevision": "5899291a2764a75d4f2eaa4c30b272510bf67ee9",
+  "sourceRevision": "c4144c5f940c3cbde5186a9e031515d6d2277e1b",
   "sources": {
     "DriftRemote/App/DriftRemoteApp.swift": "ab6418979888e1ed687748dd07f4882430f5dcda502589d5b9c0d1643fb6b05d",
     "DriftRemote/App/IdleTimerPolicyOwner.swift": "bb7dc2fe28ab8b46c6415e57d76b7b3cc8fec0c09b47aa0479e63acb61e11deb",
-    "DriftRemote/App/RemoteCoordinator.swift": "d2f065abd8b4eec9a20523ca61651896686c839ae4bbe3cdd12a6029c9acc5bb",
+    "DriftRemote/App/RemoteCoordinator.swift": "79aaeb69f23b54e5e7542d5d09ab13918b801134854ae94fa36f10959d92d779",
     "DriftRemote/Bluetooth/HIDPeripheralController.swift": "242b8e488741b5d21caf034ebfa46eec056d5ef098bece9bb8b68686644b3c45",
     "DriftRemote/Model/CanonicalJSON.swift": "4f083a4aabc54acc3a36cc568768d1339c3f127a22402679863ed61136ef3f86",
     "DriftRemote/Model/DiagnosticReport.swift": "6b60b29c42cbf9d7bff050535bcde873e1a97902ef498d5112b7ff7369c30566",
@@ -22,11 +22,11 @@
     "DriftRemote/UI/TestReportView.swift": "0a3afbce652bb40b47c6afa5c578e037a1bd2f82e47c730469980a906d10505f"
   },
   "results": {
-    "TestResults/unit-iphone.xcresult": "ef2d0f608ec74f15c61a05deee4b23e2995b8004157592660276080843c37825",
-    "TestResults/unit-ipad.xcresult": "00ce3523d2808108450d996b20729a69f64267943e7e2e309754ec1fb12f002d",
-    "TestResults/ui-iphone.xcresult": "059fb1f7c78a7e5803025ab4b7c81342d7d1932b48f1fc396a8496b9bae22ac0",
-    "TestResults/ui-ipad.xcresult": "b5202e53f1837377fede1c83376fa94ab3e11ebdc463d76fe29cf4da21209619",
-    "TestResults/unit-6b3-final-accessibility-report-iphone.xcresult": "1ef886df066398e30d58ad96e8e31096d5f9fab5a81938b0734a14a9702553ec"
+    "TestResults/unit-iphone.xcresult": "3b66ff7fd91674e43e853536f28a834c631bf3b915b29492808abeffc879d297",
+    "TestResults/unit-ipad.xcresult": "006b9cd75f219f2a74eeca5dc695fa5f316a95174200b20da64cb11995130626",
+    "TestResults/ui-iphone.xcresult": "192524fa1f907ec9d12e5a732148783e7e4849278e7804fac843eed055234999",
+    "TestResults/ui-ipad.xcresult": "14007c3a3ff8164a20199cfffb6a98a6b35d2e8fbad308a40e2f0bed3ab20b8a",
+    "TestResults/unit-6b3-final-accessibility-report-iphone.xcresult": "efb5da2cff10bfe1373ba2534c5cbdce2ffdd2409f34ee3adcf416f769a86760"
   },
   "exceptions": {
     "DriftRemote/App/DriftRemoteApp.swift": {
@@ -101,8 +101,8 @@
             278,
             284,
             285,
-            335,
-            359
+          337,
+          361
           ],
           "rationale": "Across all five bound results, xccov emits no numeric region for these exact declarations, signatures, argument continuations, attributes, and closing braces; coordinator lifecycle and command behavior is represented by separate positive-hit regions."
         }
