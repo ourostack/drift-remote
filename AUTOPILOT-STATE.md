@@ -12,7 +12,7 @@
 - Objective: chain Drift Remote's build-3 reliability, diagnostics, scroll, launch-feasibility, review, merge, and conditional release roadmap.
 - Outcome: `INTERNAL_RELEASE_COMPLETE`; version 1.0 build 3 is ready for the existing internal tester on iPhone and iPad.
 - Artifact source: merged `main` at `be21200c808c253ea8ac19f4796f5e97ee4e566a`, tree `0299b87957d8a03e92958e273c8f473484f3b8b0`; PR #5 delivered the reviewed feature tree and PR #6 delivered warning-fatal release hygiene.
-- Doing: `/Users/arimendelow/desk/drift-remote/roadmap-chain/drift-remote/2026-08-13-roadmap-chain/doing.md`.
+- Doing: `/Users/arimendelow/desk/drift-remote/roadmap-chain/drift-remote/2026-08-13-roadmap-chain/2026-08-17-1227-doing-continuity-recalibration.md`.
 - Artifact: version 1.0 build 3 IPA SHA-256 `113e6cfd0e346e3b6f916234cdc6fd08b160731fa5a443f2d38a229368f87b61`; signed archive/IPA, manifest, and redacted logs are retained on the build host at `/Users/arimendelow/Projects/_retired-worktree-artifacts/2026-08-16/drift-remote-1.0-build3-be21200`.
 - TestFlight delivery: build resource `ff82a34f-9c20-4a65-a107-c3a17ceb3328` is `VALID`, `IN_BETA_TESTING`, and attached only to `Drift Remote Internal`; builds 1/2/3 are attached, the existing tester count remains 1 with state `INSTALLED`, and invitation state is unchanged.
 - Authority: Ari explicitly superseded the worker-created written-Apple/SIG prerequisite for this existing internal delivery. The three support routes remain `human-auth-blocked` and optional for now; they stay relevant before wider distribution.
