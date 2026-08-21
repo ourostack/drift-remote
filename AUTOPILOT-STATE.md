@@ -3,12 +3,12 @@
 ## Active continuation gate
 
 - Objective: execute the approved continuity/telemetry/target-authorization roadmap through the next internal TestFlight candidate.
-- Planning: `/Users/arimendelow/desk/drift-remote/roadmap-chain/drift-remote/2026-08-13-roadmap-chain/2026-08-17-1227-planning-continuity-recalibration.md`, status `NEEDS_REVIEW` after the narrow Apple candidate-identity provenance amendment.
-- Frozen doing: `/Users/arimendelow/desk/drift-remote/roadmap-chain/drift-remote/2026-08-13-roadmap-chain/2026-08-17-1227-doing-continuity-recalibration.md`; its obsolete API-key provider/name/linkage commands must not resume.
-- Evidence: `setup-research.md` beneath the doing artifacts directory records the Xcode 26.6 rejection, successful provider-scoped bundle query, unique iOS train, complete build inventory, next unused build, isolated roots, worktrees, toolchain, simulators, and retained build-3 inputs without credentials or raw hardware identifiers.
-- Reviewer gate: a cold blocker review required plan amendment; a fresh planning reviewer converged on provider-scoped bundle discovery, pre-release-train platform authority, collection-context build linkage, and exact Xcode/`altool` version binding. No Apple login, app-specific password, or mutation is needed.
-- Next action: after Ari explicitly approves this narrow planning amendment, re-run work-planner to refresh `PLAN_CONTRACT`, amend the doing contract, and run its full reviewer chain before work-doer resumes Unit 0a.
-- Independent capability gate: both controller devices must be connected to this Mac before Unit 0a can bind redacted physical roles and issue its one read-only all-apps query per controller. No physical observation is inferred while they are absent.
+- Planning: `/Users/arimendelow/desk/drift-remote/roadmap-chain/drift-remote/2026-08-13-roadmap-chain/2026-08-17-1227-planning-continuity-recalibration.md`, approved at exact Desk commit `81dd43d7a8591a3addac4d68673107df76efe343` and SHA-256 `32ac174b37dfa24fcd31a1725494d3e560d5add039f409a1d649e00de64a5205`.
+- Frozen doing: `/Users/arimendelow/desk/drift-remote/roadmap-chain/drift-remote/2026-08-13-roadmap-chain/2026-08-17-1227-doing-continuity-recalibration.md`; reviewed contract commit `b3ddf7cb28384b35953410a8efdc75f8c9770a27`, SHA-256 `2c1bc989990c3763751d8a4d38146248fe01b49d274da98200e52ed1ac5abf3e`, current status `READY_FOR_EXECUTION`.
+- Evidence: `setup-research.md` beneath the doing artifacts directory records exact isolated roots, four clean worktrees, toolchain, two distinct simulator selectors, retained Build-3 inputs, and canonical Apple candidate identity without credentials or raw hardware identifiers. The sole live identity read succeeded after 7/7 immutable offline tests and published SHA-256 `4b7110c0b30a46f9733eac16ac842cfe7fb0ca0e9d2c46898f62ad190c48e332`, proving iOS train `1.0`, highest build `3`, and next unused build `4`.
+- Reviewer gate: complete. The full-quality reviewer and two sequential independent cold reviewers read the doing through EOF and returned no blocker, major, or minor finding. No Apple login, app-specific password, browser session, or mutation is needed.
+- Next action: connect, unlock, and trust both controller devices on this Mac. Work-doer then binds redacted physical roles and issues exactly one read-only all-apps query per controller before continuing the approved unit stream.
+- Independent capability gate: both controller devices must remain connected until Unit 0a's two read-only controller queries finish. No physical observation is inferred while they are absent.
 
 ## Exit condition
 
