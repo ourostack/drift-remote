@@ -1,5 +1,15 @@
 # Autopilot state
 
+## Active continuation gate
+
+- Objective: execute the approved continuity/telemetry/target-authorization roadmap through the next internal TestFlight candidate.
+- Planning: `/Users/arimendelow/desk/drift-remote/roadmap-chain/drift-remote/2026-08-13-roadmap-chain/2026-08-17-1227-planning-continuity-recalibration.md`, status `NEEDS_REVIEW` after the narrow Apple candidate-identity provenance amendment.
+- Frozen doing: `/Users/arimendelow/desk/drift-remote/roadmap-chain/drift-remote/2026-08-13-roadmap-chain/2026-08-17-1227-doing-continuity-recalibration.md`; its obsolete API-key provider/name/linkage commands must not resume.
+- Evidence: `setup-research.md` beneath the doing artifacts directory records the Xcode 26.6 rejection, successful provider-scoped bundle query, unique iOS train, complete build inventory, next unused build, isolated roots, worktrees, toolchain, simulators, and retained build-3 inputs without credentials or raw hardware identifiers.
+- Reviewer gate: a cold blocker review required plan amendment; a fresh planning reviewer converged on provider-scoped bundle discovery, pre-release-train platform authority, collection-context build linkage, and exact Xcode/`altool` version binding. No Apple login, app-specific password, or mutation is needed.
+- Next action: after Ari explicitly approves this narrow planning amendment, re-run work-planner to refresh `PLAN_CONTRACT`, amend the doing contract, and run its full reviewer chain before work-doer resumes Unit 0a.
+- Independent capability gate: both controller devices must be connected to this Mac before Unit 0a can bind redacted physical roles and issue its one read-only all-apps query per controller. No physical observation is inferred while they are absent.
+
 ## Exit condition
 
 - Version 1.0 build 3 contains the reviewed epoch-safe Bluetooth state, anonymous local diagnostics and physical-test report, foreground connected-session keep-awake, and deterministic two-finger scrolling.
