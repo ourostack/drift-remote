@@ -7,10 +7,10 @@
       "size": [1320, 2868],
       "device": "iphone",
       "shots": [
-        { "id": "01-remote", "scene": "remote", "palette": "indigo", "kicker": "Drift Remote", "headline": "Your phone is\nthe remote", "subline": "A big trackpad with Back, Home and Play/Pause, for your other iPhone or iPad." },
-        { "id": "02-help", "scene": "help", "palette": "night", "kicker": "No receiver app", "headline": "Nothing to install\non the other side", "subline": "Pair once from its Bluetooth settings. Connection Help shows the way." },
-        { "id": "03-ready", "scene": "ready", "palette": "amber", "kicker": "Keep Drift open", "headline": "Wake it up.\nIt may just connect.", "subline": "After the first pairing, Drift waits for your other device to come back." },
-        { "id": "04-private", "scene": "diagnostics", "palette": "mint", "kicker": "Private by design", "headline": "No account.\nNo analytics.", "subline": "Diagnostics stay on this device unless you choose to share them." }
+        {"id": "01-remote", "scene": "remote", "palette": "indigo", "kicker": "Drift Remote", "headline": "Your phone is\nthe remote", "subline": "A big trackpad with Back, Home and Play/Pause, for your other iPhone or iPad."},
+        {"id": "02-help", "scene": "help", "palette": "night", "kicker": "No receiver app", "headline": "Nothing to\ninstall there", "subline": "Pair once from the other device's Bluetooth settings. Connection Help shows the way."},
+        {"id": "03-ready", "scene": "ready", "palette": "amber", "kicker": "Keep Drift open", "headline": "Then just wake\nthe other one", "subline": "After the first pairing, it may connect on its own."},
+        {"id": "04-private", "scene": "diagnostics", "palette": "mint", "kicker": "Private by design", "headline": "No account.\nNo analytics.", "subline": "Diagnostics stay on this device unless you choose to share them."}
       ]
     },
     "ipad-13": {
@@ -19,10 +19,10 @@
       "size": [2064, 2752],
       "device": "ipad",
       "shots": [
-        { "id": "01-remote", "scene": "remote", "palette": "indigo", "kicker": "Drift Remote", "headline": "Your iPad is the remote", "subline": "A big trackpad with Back, Home and Play/Pause, for your other iPhone or iPad." },
-        { "id": "02-help", "scene": "help", "palette": "night", "kicker": "No receiver app", "headline": "Nothing to install on the other side", "subline": "Pair once from its Bluetooth settings. Connection Help shows the way." },
-        { "id": "03-ready", "scene": "ready", "palette": "amber", "kicker": "Keep Drift open", "headline": "Wake it up. It may just connect.", "subline": "After the first pairing, Drift waits for your other device to come back." },
-        { "id": "04-private", "scene": "diagnostics", "palette": "mint", "kicker": "Private by design", "headline": "No account. No analytics.", "subline": "Diagnostics stay on this device unless you choose to share them." }
+        {"id": "01-remote", "scene": "remote", "palette": "indigo", "kicker": "Drift Remote", "headline": "Your iPad is\nthe remote", "subline": "A big trackpad with Back, Home and Play/Pause, for your other iPhone or iPad."},
+        {"id": "02-help", "scene": "help", "palette": "night", "kicker": "No receiver app", "headline": "Nothing to\ninstall there", "subline": "Pair once from the other device's Bluetooth settings. Connection Help shows the way."},
+        {"id": "03-ready", "scene": "ready", "palette": "amber", "kicker": "Keep Drift open", "headline": "Then just wake\nthe other one", "subline": "After the first pairing, it may connect on its own."},
+        {"id": "04-private", "scene": "diagnostics", "palette": "mint", "kicker": "Private by design", "headline": "No account.\nNo analytics.", "subline": "Diagnostics stay on this device unless you choose to share them."}
       ]
     }
   },
@@ -30,8 +30,8 @@
     "about": "The iOS 27 product page header and search results art, made from the iphone-69 scenes and staged as creativeAssets (creative/header.png, creative/search.png).",
     "source_set": "iphone-69",
     "posters": [
-      { "id": "header", "size": [3840, 1646], "palette": "indigo", "scenes": ["help", "remote", "ready"] },
-      { "id": "search", "size": [3840, 2560], "palette": "indigo", "kicker": "Drift Remote", "headline": "Your phone is\nthe remote", "subline": "A trackpad for your other iPhone or iPad. No receiver app.", "scenes": ["remote", "help"] }
+      {"id": "header", "size": [3840, 1646], "palette": "indigo", "scenes": ["help", "remote", "ready"]},
+      {"id": "search", "size": [3840, 2560], "palette": "indigo", "kicker": "Drift Remote", "headline": "Your phone,\nthe remote", "subline": "A trackpad for your other iPhone or iPad. No receiver app.", "scenes": ["remote", "help"]}
     ]
   },
   "palettes": {

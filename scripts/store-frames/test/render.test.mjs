@@ -111,7 +111,7 @@ test("a poster without a caption puts the phones in the middle; with one, beside
   assert.doesNotMatch(bare, /<h1>/);
   assert.equal((bare.match(/class="phone"/g) ?? []).length, 3);
   const captioned = posterHtml(search, spec.palettes, ["/a.png"]);
-  assert.match(captioned, /<h1>Your phone is<br>the remote<\/h1>/);
+  assert.match(captioned, /<h1>Your phone,<br>the remote<\/h1>/);
   const left = Number(captioned.match(/class="phone" style="left:([\d.]+)px/)[1]);
   assert.ok(left > search.size[0] * 0.42, "the phone stays right of the caption");
 });
@@ -167,7 +167,7 @@ test("the scene key changes with the screens, not with captions or version numbe
   write("DriftRemote/UI/RemoteView.swift", "struct A {}\n");
   const first = commit();
   assert.match(first, /^store-scenes-[0-9a-f]{20}$/);
-  write("distribution/app-store/frames/spec.json", readFileSync(SPEC, "utf8").replace("Your phone is", "Your phone, the"));
+  write("distribution/app-store/frames/spec.json", readFileSync(SPEC, "utf8").replace("Nothing to", "Nothing at all to"));
   write("project.yml", "settings:\n  MARKETING_VERSION: 1.1\n  CURRENT_PROJECT_VERSION: 4\n  SWIFT_VERSION: 6.0\n");
   assert.equal(commit(), first, "captions and version bumps keep the key");
   write("DriftRemote/UI/RemoteView.swift", "struct B {}\n");

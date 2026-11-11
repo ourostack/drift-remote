@@ -90,7 +90,10 @@ function glowLayer(palette, at = "50% 62%") {
   return glow ? `<div class="glow" style="position:absolute;inset:0;background:radial-gradient(60% 42% at ${at},${glow} 0%,transparent 100%);opacity:.55"></div>` : "";
 }
 
-/** The frame's HTML. Every length scales with the canvas width, so each export size keeps one composition. */
+/**
+ * The frame's HTML. Every length scales with the canvas width, so each export size keeps one composition. The device
+ * sits below the caption in the flow, so a caption that runs long pushes the device down instead of covering it.
+ */
 export function frameHtml(set, shot, palettes, scenePath) {
   const [w, h] = set.size;
   const [top, bottom, ink, soft] = palettes[shot.palette];
@@ -105,13 +108,13 @@ export function frameHtml(set, shot, palettes, scenePath) {
 ${fontFaces()}
 *{-webkit-font-smoothing:antialiased}
 html,body{margin:0;width:${w}px;height:${h}px;overflow:hidden;background:${top}}
-.canvas{position:relative;width:${w}px;height:${h}px;background:linear-gradient(165deg,${top} 0%,${bottom} 100%);overflow:hidden}
+.canvas{position:relative;box-sizing:border-box;width:${w}px;height:${h}px;padding-top:${150 * u}px;display:flex;flex-direction:column;align-items:center;background:linear-gradient(165deg,${top} 0%,${bottom} 100%);overflow:hidden}
 .grain{position:absolute;inset:0;opacity:.05;background-image:radial-gradient(rgba(255,255,255,.5) 1px,transparent 1px);background-size:${6 * u}px ${6 * u}px}
-.copy{position:absolute;left:${92 * u}px;right:${92 * u}px;top:${150 * u}px;color:${ink};z-index:3}
+.copy{position:relative;align-self:stretch;margin:0 ${92 * u}px;min-height:${212 * u + 2 * head}px;color:${ink};z-index:3}
 .kicker{font:800 ${34 * u}px/1 'Nunito',sans-serif;letter-spacing:.16em;text-transform:uppercase;color:${soft};margin-bottom:${28 * u}px}
 h1{margin:0;font-family:'Nunito',sans-serif;font-weight:900;font-size:${head}px;line-height:1;letter-spacing:-.025em}
 p{margin:${30 * u}px 0 0;font:600 ${46 * u}px/1.3 'Nunito',sans-serif;color:${soft};max-width:${(ipad ? 1500 : 1050) * u}px}
-.device{position:absolute;left:50%;transform:translateX(-50%);top:${h * (ipad ? 0.26 : 0.245)}px;width:${deviceWidth}px;border-radius:${radius}px;background:#0d0c0b;padding:${bezel}px;
+.device{position:relative;flex:none;margin-top:${70 * u}px;width:${deviceWidth}px;border-radius:${radius}px;background:#0d0c0b;padding:${bezel}px;
   box-shadow:0 ${40 * u}px ${120 * u}px rgba(0,0,0,.55),0 0 0 ${3 * u}px rgba(255,255,255,.16) inset;z-index:2}
 .device img{display:block;width:100%;border-radius:${radius - bezel}px}
 .island{position:absolute;left:50%;transform:translateX(-50%);top:${bezel + 30 * u}px;width:${300 * u}px;height:${88 * u}px;border-radius:${44 * u}px;background:#000}
