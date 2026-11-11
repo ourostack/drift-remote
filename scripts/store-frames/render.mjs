@@ -54,6 +54,11 @@ export function validateSpec(spec) {
       if (!spec.palettes[shot.palette]) errors.push(`${name}/${shot.id}: no palette ${shot.palette}`);
       if (!shot.headline) errors.push(`${name}/${shot.id}: no headline`);
       if (!/^[a-z-]+$/.test(shot.scene ?? "")) errors.push(`${name}/${shot.id}: scene names a Store scene`);
+      if (shot.orientation !== undefined && shot.orientation !== "landscape") errors.push(`${name}/${shot.id}: orientation is landscape or left out`);
+      if (shot.orientation === "landscape" && set.device !== "ipad") errors.push(`${name}/${shot.id}: only iPad shots turn landscape`);
+      if (shot.touch !== undefined && !(Array.isArray(shot.touch) && shot.touch.length >= 2 && shot.touch.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => v >= 0 && v <= 1)))) {
+        errors.push(`${name}/${shot.id}: touch is two or more [x, y] points, as fractions of the scene`);
+      }
     }
   }
   if (spec.creative) {
@@ -90,37 +95,93 @@ function glowLayer(palette, at = "50% 62%") {
   return glow ? `<div class="glow" style="position:absolute;inset:0;background:radial-gradient(60% 42% at ${at},${glow} 0%,transparent 100%);opacity:.55"></div>` : "";
 }
 
+/** A shot's frame and scene sizes: a landscape shot turns the set's sizes sideways. */
+export function shotSizes(set, shot) {
+  const turn = ([a, b]) => (shot.orientation === "landscape" ? [b, a] : [a, b]);
+  return { frame: turn(set.size), scene: turn(set.scene_size ?? set.size) };
+}
+
 /**
- * The frame's HTML. Every length scales with the canvas width, so each export size keeps one composition. The device
- * sits below the caption in the flow, so a caption that runs long pushes the device down instead of covering it.
+ * Where everything sits in a frame. The whole device always fits inside the frame, with its button row, so nothing a
+ * caption promises is cut off. The caption sits above the device: stacked on iPhone, and on iPad in two columns
+ * (headline left, subline right) so the device gets the height. Every length scales with the frame's short side, so
+ * each export size keeps one composition.
  */
-export function frameHtml(set, shot, palettes, scenePath) {
-  const [w, h] = set.size;
-  const [top, bottom, ink, soft] = palettes[shot.palette];
+// iPad captions: the subline's share of the caption width, and the type sizes (in units of the short side / 1320).
+const SUBLINE_SHARE = 0.36;
+const SUBLINE = { iphone: 46, ipad: 40 };
+
+export function frameLayout(set, shot) {
+  const { frame: [w, h], scene: [sw, sh] } = shotSizes(set, shot);
   const ipad = set.device === "ipad";
-  const u = w / 1320;
-  const deviceWidth = w * 0.8;
-  const radius = (ipad ? 60 : 120) * u;
+  const u = Math.min(w, h) / 1320;
+  const head = (ipad ? 92 : 140) * u;
+  const sub = SUBLINE[set.device] * u;
   const bezel = 26 * u;
-  const head = (ipad ? 118 : 140) * u;
+  const margin = 92 * u;
+  const lines = String(shot.headline ?? "").split("\n").length;
+  const copy = { left: margin, top: (ipad ? 120 : 150) * u, width: w - 2 * margin };
+  // Heights as styled below. The subline's lines are estimated from its length (Nunito averages about half an em a
+  // character, rounded up generously); shoot() measures the real page and fails if the caption still runs long.
+  const sublineWidth = ipad ? copy.width * SUBLINE_SHARE : Math.min(1050 * u, copy.width);
+  const sublineLines = shot.subline ? Math.ceil((shot.subline.length * 0.5 * sub) / sublineWidth) : 0;
+  const title = (shot.kicker ? 62 * u : 0) + lines * head;
+  const copyH = ipad
+    ? Math.max(title, (shot.kicker ? 70 * u : 0) + sublineLines * 1.3 * sub)
+    : title + (shot.subline ? 30 * u + sublineLines * 1.3 * sub : 0);
+  const deviceTop = copy.top + copyH + 70 * u;
+  const boxW = w * (ipad ? 0.86 : 0.8);
+  const boxH = h - deviceTop - 90 * u;
+  const contentW = Math.min(boxW - 2 * bezel, ((boxH - 2 * bezel) * sw) / sh);
+  const device = { width: contentW + 2 * bezel, height: (contentW * sh) / sw + 2 * bezel };
+  return { w, h, u, head, sub, bezel, ipad, copy, device: { ...device, left: (w - device.width) / 2, top: deviceTop } };
+}
+
+/** A finger's path over the scene ("touch": [[x, y], ...] as fractions of the scene), drawn as a fading trail. */
+function touchLayer(points, width, height, u, palette) {
+  if (!points?.length) return "";
+  const xy = points.map(([x, y]) => [x * width, y * height]);
+  const d = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  const [ax, ay] = xy[0];
+  const [bx, by] = xy[xy.length - 1];
+  const tint = palette[4] ?? palette[3];
+  return `<svg class="touch" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+<defs><linearGradient id="trail" gradientUnits="userSpaceOnUse" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"><stop offset="0" stop-color="${tint}" stop-opacity="0"/><stop offset="1" stop-color="${tint}" stop-opacity=".9"/></linearGradient>
+<radialGradient id="tip"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+<path d="${d}" fill="none" stroke="url(#trail)" stroke-width="${18 * u}" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="${bx}" cy="${by}" r="${110 * u}" fill="url(#tip)"/>
+<circle cx="${bx}" cy="${by}" r="${44 * u}" fill="rgba(255,255,255,.16)" stroke="rgba(255,255,255,.7)" stroke-width="${4 * u}"/>
+</svg>`;
+}
+
+/** The frame's HTML, laid out by frameLayout. */
+export function frameHtml(set, shot, palettes, scenePath) {
+  const L = frameLayout(set, shot);
+  const { w, h, u, head, sub, bezel, ipad, copy, device } = L;
+  const palette = palettes[shot.palette];
+  const [top, bottom, ink, soft] = palette;
+  const radius = (ipad ? 60 : 120) * u;
   const headline = escape(shot.headline).replace(/\n/g, "<br>");
+  const landscape = shot.orientation === "landscape";
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 ${fontFaces()}
 *{-webkit-font-smoothing:antialiased}
 html,body{margin:0;width:${w}px;height:${h}px;overflow:hidden;background:${top}}
-.canvas{position:relative;box-sizing:border-box;width:${w}px;height:${h}px;padding-top:${150 * u}px;display:flex;flex-direction:column;align-items:center;background:linear-gradient(165deg,${top} 0%,${bottom} 100%);overflow:hidden}
+.canvas{position:relative;width:${w}px;height:${h}px;background:linear-gradient(165deg,${top} 0%,${bottom} 100%);overflow:hidden}
 .grain{position:absolute;inset:0;opacity:.05;background-image:radial-gradient(rgba(255,255,255,.5) 1px,transparent 1px);background-size:${6 * u}px ${6 * u}px}
-.copy{position:relative;align-self:stretch;margin:0 ${92 * u}px;min-height:${212 * u + 2 * head}px;color:${ink};z-index:3}
+.copy{position:absolute;left:${copy.left}px;top:${copy.top}px;width:${copy.width}px;color:${ink};z-index:3${ipad ? `;display:flex;justify-content:space-between;align-items:flex-start;gap:${60 * u}px` : ""}}
+.copy p{${ipad ? `margin:${(shot.kicker ? 62 : 0) * u + 8 * u}px 0 0;flex:0 0 ${copy.width * SUBLINE_SHARE}px` : ""}}
 .kicker{font:800 ${34 * u}px/1 'Nunito',sans-serif;letter-spacing:.16em;text-transform:uppercase;color:${soft};margin-bottom:${28 * u}px}
-h1{margin:0;font-family:'Nunito',sans-serif;font-weight:900;font-size:${head}px;line-height:1;letter-spacing:-.025em}
-p{margin:${30 * u}px 0 0;font:600 ${46 * u}px/1.3 'Nunito',sans-serif;color:${soft};max-width:${(ipad ? 1500 : 1050) * u}px}
-.device{position:relative;flex:none;margin-top:${70 * u}px;width:${deviceWidth}px;border-radius:${radius}px;background:#0d0c0b;padding:${bezel}px;
+h1{margin:0;font-family:'Nunito',sans-serif;font-weight:900;font-size:${head}px;line-height:1;letter-spacing:-.025em;white-space:nowrap}
+p{margin:${30 * u}px 0 0;font:600 ${sub}px/1.3 'Nunito',sans-serif;color:${soft};max-width:${1050 * u}px}
+.device{position:absolute;box-sizing:border-box;left:${device.left}px;top:${device.top}px;width:${device.width}px;height:${device.height}px;border-radius:${radius}px;background:#0d0c0b;padding:${bezel}px;
   box-shadow:0 ${40 * u}px ${120 * u}px rgba(0,0,0,.55),0 0 0 ${3 * u}px rgba(255,255,255,.16) inset;z-index:2}
-.device img{display:block;width:100%;border-radius:${radius - bezel}px}
+.device img{display:block;width:100%;height:100%;border-radius:${radius - bezel}px}
+.touch{position:absolute;left:${bezel}px;top:${bezel}px}
 .island{position:absolute;left:50%;transform:translateX(-50%);top:${bezel + 30 * u}px;width:${300 * u}px;height:${88 * u}px;border-radius:${44 * u}px;background:#000}
-</style></head><body><div class="canvas">${glowLayer(palettes[shot.palette])}<div class="grain"></div>
-<div class="copy">${shot.kicker ? `<div class="kicker">${escape(shot.kicker)}</div>` : ""}<h1>${headline}</h1>${shot.subline ? `<p>${escape(shot.subline)}</p>` : ""}</div>
-<div class="device"><img src="${pathToFileURL(scenePath).href}">${ipad ? "" : '<div class="island"></div>'}</div>
+</style></head><body><div class="canvas">${glowLayer(palette, landscape ? "68% 50%" : "50% 62%")}<div class="grain"></div>
+<div class="copy"><div class="title">${shot.kicker ? `<div class="kicker">${escape(shot.kicker)}</div>` : ""}<h1>${headline}</h1></div>${shot.subline ? `<p>${escape(shot.subline)}</p>` : ""}</div>
+<div class="device"><img src="${pathToFileURL(scenePath).href}">${touchLayer(shot.touch, device.width - 2 * bezel, device.height - 2 * bezel, u, palette)}${ipad ? "" : '<div class="island"></div>'}</div>
 </div></body></html>`;
 }
 
@@ -176,11 +237,11 @@ ${phones.join("\n")}
 export const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
 
 /** Checks a raw scene is there and was taken on the set's device; returns its path. */
-export function scenePath(scenesDir, setName, set, scene) {
+export function scenePath(scenesDir, setName, set, scene, shot = {}) {
   const path = join(scenesDir, setName, `${scene}.png`);
   if (!existsSync(path)) throw new Error(`${setName} has no scene ${scene} (${path}); run Store scenes`);
   const { width, height } = decode(readFileSync(path));
-  const [sw, sh] = set.scene_size ?? set.size;
+  const [sw, sh] = shotSizes(set, shot).scene;
   if (width !== sw || height !== sh) throw new Error(`${path} is ${width}x${height}; ${setName} scenes are ${sw}x${sh}`);
   return path;
 }
@@ -196,6 +257,23 @@ async function shoot(page, html, png) {
   });
   const missing = await page.evaluate(() => ["Nunito"].filter((f) => !document.fonts.check(`600 20px '${f}'`)));
   if (missing.length) throw new Error(`fonts did not load: ${missing.join(", ")}`);
+  // The caption must end before the device starts, and the whole device must sit inside the frame.
+  const clash = await page.evaluate(() => {
+    const box = (q) => document.querySelector(q)?.getBoundingClientRect();
+    const copy = box(".copy");
+    const device = box(".device");
+    if (!device) return null;
+    const { innerWidth: W, innerHeight: H } = window;
+    if (device.left < 0 || device.top < 0 || device.right > W + 0.5 || device.bottom > H + 0.5) return "the device runs off the frame";
+    if (copy && copy.bottom > device.top && copy.right > device.left) return "the caption runs into the device";
+    const title = document.querySelector(".title");
+    const sub = document.querySelector(".copy p");
+    const beside = title && sub && sub.getBoundingClientRect().top < title.getBoundingClientRect().bottom;
+    if (beside && sub.getBoundingClientRect().left < title.getBoundingClientRect().left + document.querySelector("h1").scrollWidth) return "the headline runs into the subline";
+    if (document.querySelector("h1").scrollWidth > window.innerWidth - title.getBoundingClientRect().left) return "the headline runs off the frame";
+    return null;
+  });
+  if (clash) throw new Error(`${html}: ${clash}`);
   const bytes = encodeOpaque(decode(await page.screenshot({ type: "png", animations: "disabled" })));
   writeFileSync(png, bytes);
   return sha256(bytes);
@@ -215,8 +293,10 @@ async function renderAll({ spec, scenes, out, sets, keepFrom }) {
       const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
       mkdirSync(join(out, setName), { recursive: true });
       for (const shot of set.shots) {
+        const [fw, fh] = shotSizes(set, shot).frame;
+        await page.setViewportSize({ width: fw, height: fh });
         const html = join(out, setName, `${shot.id}.html`);
-        writeFileSync(html, frameHtml(set, shot, spec.palettes, scenePath(scenes, setName, set, shot.scene)));
+        writeFileSync(html, frameHtml(set, shot, spec.palettes, scenePath(scenes, setName, set, shot.scene, shot)));
         manifest[`${setName}/${shot.id}.png`] = await shoot(page, html, join(out, setName, `${shot.id}.png`));
       }
       await page.close();

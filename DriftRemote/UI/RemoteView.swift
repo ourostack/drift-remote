@@ -13,6 +13,12 @@ struct RemoteView: View {
     var body: some View {
         GeometryReader { geometry in
             let compact = geometry.size.height < 620
+            let layout = RemoteLayout(size: geometry.size, idiom: UIDevice.current.userInterfaceIdiom)
+            // One layout value for both arrangements keeps the trackpad's identity, and its touch state, across a
+            // rotation.
+            let arrangement = layout.controlsBeside
+                ? AnyLayout(HStackLayout(spacing: 24))
+                : AnyLayout(VStackLayout(spacing: compact ? 12 : 24))
             ZStack {
                 LinearGradient(
                     stops: [
@@ -41,21 +47,17 @@ struct RemoteView: View {
 
                     if !compact { Spacer().frame(height: 16) } else { Spacer().frame(height: 8) }
 
-                    TrackpadView(coordinator: coordinator)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .frame(minHeight: compact ? 128 : (UIDevice.current.userInterfaceIdiom == .pad ? 470 : 320))
+                    arrangement {
+                        TrackpadView(coordinator: coordinator)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .frame(minHeight: compact ? 128 : (UIDevice.current.userInterfaceIdiom == .pad ? 470 : 320))
 
-                    Spacer().frame(height: compact ? 12 : 24)
-
-                    ControlRow(coordinator: coordinator, compact: compact)
-                        .frame(height: compact ? 56 : 64)
+                        ControlRow(coordinator: coordinator, layout: layout)
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, compact ? 8 : 16)
-                .frame(maxWidth: RemoteFootprint.maxWidth(
-                    in: geometry.size.width,
-                    idiom: UIDevice.current.userInterfaceIdiom
-                ))
+                .frame(maxWidth: layout.maxWidth)
                 .shadow(color: .black.opacity(0.28), radius: 24, y: 12)
             }
         }
@@ -71,24 +73,28 @@ struct RemoteView: View {
                 target: $coordinator.selectedTarget,
                 coordinator: coordinator
             )
+            .presentationSizing(.page)
             .presentationCornerRadius(30)
         }
         .sheet(isPresented: $compatibility) {
             NavigationStack {
                 CompatibilityView(coordinator: coordinator)
             }
+            .presentationSizing(.page)
             .presentationCornerRadius(30)
         }
         .sheet(isPresented: $testReport) {
             NavigationStack {
                 TestReportView(coordinator: coordinator)
             }
+            .presentationSizing(.page)
             .presentationCornerRadius(30)
         }
         .sheet(isPresented: $diagnostics) {
             NavigationStack {
                 DiagnosticsView(coordinator: coordinator)
             }
+                .presentationSizing(.page)
                 .presentationCornerRadius(30)
         }
         .onAppear {
@@ -203,6 +209,32 @@ enum RemoteFootprint {
     static func maxWidth(in width: CGFloat, idiom: UIUserInterfaceIdiom) -> CGFloat {
         guard idiom == .pad else { return 420 }
         return max(420, min(width - 128, 880))
+    }
+}
+
+/// How the remote uses the screen. iPhone, and any iPad window too short or too narrow for more, keeps the trackpad
+/// above a row of 64-point buttons (56 when short). A full iPad gets 88-point buttons; in landscape they stand in a
+/// column beside the trackpad, so the trackpad keeps the whole height, and the remote may grow to 1240 points.
+struct RemoteLayout: Equatable {
+    let maxWidth: CGFloat
+    let controlsBeside: Bool
+    let buttonDiameter: CGFloat
+    let iconSize: CGFloat
+
+    init(size: CGSize, idiom: UIUserInterfaceIdiom) {
+        let compact = size.height < 620
+        guard idiom == .pad, !compact else {
+            maxWidth = RemoteFootprint.maxWidth(in: size.width, idiom: idiom)
+            controlsBeside = false
+            buttonDiameter = compact ? 56 : 64
+            iconSize = compact ? 20 : 22
+            return
+        }
+        let landscape = size.width > size.height && size.width >= 900
+        maxWidth = landscape ? max(420, min(size.width - 128, 1240)) : RemoteFootprint.maxWidth(in: size.width, idiom: idiom)
+        controlsBeside = landscape
+        buttonDiameter = 88
+        iconSize = 30
     }
 }
 
@@ -532,22 +564,24 @@ private extension TrackpadRouterIntent {
 
 private struct ControlRow: View {
     @ObservedObject var coordinator: RemoteCoordinator
-    let compact: Bool
+    let layout: RemoteLayout
 
     var body: some View {
-        HStack(spacing: 28) {
-            RemoteControlButton(symbol: "arrow.uturn.backward", action: .back, compact: compact, coordinator: coordinator)
-            RemoteControlButton(symbol: "circle.grid.2x2.fill", action: .home, compact: compact, coordinator: coordinator)
-            RemoteControlButton(symbol: "playpause.fill", action: .playPause, compact: compact, coordinator: coordinator)
+        let stack = layout.controlsBeside ? AnyLayout(VStackLayout(spacing: 36)) : AnyLayout(HStackLayout(spacing: 28))
+        stack {
+            RemoteControlButton(symbol: "arrow.uturn.backward", action: .back, layout: layout, coordinator: coordinator)
+            RemoteControlButton(symbol: "circle.grid.2x2.fill", action: .home, layout: layout, coordinator: coordinator)
+            RemoteControlButton(symbol: "playpause.fill", action: .playPause, layout: layout, coordinator: coordinator)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: layout.controlsBeside ? nil : .infinity, maxHeight: layout.controlsBeside ? .infinity : nil)
+        .frame(height: layout.controlsBeside ? nil : layout.buttonDiameter)
     }
 }
 
 private struct RemoteControlButton: View {
     let symbol: String
     let action: RemoteAction
-    let compact: Bool
+    let layout: RemoteLayout
     @ObservedObject var coordinator: RemoteCoordinator
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pressed = false
@@ -559,9 +593,9 @@ private struct RemoteControlButton: View {
             coordinator.perform(action)
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: compact ? 20 : 22, weight: .semibold))
+                .font(.system(size: layout.iconSize, weight: .semibold))
                 .foregroundStyle(availability == .available ? DriftStyle.textPrimary : DriftStyle.textSecondary.opacity(0.42))
-                .frame(width: compact ? 56 : 64, height: compact ? 56 : 64)
+                .frame(width: layout.buttonDiameter, height: layout.buttonDiameter)
                 .background(pressed ? DriftStyle.surfacePressed : DriftStyle.surface)
                 .clipShape(Circle())
                 .overlay(Circle().stroke(DriftStyle.stroke, lineWidth: 1))

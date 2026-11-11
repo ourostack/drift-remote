@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Photographs the App Store scenes: every fixture screen the listing can use, at the simulator's native size.
@@ -39,16 +40,34 @@ final class StoreScenesUITests: XCTestCase {
         }
         XCUIDevice.shared.orientation = .portrait
         for scene in Self.scenes {
-            let app = XCUIApplication()
-            app.launchArguments = ["-drift-fixture", scene.fixture, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-            app.launch()
-            XCTAssertTrue(scene.ready(app).waitForExistence(timeout: 20), "Scene \(scene.name) did not appear.")
-            Thread.sleep(forTimeInterval: Self.settle)
-            let attachment = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
-            attachment.name = "scene-\(scene.name)"
-            attachment.lifetime = .keepAlways
-            add(attachment)
-            app.terminate()
+            photograph(scene, as: scene.name, landscape: false)
         }
+        // iPad also shows the remote in landscape, where the buttons stand beside the trackpad.
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            photograph(Self.scenes[0], as: "remote-landscape", landscape: true)
+            XCUIDevice.shared.orientation = .portrait
+        }
+    }
+
+    private func photograph(_ scene: Scene, as name: String, landscape: Bool) {
+        let app = XCUIApplication()
+        app.launchArguments = ["-drift-fixture", scene.fixture, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(scene.ready(app).waitForExistence(timeout: 20), "Scene \(name) did not appear.")
+        Thread.sleep(forTimeInterval: Self.settle)
+        // Redraw through UIImage so the pixels stand the way the screen does, whatever orientation the raw capture
+        // carries.
+        let image = XCUIScreen.main.screenshot().image
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        format.opaque = true
+        let png = UIGraphicsImageRenderer(size: image.size, format: format).pngData { _ in image.draw(at: .zero) }
+        XCTAssertEqual(image.size.width > image.size.height, landscape, "Scene \(name) is not \(landscape ? "landscape" : "portrait").")
+        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        attachment.name = "scene-\(name)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        app.terminate()
     }
 }

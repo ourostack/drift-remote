@@ -8,7 +8,7 @@ import { test } from "node:test";
 import * as zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { decode, encodeOpaque } from "../png.mjs";
-import { frameHtml, loadSpec, posterHtml, sha256, validateSpec } from "../render.mjs";
+import { frameHtml, frameLayout, loadSpec, posterHtml, sha256, shotSizes, validateSpec } from "../render.mjs";
 import { checkFrames, checkListing } from "../check-listing.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -188,4 +188,35 @@ test("a truncated PNG fails instead of decoding as black", () => {
   chunk.write("IDAT", 4, "ascii");
   short.copy(chunk, 8);
   assert.throws(() => decode(Buffer.concat([head, chunk])), /PNG data is 100 bytes/);
+});
+
+test("every checked-in shot frames its whole device, button row included, below the caption", () => {
+  const spec = loadSpec(SPEC);
+  for (const [name, set] of Object.entries(spec.sets)) {
+    for (const shot of set.shots) {
+      const { w, h, copy, device } = frameLayout(set, shot);
+      assert.ok(device.left >= 0 && device.left + device.width <= w, `${name}/${shot.id} fits across`);
+      assert.ok(device.top > copy.top && device.top + device.height <= h, `${name}/${shot.id} fits top to bottom`);
+      assert.ok(device.width / w >= (set.device === "ipad" ? 0.6 : 0.7), `${name}/${shot.id} device is ${Math.round((100 * device.width) / w)}% of the width`);
+    }
+  }
+});
+
+test("a landscape iPad shot turns its frame and scene sideways, and leads with a touch on the trackpad", () => {
+  const spec = loadSpec(SPEC);
+  const ipad = spec.sets["ipad-13"];
+  const sideways = ipad.shots.find((shot) => shot.orientation === "landscape");
+  assert.ok(sideways, "iPad shows the remote in landscape");
+  assert.deepEqual(shotSizes(ipad, sideways), { frame: [2752, 2064], scene: [2752, 2064] });
+  assert.ok(listing().screenshots["ipad-13"].sizes.some(([w, h]) => w === 2752 && h === 2064), "landscape is an App Store size");
+  for (const set of Object.values(spec.sets)) assert.ok(set.shots[0].touch, "the hero shot shows a finger on the trackpad");
+  assert.match(frameHtml(ipad, ipad.shots[0], spec.palettes, "/tmp/s.png"), /<svg class="touch"/);
+});
+
+test("the spec refuses a bad touch path and a landscape iPhone", () => {
+  const spec = { palettes: { a: ["#000", "#000", "#fff", "#eee"] },
+    sets: { x: { size: [1, 2], device: "iphone", shots: [{ id: "01-a", scene: "a", palette: "a", headline: "h", orientation: "landscape", touch: [[2, 0]] }] } } };
+  const errors = validateSpec(spec).join("\n");
+  assert.match(errors, /only iPad shots turn landscape/);
+  assert.match(errors, /touch is two or more/);
 });
