@@ -148,12 +148,17 @@ jobs:
           SIZE: ${{ matrix.size }}
         run: |
           set -euo pipefail
-          python3 .github/scripts/export-store-scenes.py "$RUNNER_TEMP/scenes.xcresult" "$RUNNER_TEMP/scenes/$SET" \
-            remote ready help works report diagnostics
+          scenes="remote ready help works report diagnostics"
+          # iPad also photographs the remote in landscape (StoreScenesUITests), at the set's size turned sideways.
+          case "$SET" in ipad-*) scenes="$scenes remote-landscape" ;; esac
+          python3 .github/scripts/export-store-scenes.py "$RUNNER_TEMP/scenes.xcresult" "$RUNNER_TEMP/scenes/$SET" $scenes
+          turned="$(awk -Fx '{print $2 "x" $1}' <<<"$SIZE")"
           for png in "$RUNNER_TEMP/scenes/$SET"/*.png; do
             got="$(sips -g pixelWidth -g pixelHeight "$png" | awk '/pixelWidth/ {w=$2} /pixelHeight/ {h=$2} END {print w "x" h}')"
+            want="$SIZE"
+            case "$png" in *-landscape.png) want="$turned" ;; esac
             echo "$(basename "$png"): $got"
-            [ "$got" = "$SIZE" ] || { echo "::error::$png is $got, not $SIZE"; exit 1; }
+            [ "$got" = "$want" ] || { echo "::error::$png is $got, not $want"; exit 1; }
           done
       - name: Upload the scenes
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

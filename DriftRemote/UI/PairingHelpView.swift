@@ -3,6 +3,8 @@ import SwiftUI
 struct PairingHelpView: View {
     @Binding var target: TargetKind
     @ObservedObject var coordinator: RemoteCoordinator
+    /// Closes the iPad inspector column; a sheet closes through `dismiss`.
+    var close: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -69,7 +71,7 @@ struct PairingHelpView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button("Done") { if let close { close() } else { dismiss() } }
                 }
             }
         }

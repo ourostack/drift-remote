@@ -10,9 +10,30 @@ struct RemoteView: View {
     @State private var testReport = false
     @State private var diagnostics = false
 
+    private var usesInspector: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    /// Help or Diagnostics, whichever is open, in the iPad inspector column. Closing the column closes both.
+    private var inspectorShown: Binding<Bool> {
+        Binding(
+            get: { pairingHelp || diagnostics },
+            set: { shown in
+                if !shown {
+                    pairingHelp = false
+                    diagnostics = false
+                }
+            }
+        )
+    }
+
     var body: some View {
         GeometryReader { geometry in
             let compact = geometry.size.height < 620
+            let layout = RemoteLayout(size: geometry.size, idiom: UIDevice.current.userInterfaceIdiom)
+            // One layout value for both arrangements keeps the trackpad's identity, and its touch state, across a
+            // rotation.
+            let arrangement = layout.controlsBeside
+                ? AnyLayout(HStackLayout(spacing: 24))
+                : AnyLayout(VStackLayout(spacing: compact ? 12 : 24))
             ZStack {
                 LinearGradient(
                     stops: [
@@ -28,11 +49,12 @@ struct RemoteView: View {
                     StatusHeader(
                         session: coordinator.session,
                         compact: compact,
+                        large: layout.largeHeader,
                         helpEmphasized: coordinator.session.kind == .lookingLonger,
                         helpAction: { pairingHelp = true }
                     )
                     .frame(
-                        height: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize) ? nil : 54
+                        height: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize) ? nil : (layout.largeHeader ? 88 : 54)
                     )
                     .fixedSize(
                         horizontal: false,
@@ -41,21 +63,17 @@ struct RemoteView: View {
 
                     if !compact { Spacer().frame(height: 16) } else { Spacer().frame(height: 8) }
 
-                    TrackpadView(coordinator: coordinator)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .frame(minHeight: compact ? 128 : (UIDevice.current.userInterfaceIdiom == .pad ? 470 : 320))
+                    arrangement {
+                        TrackpadView(coordinator: coordinator)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .frame(minHeight: compact ? 128 : (UIDevice.current.userInterfaceIdiom == .pad ? 470 : 320))
 
-                    Spacer().frame(height: compact ? 12 : 24)
-
-                    ControlRow(coordinator: coordinator, compact: compact)
-                        .frame(height: compact ? 56 : 64)
+                        ControlRow(coordinator: coordinator, layout: layout)
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, compact ? 8 : 16)
-                .frame(maxWidth: RemoteFootprint.maxWidth(
-                    in: geometry.size.width,
-                    idiom: UIDevice.current.userInterfaceIdiom
-                ))
+                .frame(maxWidth: layout.maxWidth)
                 .shadow(color: .black.opacity(0.28), radius: 24, y: 12)
             }
         }
@@ -66,30 +84,49 @@ struct RemoteView: View {
                 .accessibilityIdentifier("remote.root")
                 .accessibilityValue(coordinator.session.fixtureName)
         }
-        .sheet(isPresented: $pairingHelp) {
+        // On iPad, Help and Diagnostics open in an inspector column beside the remote, so the trackpad stays live
+        // and the whole screen stays in use; iPhone, and the inspector itself in a compact window, use a sheet.
+        .sheet(isPresented: usesInspector ? .constant(false) : $pairingHelp) {
             PairingHelpView(
                 target: $coordinator.selectedTarget,
                 coordinator: coordinator
             )
-            .presentationCornerRadius(30)
+            .driftSheet()
         }
         .sheet(isPresented: $compatibility) {
             NavigationStack {
                 CompatibilityView(coordinator: coordinator)
             }
-            .presentationCornerRadius(30)
+            .driftSheet()
         }
         .sheet(isPresented: $testReport) {
             NavigationStack {
                 TestReportView(coordinator: coordinator)
             }
-            .presentationCornerRadius(30)
+            .driftSheet()
         }
-        .sheet(isPresented: $diagnostics) {
+        .sheet(isPresented: usesInspector ? .constant(false) : $diagnostics) {
             NavigationStack {
                 DiagnosticsView(coordinator: coordinator)
             }
-                .presentationCornerRadius(30)
+                .driftSheet()
+        }
+        .inspector(isPresented: usesInspector ? inspectorShown : .constant(false)) {
+            Group {
+                if diagnostics {
+                    NavigationStack {
+                        DiagnosticsView(coordinator: coordinator, close: { diagnostics = false })
+                    }
+                } else {
+                    PairingHelpView(
+                        target: $coordinator.selectedTarget,
+                        coordinator: coordinator,
+                        close: { pairingHelp = false }
+                    )
+                }
+            }
+            .dynamicTypeSize(DynamicTypeSize.xxxLarge ... .accessibility5)
+            .inspectorColumnWidth(min: 380, ideal: 460, max: 560)
         }
         .onAppear {
             coordinator.viewAppeared()
@@ -105,6 +142,7 @@ struct RemoteView: View {
 private struct StatusHeader: View {
     let session: RemoteSession
     let compact: Bool
+    let large: Bool
     let helpEmphasized: Bool
     let helpAction: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -130,7 +168,7 @@ private struct StatusHeader: View {
                 statusCopy
             }
         } else {
-            HStack(spacing: 12) {
+            HStack(spacing: large ? 18 : 12) {
                 statusDot
                 statusCopy
                 Spacer(minLength: 8)
@@ -142,15 +180,15 @@ private struct StatusHeader: View {
     private var statusDot: some View {
         Circle()
             .fill(statusColor)
-            .frame(width: 9, height: 9)
-            .overlay(Circle().stroke(statusColor.opacity(0.2), lineWidth: 7))
+            .frame(width: large ? 14 : 9, height: large ? 14 : 9)
+            .overlay(Circle().stroke(statusColor.opacity(0.2), lineWidth: large ? 10 : 7))
             .padding(.leading, 4)
     }
 
     private var statusCopy: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: large ? 4 : 2) {
             Text(session.title)
-                .font(.driftRounded(.headline, weight: .semibold))
+                .font(.driftRounded(large ? .title : .headline, weight: .semibold))
                 .foregroundStyle(DriftStyle.textPrimary)
                 .lineLimit(StatusHeaderLayout.titleLineLimit(for: dynamicTypeSize))
                 .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.8)
@@ -168,7 +206,7 @@ private struct StatusHeader: View {
                         ? "Tap • Hold to drag • Two fingers to scroll"
                         : session.detail
                 )
-                    .font(.driftRounded(.caption))
+                    .font(.driftRounded(large ? .title3 : .caption))
                     .foregroundStyle(DriftStyle.textSecondary)
                     .lineLimit(StatusHeaderLayout.detailLineLimit(for: dynamicTypeSize))
                     .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.72)
@@ -185,9 +223,9 @@ private struct StatusHeader: View {
     private var helpButton: some View {
         Button(action: helpAction) {
             Image(systemName: "questionmark")
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .font(.system(size: large ? 28 : 15, weight: .semibold, design: .rounded))
                 .foregroundStyle(helpEmphasized ? DriftStyle.background : DriftStyle.textPrimary)
-                .frame(width: 44, height: 44)
+                .frame(width: large ? 72 : 44, height: large ? 72 : 44)
                 .background(helpEmphasized ? DriftStyle.warning : DriftStyle.surface)
                 .clipShape(Circle())
                 .overlay(Circle().stroke(DriftStyle.stroke, lineWidth: 1))
@@ -203,6 +241,36 @@ enum RemoteFootprint {
     static func maxWidth(in width: CGFloat, idiom: UIUserInterfaceIdiom) -> CGFloat {
         guard idiom == .pad else { return 420 }
         return max(420, min(width - 128, 880))
+    }
+}
+
+/// How the remote uses the screen. iPhone, and any iPad window too short or too narrow for more, keeps the trackpad
+/// above a row of 64-point buttons (56 when short). A full iPad gets 88-point buttons; in landscape they stand in a
+/// column beside the trackpad, so the trackpad keeps the whole height, and the remote may grow to 1240 points.
+struct RemoteLayout: Equatable {
+    let maxWidth: CGFloat
+    let controlsBeside: Bool
+    let buttonDiameter: CGFloat
+    let iconSize: CGFloat
+    /// Status line and help button sized to match the 88-point buttons, so they don't read as specks on a big screen.
+    let largeHeader: Bool
+
+    init(size: CGSize, idiom: UIUserInterfaceIdiom) {
+        let compact = size.height < 620
+        guard idiom == .pad, !compact else {
+            maxWidth = RemoteFootprint.maxWidth(in: size.width, idiom: idiom)
+            controlsBeside = false
+            buttonDiameter = compact ? 56 : 64
+            iconSize = compact ? 20 : 22
+            largeHeader = false
+            return
+        }
+        let landscape = size.width > size.height && size.width >= 900
+        maxWidth = landscape ? max(420, min(size.width - 128, 1240)) : RemoteFootprint.maxWidth(in: size.width, idiom: idiom)
+        controlsBeside = landscape
+        buttonDiameter = 88
+        iconSize = 30
+        largeHeader = true
     }
 }
 
@@ -532,22 +600,24 @@ private extension TrackpadRouterIntent {
 
 private struct ControlRow: View {
     @ObservedObject var coordinator: RemoteCoordinator
-    let compact: Bool
+    let layout: RemoteLayout
 
     var body: some View {
-        HStack(spacing: 28) {
-            RemoteControlButton(symbol: "arrow.uturn.backward", action: .back, compact: compact, coordinator: coordinator)
-            RemoteControlButton(symbol: "circle.grid.2x2.fill", action: .home, compact: compact, coordinator: coordinator)
-            RemoteControlButton(symbol: "playpause.fill", action: .playPause, compact: compact, coordinator: coordinator)
+        let stack = layout.controlsBeside ? AnyLayout(VStackLayout(spacing: 36)) : AnyLayout(HStackLayout(spacing: 28))
+        stack {
+            RemoteControlButton(symbol: "arrow.uturn.backward", action: .back, layout: layout, coordinator: coordinator)
+            RemoteControlButton(symbol: "circle.grid.2x2.fill", action: .home, layout: layout, coordinator: coordinator)
+            RemoteControlButton(symbol: "playpause.fill", action: .playPause, layout: layout, coordinator: coordinator)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: layout.controlsBeside ? nil : .infinity, maxHeight: layout.controlsBeside ? .infinity : nil)
+        .frame(height: layout.controlsBeside ? nil : layout.buttonDiameter)
     }
 }
 
 private struct RemoteControlButton: View {
     let symbol: String
     let action: RemoteAction
-    let compact: Bool
+    let layout: RemoteLayout
     @ObservedObject var coordinator: RemoteCoordinator
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pressed = false
@@ -559,9 +629,9 @@ private struct RemoteControlButton: View {
             coordinator.perform(action)
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: compact ? 20 : 22, weight: .semibold))
+                .font(.system(size: layout.iconSize, weight: .semibold))
                 .foregroundStyle(availability == .available ? DriftStyle.textPrimary : DriftStyle.textSecondary.opacity(0.42))
-                .frame(width: compact ? 56 : 64, height: compact ? 56 : 64)
+                .frame(width: layout.buttonDiameter, height: layout.buttonDiameter)
                 .background(pressed ? DriftStyle.surfacePressed : DriftStyle.surface)
                 .clipShape(Circle())
                 .overlay(Circle().stroke(DriftStyle.stroke, lineWidth: 1))
@@ -623,5 +693,17 @@ private struct PressTrackingStyle: ButtonStyle {
                     isPressed = value
                 }
             }
+    }
+}
+
+private extension View {
+    /// Sheets take the page. On iPad they also start from a larger text size, so a 13-inch screen held at arm's length
+    /// reads like a phone held close; larger user settings still win.
+    func driftSheet() -> some View {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        return self
+            .dynamicTypeSize(isPad ? DynamicTypeSize.xxxLarge ... .accessibility5 : DynamicTypeSize.xSmall ... .accessibility5)
+            .presentationSizing(.page)
+            .presentationCornerRadius(30)
     }
 }
