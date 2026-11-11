@@ -39,7 +39,7 @@ struct RemoteView: View {
                         helpAction: { pairingHelp = true }
                     )
                     .frame(
-                        height: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize) ? nil : (layout.largeHeader ? 80 : 54)
+                        height: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize) ? nil : (layout.largeHeader ? 88 : 54)
                     )
                     .fixedSize(
                         horizontal: false,
@@ -74,7 +74,7 @@ struct RemoteView: View {
                 target: $coordinator.selectedTarget,
                 coordinator: coordinator
             )
-            .driftSheet()
+            .driftSheet(fitsContent: true)
         }
         .sheet(isPresented: $compatibility) {
             NavigationStack {
@@ -92,7 +92,7 @@ struct RemoteView: View {
             NavigationStack {
                 DiagnosticsView(coordinator: coordinator)
             }
-                .driftSheet()
+                .driftSheet(fitsContent: true)
         }
         .onAppear {
             coordinator.viewAppeared()
@@ -154,7 +154,7 @@ private struct StatusHeader: View {
     private var statusCopy: some View {
         VStack(alignment: .leading, spacing: large ? 4 : 2) {
             Text(session.title)
-                .font(.driftRounded(large ? .title2 : .headline, weight: .semibold))
+                .font(.driftRounded(large ? .title : .headline, weight: .semibold))
                 .foregroundStyle(DriftStyle.textPrimary)
                 .lineLimit(StatusHeaderLayout.titleLineLimit(for: dynamicTypeSize))
                 .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.8)
@@ -172,7 +172,7 @@ private struct StatusHeader: View {
                         ? "Tap • Hold to drag • Two fingers to scroll"
                         : session.detail
                 )
-                    .font(.driftRounded(large ? .body : .caption))
+                    .font(.driftRounded(large ? .title3 : .caption))
                     .foregroundStyle(DriftStyle.textSecondary)
                     .lineLimit(StatusHeaderLayout.detailLineLimit(for: dynamicTypeSize))
                     .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.72)
@@ -189,9 +189,9 @@ private struct StatusHeader: View {
     private var helpButton: some View {
         Button(action: helpAction) {
             Image(systemName: "questionmark")
-                .font(.system(size: large ? 24 : 15, weight: .semibold, design: .rounded))
+                .font(.system(size: large ? 28 : 15, weight: .semibold, design: .rounded))
                 .foregroundStyle(helpEmphasized ? DriftStyle.background : DriftStyle.textPrimary)
-                .frame(width: large ? 64 : 44, height: large ? 64 : 44)
+                .frame(width: large ? 72 : 44, height: large ? 72 : 44)
                 .background(helpEmphasized ? DriftStyle.warning : DriftStyle.surface)
                 .clipShape(Circle())
                 .overlay(Circle().stroke(DriftStyle.stroke, lineWidth: 1))
@@ -663,13 +663,20 @@ private struct PressTrackingStyle: ButtonStyle {
 }
 
 private extension View {
-    /// Help, What Works, Test Report and Diagnostics open as page-sized sheets. On iPad they also start from a larger
-    /// text size, so a 13-inch screen held at arm's length reads like a phone held close; larger user settings still win.
-    func driftSheet() -> some View {
+    /// On iPad the sheets start from a larger text size, so a 13-inch screen held at arm's length reads like a phone
+    /// held close; larger user settings still win. Long sheets (What Works, Test Report) take the page. Short ones
+    /// (Help, Diagnostics) hug their content, so the remote stays in view around them instead of an empty sheet.
+    func driftSheet(fitsContent: Bool = false) -> some View {
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
-        return self
+        let sized = self
             .dynamicTypeSize(isPad ? DynamicTypeSize.xxxLarge ... .accessibility5 : DynamicTypeSize.xSmall ... .accessibility5)
-            .presentationSizing(.page)
             .presentationCornerRadius(30)
+        return Group {
+            if fitsContent {
+                sized.presentationSizing(.form.fitted(horizontal: false, vertical: true))
+            } else {
+                sized.presentationSizing(.page)
+            }
+        }
     }
 }
