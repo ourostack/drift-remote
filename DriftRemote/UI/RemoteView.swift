@@ -73,29 +73,25 @@ struct RemoteView: View {
                 target: $coordinator.selectedTarget,
                 coordinator: coordinator
             )
-            .presentationSizing(.page)
-            .presentationCornerRadius(30)
+            .driftSheet()
         }
         .sheet(isPresented: $compatibility) {
             NavigationStack {
                 CompatibilityView(coordinator: coordinator)
             }
-            .presentationSizing(.page)
-            .presentationCornerRadius(30)
+            .driftSheet()
         }
         .sheet(isPresented: $testReport) {
             NavigationStack {
                 TestReportView(coordinator: coordinator)
             }
-            .presentationSizing(.page)
-            .presentationCornerRadius(30)
+            .driftSheet()
         }
         .sheet(isPresented: $diagnostics) {
             NavigationStack {
                 DiagnosticsView(coordinator: coordinator)
             }
-                .presentationSizing(.page)
-                .presentationCornerRadius(30)
+                .driftSheet()
         }
         .onAppear {
             coordinator.viewAppeared()
@@ -657,5 +653,17 @@ private struct PressTrackingStyle: ButtonStyle {
                     isPressed = value
                 }
             }
+    }
+}
+
+private extension View {
+    /// Help, What Works, Test Report and Diagnostics open as page-sized sheets. On iPad they also start from a larger
+    /// text size, so a 13-inch screen held at arm's length reads like a phone held close; larger user settings still win.
+    func driftSheet() -> some View {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        return self
+            .dynamicTypeSize(isPad ? DynamicTypeSize.xxxLarge ... .accessibility5 : DynamicTypeSize.xSmall ... .accessibility5)
+            .presentationSizing(.page)
+            .presentationCornerRadius(30)
     }
 }

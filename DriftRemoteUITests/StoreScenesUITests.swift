@@ -10,11 +10,13 @@ import XCTest
 /// spec.json never needs another Mac run.
 @MainActor
 final class StoreScenesUITests: XCTestCase {
-    /// Scene name, the fixture it launches, and the element that proves the screen is up.
+    /// Scene name, the fixture it launches, the element that proves the screen is up, and any taps that finish the
+    /// screen before the photo.
     private struct Scene {
         let name: String
         let fixture: String
         let ready: (XCUIApplication) -> XCUIElement
+        var prepare: (XCUIApplication) -> Void = { _ in }
     }
 
     /// Long enough for the sheet presentation and the status dot's glow to finish.
@@ -26,7 +28,11 @@ final class StoreScenesUITests: XCTestCase {
         Scene(name: "help", fixture: "pairingHelp") { $0.navigationBars["Connection Help"] },
         Scene(name: "works", fixture: "compatibilityMixed") { $0.navigationBars["What Works"] },
         Scene(name: "report", fixture: "testReport") { $0.navigationBars["Test Report"] },
-        Scene(name: "diagnostics", fixture: "diagnostics") { $0.navigationBars["Diagnostics"] },
+        // Open the raw data, so the shot shows exactly what Drift keeps: connection state, no names or identifiers.
+        Scene(name: "diagnostics", fixture: "diagnostics", ready: { $0.navigationBars["Diagnostics"] }, prepare: { app in
+            app.buttons["diagnostics.raw.toggle"].tap()
+            XCTAssertTrue(app.descendants(matching: .any)["diagnostics.raw"].waitForExistence(timeout: 10), "Raw diagnostics did not open.")
+        }),
     ]
 
     override func setUpWithError() throws {
@@ -55,6 +61,7 @@ final class StoreScenesUITests: XCTestCase {
         app.launchArguments = ["-drift-fixture", scene.fixture, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         XCTAssertTrue(scene.ready(app).waitForExistence(timeout: 20), "Scene \(name) did not appear.")
+        scene.prepare(app)
         Thread.sleep(forTimeInterval: Self.settle)
         // Redraw through UIImage so the pixels stand the way the screen does, whatever orientation the raw capture
         // carries.
