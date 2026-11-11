@@ -399,18 +399,21 @@ struct TargetOSDraft: Equatable {
 
 struct DiagnosticsView: View {
     @ObservedObject var coordinator: RemoteCoordinator
+    /// Closes the iPad inspector column; a sheet or a pushed page closes through `dismiss`.
+    let close: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State private var confirmClear: Bool
     @State private var rawDiagnosticsExpanded: Bool
 
-    init(coordinator: RemoteCoordinator) {
+    init(coordinator: RemoteCoordinator, close: (() -> Void)? = nil) {
         self.coordinator = coordinator
+        self.close = close
         _confirmClear = State(initialValue: false)
         _rawDiagnosticsExpanded = State(initialValue: false)
     }
 
     var body: some View {
-        FitOrScroll {
+        ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 ReportCard(title: "Automatic diagnostics") {
                     Text("Generated locally from bounded connection state. No device name, identifier, or Apple Account is collected.")
@@ -484,7 +487,7 @@ struct DiagnosticsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Done") { dismiss() }
+                Button("Done") { if let close { close() } else { dismiss() } }
             }
         }
         .confirmationDialog("Clear diagnostics?", isPresented: $confirmClear, titleVisibility: .visible) {

@@ -10,6 +10,21 @@ struct RemoteView: View {
     @State private var testReport = false
     @State private var diagnostics = false
 
+    private var usesInspector: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    /// Help or Diagnostics, whichever is open, in the iPad inspector column. Closing the column closes both.
+    private var inspectorShown: Binding<Bool> {
+        Binding(
+            get: { pairingHelp || diagnostics },
+            set: { shown in
+                if !shown {
+                    pairingHelp = false
+                    diagnostics = false
+                }
+            }
+        )
+    }
+
     var body: some View {
         GeometryReader { geometry in
             let compact = geometry.size.height < 620
@@ -69,12 +84,14 @@ struct RemoteView: View {
                 .accessibilityIdentifier("remote.root")
                 .accessibilityValue(coordinator.session.fixtureName)
         }
-        .sheet(isPresented: $pairingHelp) {
+        // On iPad, Help and Diagnostics open in an inspector column beside the remote, so the trackpad stays live
+        // and the whole screen stays in use; iPhone, and the inspector itself in a compact window, use a sheet.
+        .sheet(isPresented: usesInspector ? .constant(false) : $pairingHelp) {
             PairingHelpView(
                 target: $coordinator.selectedTarget,
                 coordinator: coordinator
             )
-            .driftSheet(fitsContent: true)
+            .driftSheet()
         }
         .sheet(isPresented: $compatibility) {
             NavigationStack {
@@ -88,11 +105,28 @@ struct RemoteView: View {
             }
             .driftSheet()
         }
-        .sheet(isPresented: $diagnostics) {
+        .sheet(isPresented: usesInspector ? .constant(false) : $diagnostics) {
             NavigationStack {
                 DiagnosticsView(coordinator: coordinator)
             }
-                .driftSheet(fitsContent: true)
+                .driftSheet()
+        }
+        .inspector(isPresented: usesInspector ? inspectorShown : .constant(false)) {
+            Group {
+                if diagnostics {
+                    NavigationStack {
+                        DiagnosticsView(coordinator: coordinator, close: { diagnostics = false })
+                    }
+                } else {
+                    PairingHelpView(
+                        target: $coordinator.selectedTarget,
+                        coordinator: coordinator,
+                        close: { pairingHelp = false }
+                    )
+                }
+            }
+            .dynamicTypeSize(DynamicTypeSize.xxxLarge ... .accessibility5)
+            .inspectorColumnWidth(min: 380, ideal: 460, max: 560)
         }
         .onAppear {
             coordinator.viewAppeared()
@@ -663,33 +697,13 @@ private struct PressTrackingStyle: ButtonStyle {
 }
 
 private extension View {
-    /// On iPad the sheets start from a larger text size, so a 13-inch screen held at arm's length reads like a phone
-    /// held close; larger user settings still win. Long sheets (What Works, Test Report) take the page. Short ones
-    /// (Help, Diagnostics) hug their content, so the remote stays in view around them instead of an empty sheet.
-    func driftSheet(fitsContent: Bool = false) -> some View {
+    /// Sheets take the page. On iPad they also start from a larger text size, so a 13-inch screen held at arm's length
+    /// reads like a phone held close; larger user settings still win.
+    func driftSheet() -> some View {
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
-        let sized = self
+        return self
             .dynamicTypeSize(isPad ? DynamicTypeSize.xxxLarge ... .accessibility5 : DynamicTypeSize.xSmall ... .accessibility5)
+            .presentationSizing(.page)
             .presentationCornerRadius(30)
-        return Group {
-            if fitsContent {
-                sized.presentationSizing(.form.fitted(horizontal: false, vertical: true))
-            } else {
-                sized.presentationSizing(.page)
-            }
-        }
-    }
-}
-
-/// Shows its content as is when it fits the height, and in a scroll view only when it doesn't. A bare ScrollView has
-/// almost no ideal height, so a sheet that fits its content would collapse to a sliver; this one reports the content's.
-struct FitOrScroll<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        ViewThatFits(in: .vertical) {
-            content
-            ScrollView { content }
-        }
     }
 }
