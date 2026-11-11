@@ -680,3 +680,16 @@ private extension View {
         }
     }
 }
+
+/// Shows its content as is when it fits the height, and in a scroll view only when it doesn't. A bare ScrollView has
+/// almost no ideal height, so a sheet that fits its content would collapse to a sliver; this one reports the content's.
+struct FitOrScroll<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content }
+        }
+    }
+}

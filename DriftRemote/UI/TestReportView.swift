@@ -410,7 +410,7 @@ struct DiagnosticsView: View {
     }
 
     var body: some View {
-        ScrollView {
+        FitOrScroll {
             VStack(alignment: .leading, spacing: 16) {
                 ReportCard(title: "Automatic diagnostics") {
                     Text("Generated locally from bounded connection state. No device name, identifier, or Apple Account is collected.")

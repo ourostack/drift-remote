@@ -7,7 +7,7 @@ struct PairingHelpView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            FitOrScroll {
                 VStack(alignment: .leading, spacing: 24) {
                     PairingTargetSelector(selection: $target)
 
