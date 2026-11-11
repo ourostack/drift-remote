@@ -1,0 +1,43 @@
+{
+  "about": "App Store frames. Store scenes (DriftRemoteUITests/StoreScenesUITests) photographs every fixture scene on each set's simulator; scripts/store-frames/render.mjs puts the scenes chosen here in their frames with these captions. Every caption must stay true of the build it ships with (Guideline 2.3) and of docs/distribution-feasibility.md: no Bluetooth qualification claim, no promise that a control works on every device, no other platforms' names, no prices. The first three shots of a set are the ones search results show.",
+  "sets": {
+    "iphone-69": {
+      "simulator": "^iPhone \\d+ Pro Max$",
+      "scene_size": [1320, 2868],
+      "size": [1320, 2868],
+      "device": "iphone",
+      "shots": [
+        {"id": "01-remote", "scene": "remote", "palette": "indigo", "kicker": "Drift Remote", "headline": "Your phone is\nthe remote", "subline": "A big trackpad with Back, Home and Play/Pause, for your other iPhone or iPad."},
+        {"id": "02-help", "scene": "help", "palette": "night", "kicker": "No receiver app", "headline": "Nothing to\ninstall there", "subline": "Pair once from the other device's Bluetooth settings. Connection Help shows the way."},
+        {"id": "03-ready", "scene": "ready", "palette": "amber", "kicker": "Keep Drift open", "headline": "Then just wake\nthe other one", "subline": "After the first pairing, it may connect on its own."},
+        {"id": "04-private", "scene": "diagnostics", "palette": "mint", "kicker": "Private by design", "headline": "No account.\nNo analytics.", "subline": "Diagnostics stay on this device unless you choose to share them."}
+      ]
+    },
+    "ipad-13": {
+      "simulator": "^iPad Pro 13-inch",
+      "scene_size": [2064, 2752],
+      "size": [2064, 2752],
+      "device": "ipad",
+      "shots": [
+        {"id": "01-remote", "scene": "remote", "palette": "indigo", "kicker": "Drift Remote", "headline": "Your iPad is\nthe remote", "subline": "A big trackpad with Back, Home and Play/Pause, for your other iPhone or iPad."},
+        {"id": "02-help", "scene": "help", "palette": "night", "kicker": "No receiver app", "headline": "Nothing to\ninstall there", "subline": "Pair once from the other device's Bluetooth settings. Connection Help shows the way."},
+        {"id": "03-ready", "scene": "ready", "palette": "amber", "kicker": "Keep Drift open", "headline": "Then just wake\nthe other one", "subline": "After the first pairing, it may connect on its own."},
+        {"id": "04-private", "scene": "diagnostics", "palette": "mint", "kicker": "Private by design", "headline": "No account.\nNo analytics.", "subline": "Diagnostics stay on this device unless you choose to share them."}
+      ]
+    }
+  },
+  "creative": {
+    "about": "The iOS 27 product page header and search results art, made from the iphone-69 scenes and staged as creativeAssets (creative/header.png, creative/search.png).",
+    "source_set": "iphone-69",
+    "posters": [
+      {"id": "header", "size": [3840, 1646], "palette": "indigo", "scenes": ["help", "remote", "ready"]},
+      {"id": "search", "size": [3840, 2560], "palette": "indigo", "kicker": "Drift Remote", "headline": "Your phone,\nthe remote", "subline": "A trackpad for your other iPhone or iPad. No receiver app.", "scenes": ["remote", "help"]}
+    ]
+  },
+  "palettes": {
+    "night": ["#0D1017", "#07080B", "#F5F6F2", "#A7ACB8", "#2A3350"],
+    "indigo": ["#141A33", "#07080B", "#F5F6F2", "#B9C1FF", "#7D8DFF"],
+    "amber": ["#1C1810", "#07080B", "#F5F6F2", "#F1C86A", "#8A6A22"],
+    "mint": ["#0F1A16", "#07080B", "#F5F6F2", "#76D5A0", "#2F6B4E"]
+  }
+}

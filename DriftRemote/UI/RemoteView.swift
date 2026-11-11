@@ -52,7 +52,10 @@ struct RemoteView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, compact ? 8 : 16)
-                .frame(maxWidth: 420, maxHeight: UIDevice.current.userInterfaceIdiom == .pad ? 820 : .infinity)
+                .frame(maxWidth: RemoteFootprint.maxWidth(
+                    in: geometry.size.width,
+                    idiom: UIDevice.current.userInterfaceIdiom
+                ))
                 .shadow(color: .black.opacity(0.28), radius: 24, y: 12)
             }
         }
@@ -191,6 +194,15 @@ private struct StatusHeader: View {
         }
         .accessibilityIdentifier("remote.help")
         .accessibilityLabel("Connection help")
+    }
+}
+
+/// How wide the remote may grow. iPhone keeps a hand-sized 420-point remote; iPad gives the trackpad the screen,
+/// leaving a 64-point margin each side, up to 880 points (13-inch portrait is 1032 wide).
+enum RemoteFootprint {
+    static func maxWidth(in width: CGFloat, idiom: UIUserInterfaceIdiom) -> CGFloat {
+        guard idiom == .pad else { return 420 }
+        return max(420, min(width - 128, 880))
     }
 }
 

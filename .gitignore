@@ -9,3 +9,4 @@ xcuserdata/
 *.xcarchive
 TestResults/
 artifacts/screenshots/
+node_modules/

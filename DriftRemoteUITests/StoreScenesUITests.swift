@@ -1,0 +1,54 @@
+import XCTest
+
+/// Photographs the App Store scenes: every fixture screen the listing can use, at the simulator's native size.
+/// scripts/store-frames/render.mjs then frames the scenes that distribution/app-store/frames/spec.json picks.
+///
+/// Only the Store scenes workflow runs it, with `DRIFT_STORE_SCENES=1` (passed as TEST_RUNNER_DRIFT_STORE_SCENES);
+/// every other run of this target skips it. The workflow sets the status bar to 9:41 with full bars and battery and
+/// the locale to en_US first. It always takes every scene in `Self.scenes`, so choosing or re-captioning shots in
+/// spec.json never needs another Mac run.
+@MainActor
+final class StoreScenesUITests: XCTestCase {
+    /// Scene name, the fixture it launches, and the element that proves the screen is up.
+    private struct Scene {
+        let name: String
+        let fixture: String
+        let ready: (XCUIApplication) -> XCUIElement
+    }
+
+    /// Long enough for the sheet presentation and the status dot's glow to finish.
+    private static let settle: TimeInterval = 3
+
+    private static let scenes: [Scene] = [
+        Scene(name: "remote", fixture: "connected") { $0.descendants(matching: .any)["remote.trackpad"] },
+        Scene(name: "ready", fixture: "readyToPair") { $0.staticTexts["remote.status.title"] },
+        Scene(name: "help", fixture: "pairingHelp") { $0.navigationBars["Connection Help"] },
+        Scene(name: "works", fixture: "compatibilityMixed") { $0.navigationBars["What Works"] },
+        Scene(name: "report", fixture: "testReport") { $0.navigationBars["Test Report"] },
+        Scene(name: "diagnostics", fixture: "diagnostics") { $0.navigationBars["Diagnostics"] },
+    ]
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        executionTimeAllowance = 600
+    }
+
+    func testStoreScenes() throws {
+        guard ProcessInfo.processInfo.environment["DRIFT_STORE_SCENES"] == "1" else {
+            throw XCTSkip("DRIFT_STORE_SCENES is not set; only the Store scenes workflow runs this test.")
+        }
+        XCUIDevice.shared.orientation = .portrait
+        for scene in Self.scenes {
+            let app = XCUIApplication()
+            app.launchArguments = ["-drift-fixture", scene.fixture, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+            app.launch()
+            XCTAssertTrue(scene.ready(app).waitForExistence(timeout: 20), "Scene \(scene.name) did not appear.")
+            Thread.sleep(forTimeInterval: Self.settle)
+            let attachment = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+            attachment.name = "scene-\(scene.name)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            app.terminate()
+        }
+    }
+}

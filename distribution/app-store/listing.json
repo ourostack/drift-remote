@@ -1,0 +1,60 @@
+{
+  "about": "App Store Connect listing for Drift Remote, in the schema spoonjoy/spoonjoy-apple's stager reads (scripts/stage-app-store-listing.rb). It holds only the version-level copy, review contact and screenshot folders. Price, availability, age rating, categories and content rights are left out on purpose: they are the operator's decisions and public distribution is still gated (docs/distribution-feasibility.md). No whatsNew on a first version. Frames come from distribution/app-store/frames/spec.json through the Store scenes workflow.",
+  "schemaVersion": 1,
+  "bundleId": "app.driftremote",
+  "platform": "IOS",
+  "version": {
+    "versionString": "1.0",
+    "copyright": "2026 Ari Mendelow"
+  },
+  "review": {
+    "contactFirstName": "Ari",
+    "contactLastName": "Mendelow",
+    "contactEmail": "ari@mendelow.me",
+    "demoAccountRequired": false,
+    "notes": "Drift Remote turns one iPhone or iPad (the controller) into a Bluetooth input device for a second iPhone or iPad (the target). It uses Core Bluetooth's peripheral role to offer a HID service; there is no receiver app, no network service and no account.\n\nTo review it you need two devices:\n1. Install and open Drift on the controller and keep it open. Drift only works while it is open in the foreground.\n2. If the target is an iPhone, turn on Settings > Accessibility > Touch > AssistiveTouch there so iOS shows a pointer.\n3. Wake or unlock the target. It may connect on its own; if not, open Settings > Bluetooth on the target and choose Drift Remote.\n4. Drag on Drift's trackpad to move the pointer and tap to click. Back, Home and Play/Pause are marked Beta in the app because their effect depends on the target's iOS version and the app in front.\n\nConnection Help (the question mark on the remote screen) walks through the same steps. What Works lets the user record which controls worked on their own devices. Diagnostics and the Test Report are kept on the controller and leave it only through the system share sheet.\n\nDrift has no accounts, analytics, advertising, tracking or third-party SDKs.\n\nContact: ari@mendelow.me"
+  },
+  "localizations": {
+    "en-US": {
+      "name": "Drift Remote",
+      "subtitle": "Your phone as a trackpad",
+      "privacyPolicyUrl": "https://arimendelow.github.io/drift-remote-privacy/",
+      "promotionalText": "Lie back, prop up the iPad, and steer it from the phone in your hand. Drift turns one iPhone or iPad into a trackpad for another, with nothing to install there.",
+      "description": "Your iPad is propped up across the room and you are comfortable. Drift Remote turns the iPhone in your hand into a big trackpad for it, so you can move the pointer, tap, and pause without getting up.\n\nDrift works between your own iPhones and iPads over Bluetooth. The device you control needs nothing installed: Drift appears to it as a Bluetooth input device, the way a mouse would.\n\nA BIG, CALM TRACKPAD\nDrag to move the pointer and tap to click. On iPad, the trackpad grows to use the big screen. Two-finger scrolling is in beta.\n\nBACK, HOME AND PLAY/PAUSE\nThree buttons below the trackpad, marked Beta: what they do depends on the other device's iOS version and the app in front.\n\nPAIR ONCE, THEN JUST WAKE IT\nKeep Drift open and wake the other device. It may connect on its own. If it doesn't, choose Drift Remote in its Bluetooth settings. Connection Help shows each step, including turning on AssistiveTouch when the other device is an iPhone.\n\nYOUR OWN COMPATIBILITY NOTES\nWhat Works keeps a note of which controls worked with your devices, so you know what to expect next time.\n\nPRIVATE BY DESIGN\nNo account, no analytics, no ads, no tracking and no third-party SDKs. Drift can't identify the other device or see what's on it. Diagnostics and the Test Report stay on this device unless you choose to share them.\n\nGOOD TO KNOW\n- Drift works only while it is open on the controlling device.\n- It controls iPhone and iPad. Each control's effect can vary with the iOS version and the app you are using.\n\nPrivacy policy: https://arimendelow.github.io/drift-remote-privacy/\nSupport: https://arimendelow.github.io/drift-remote-privacy/support/",
+      "keywords": "trackpad,mouse,pointer,bluetooth,remote control,couch,wireless,touchpad,cursor,controller,input,hid",
+      "supportUrl": "https://arimendelow.github.io/drift-remote-privacy/support/"
+    }
+  },
+  "screenshots": {
+    "iphone-69": {
+      "displayType": "APP_IPHONE_67",
+      "sizes": [
+        [
+          1320,
+          2868
+        ],
+        [
+          1290,
+          2796
+        ]
+      ]
+    },
+    "ipad-13": {
+      "displayType": "APP_IPAD_PRO_3GEN_129",
+      "sizes": [
+        [
+          2064,
+          2752
+        ],
+        [
+          2752,
+          2064
+        ]
+      ]
+    }
+  },
+  "creativeAssets": {
+    "PRODUCT_PAGE_HEADER_ASSET": "creative/header.png",
+    "APP_STORE_SEARCH_RESULTS_ASSET": "creative/search.png"
+  }
+}
