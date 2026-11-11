@@ -34,11 +34,12 @@ struct RemoteView: View {
                     StatusHeader(
                         session: coordinator.session,
                         compact: compact,
+                        large: layout.largeHeader,
                         helpEmphasized: coordinator.session.kind == .lookingLonger,
                         helpAction: { pairingHelp = true }
                     )
                     .frame(
-                        height: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize) ? nil : 54
+                        height: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize) ? nil : (layout.largeHeader ? 80 : 54)
                     )
                     .fixedSize(
                         horizontal: false,
@@ -107,6 +108,7 @@ struct RemoteView: View {
 private struct StatusHeader: View {
     let session: RemoteSession
     let compact: Bool
+    let large: Bool
     let helpEmphasized: Bool
     let helpAction: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -132,7 +134,7 @@ private struct StatusHeader: View {
                 statusCopy
             }
         } else {
-            HStack(spacing: 12) {
+            HStack(spacing: large ? 18 : 12) {
                 statusDot
                 statusCopy
                 Spacer(minLength: 8)
@@ -144,15 +146,15 @@ private struct StatusHeader: View {
     private var statusDot: some View {
         Circle()
             .fill(statusColor)
-            .frame(width: 9, height: 9)
-            .overlay(Circle().stroke(statusColor.opacity(0.2), lineWidth: 7))
+            .frame(width: large ? 14 : 9, height: large ? 14 : 9)
+            .overlay(Circle().stroke(statusColor.opacity(0.2), lineWidth: large ? 10 : 7))
             .padding(.leading, 4)
     }
 
     private var statusCopy: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: large ? 4 : 2) {
             Text(session.title)
-                .font(.driftRounded(.headline, weight: .semibold))
+                .font(.driftRounded(large ? .title2 : .headline, weight: .semibold))
                 .foregroundStyle(DriftStyle.textPrimary)
                 .lineLimit(StatusHeaderLayout.titleLineLimit(for: dynamicTypeSize))
                 .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.8)
@@ -170,7 +172,7 @@ private struct StatusHeader: View {
                         ? "Tap • Hold to drag • Two fingers to scroll"
                         : session.detail
                 )
-                    .font(.driftRounded(.caption))
+                    .font(.driftRounded(large ? .body : .caption))
                     .foregroundStyle(DriftStyle.textSecondary)
                     .lineLimit(StatusHeaderLayout.detailLineLimit(for: dynamicTypeSize))
                     .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.72)
@@ -187,9 +189,9 @@ private struct StatusHeader: View {
     private var helpButton: some View {
         Button(action: helpAction) {
             Image(systemName: "questionmark")
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .font(.system(size: large ? 24 : 15, weight: .semibold, design: .rounded))
                 .foregroundStyle(helpEmphasized ? DriftStyle.background : DriftStyle.textPrimary)
-                .frame(width: 44, height: 44)
+                .frame(width: large ? 64 : 44, height: large ? 64 : 44)
                 .background(helpEmphasized ? DriftStyle.warning : DriftStyle.surface)
                 .clipShape(Circle())
                 .overlay(Circle().stroke(DriftStyle.stroke, lineWidth: 1))
@@ -216,6 +218,8 @@ struct RemoteLayout: Equatable {
     let controlsBeside: Bool
     let buttonDiameter: CGFloat
     let iconSize: CGFloat
+    /// Status line and help button sized to match the 88-point buttons, so they don't read as specks on a big screen.
+    let largeHeader: Bool
 
     init(size: CGSize, idiom: UIUserInterfaceIdiom) {
         let compact = size.height < 620
@@ -224,6 +228,7 @@ struct RemoteLayout: Equatable {
             controlsBeside = false
             buttonDiameter = compact ? 56 : 64
             iconSize = compact ? 20 : 22
+            largeHeader = false
             return
         }
         let landscape = size.width > size.height && size.width >= 900
@@ -231,6 +236,7 @@ struct RemoteLayout: Equatable {
         controlsBeside = landscape
         buttonDiameter = 88
         iconSize = 30
+        largeHeader = true
     }
 }
 

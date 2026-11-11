@@ -23,6 +23,7 @@ final class RemoteFootprintTests: XCTestCase {
         XCTAssertFalse(layout.controlsBeside)
         XCTAssertEqual(layout.maxWidth, 420)
         XCTAssertEqual(layout.buttonDiameter, 64)
+        XCTAssertFalse(layout.largeHeader)
         XCTAssertEqual(RemoteLayout(size: CGSize(width: 900, height: 400), idiom: .phone).buttonDiameter, 56, "short window")
         XCTAssertFalse(RemoteLayout(size: CGSize(width: 956, height: 700), idiom: .phone).controlsBeside, "phone landscape")
     }
@@ -32,6 +33,7 @@ final class RemoteFootprintTests: XCTestCase {
         XCTAssertFalse(layout.controlsBeside)
         XCTAssertEqual(layout.maxWidth, 880)
         XCTAssertEqual(layout.buttonDiameter, 88)
+        XCTAssertTrue(layout.largeHeader, "the status line and help button grow with the buttons")
         XCTAssertEqual(layout.iconSize, 30)
     }
 
@@ -46,5 +48,6 @@ final class RemoteFootprintTests: XCTestCase {
         XCTAssertFalse(RemoteLayout(size: CGSize(width: 700, height: 600), idiom: .pad).controlsBeside, "Split View")
         XCTAssertEqual(RemoteLayout(size: CGSize(width: 1376, height: 500), idiom: .pad).buttonDiameter, 56, "short")
         XCTAssertFalse(RemoteLayout(size: CGSize(width: 1376, height: 500), idiom: .pad).controlsBeside)
+        XCTAssertFalse(RemoteLayout(size: CGSize(width: 1376, height: 500), idiom: .pad).largeHeader)
     }
 }
