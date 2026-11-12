@@ -116,23 +116,25 @@ test("a poster without a caption puts the phones in the middle; with one, beside
   assert.ok(left > search.size[0] * 0.42, "the phone stays right of the caption");
 });
 
-test("the checked-in listing passes, and leaves the operator's sections out", () => {
+test("the checked-in listing passes, with Ari's app-level decisions", () => {
   assert.deepEqual(checkListing(listing(), loadSpec(SPEC)), []);
 });
 
-test("the listing refuses prices, other platforms, partnerships, overlong copy and operator sections", () => {
+test("the listing refuses prices, other platforms, partnerships, overlong copy and undecided app sections", () => {
   const bad = listing();
   const en = bad.localizations["en-US"];
   en.promotionalText = "x".repeat(171);
   en.keywords = "a, b";
   en.description = "The #1 remote, now $0.99. Works with Apple TV, Roku and every TV. Bluetooth qualified.";
   en.whatsNew = "New";
-  bad.price = { customerPrice: "0.0" };
+  bad.price = { customerPrice: "0.99" };
+  delete bad.categories;
+  bad.ageRating.violenceRealistic = "INFREQUENT_OR_MILD";
   const spec = loadSpec(SPEC);
   spec.sets["iphone-69"].shots[0].subline = "Controls work in the background";
   const errors = checkListing(bad, spec).join("\n");
   for (const what of ["promotionalText is 171 characters", "no spaces around commas", "a price", "a ranking", "Apple TV", "another platform", "works with everything",
-    "qualification", "whatsNew is not allowed", "price is the operator's decision", "iphone-69/01-remote.subline names background control"]) {
+    "qualification", "whatsNew is not allowed", "price.customerPrice is 0.0", "categories is required", "ageRating.violenceRealistic", "iphone-69/01-remote.subline names background control"]) {
     assert.match(errors, new RegExp(what.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
 });

@@ -16,8 +16,9 @@ export const SPEC = join(ROOT, "distribution/app-store/frames/spec.json");
 
 export const LIMITS = { name: 30, subtitle: 30, promotionalText: 170, description: 4000, keywords: 100 };
 export const CREATIVE_SIZES = { PRODUCT_PAGE_HEADER_ASSET: [[3840, 1646], [5244, 2950]], APP_STORE_SEARCH_RESULTS_ASSET: [[3840, 2560], [2400, 1600]] };
-// Sections the operator decides; public distribution is still gated (docs/distribution-feasibility.md).
-export const OPERATOR_SECTIONS = ["price", "availability", "ageRating", "categories", "contentRightsDeclaration"];
+// App-level sections Ari decided on 2026-11-12 (docs/distribution-feasibility.md): free in every territory, the
+// lowest honest age rating, and categories. The stager writes them; this keeps them present and as decided.
+export const APP_SECTIONS = ["price", "availability", "ageRating", "categories", "contentRightsDeclaration"];
 
 // Copy the listing must never carry. Prices, rankings and awards are not ours to claim; other platforms' names
 // break Guideline 2.3.10; Drift is not partnered with Apple TV and makes no qualification or universality claim; the
@@ -52,7 +53,12 @@ export function checkListing(listing, spec) {
   const errors = [];
   if (listing.schemaVersion !== 1) errors.push("schemaVersion is 1");
   if (listing.platform !== "IOS") errors.push("platform is IOS");
-  for (const section of OPERATOR_SECTIONS) if (section in listing) errors.push(`${section} is the operator's decision; leave it out`);
+  for (const section of APP_SECTIONS) if (!(section in listing)) errors.push(`${section} is required`);
+  if ("price" in listing && listing.price?.customerPrice !== "0.0") errors.push("price.customerPrice is 0.0, as Ari decided");
+  if ("availability" in listing && listing.availability?.allTerritories !== true) errors.push("availability.allTerritories is true, as Ari decided");
+  for (const [key, value] of Object.entries(listing.ageRating ?? {})) {
+    if (value !== "NONE" && value !== false) errors.push(`ageRating.${key} is ${JSON.stringify(value)}; Drift has no such content, so it is NONE or false`);
+  }
   const en = listing.localizations?.["en-US"];
   if (!en) return [...errors, "localizations has en-US"];
   for (const field of ["name", "description", "keywords", "supportUrl", "privacyPolicyUrl"]) if (!en[field]) errors.push(`en-US.${field} is required`);
