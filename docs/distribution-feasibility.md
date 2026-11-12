@@ -53,3 +53,18 @@ No additional tester may be invited, and external TestFlight or App Store distri
 Before delivery, App Store Connect was inventoried for version 1.0 build 3 and the merged source, generated project, archive, and IPA identities were bound. The target was one successful build 3 upload at most. The upload succeeded once, and a later read-back connection error was reconciled against the server-created `VALID` build without retry. The retained rule remains: retry only after authoritative rejection and a fresh empty inventory. Never create a second successful build 3 delivery.
 
 Attachment remains limited to the exact existing `Drift Remote Internal` developer-only group. Do not create a group, invite a tester, change the tester set, persist tester identifiers, or retry the consumed build-3 upload. Apple/SIG guidance is a wider-distribution gate, not a reason to undo or repeat this completed internal delivery.
+
+## Public release decision
+
+On 2026-11-12 Ari decided to release Drift Remote on the App Store and to fill in its distribution, price, categories, age rating and App Privacy himself through the worker ("oh do it all! for all ages, etc"). That is the explicit decision the section above asks for. The two open questions stay open as risk, not as gates: App Review answers the first one for this app.
+
+What was decided and set in App Store Connect:
+
+- Free, in every territory, including new ones.
+- Age rating 4+: every questionnaire item is answered "none" or "no", which is true of Drift.
+- Categories: Utilities, then Entertainment.
+- Content rights: no third-party content.
+- App Privacy: Data Not Collected, matching `PrivacyInfo.xcprivacy` and the privacy policy.
+- Version 1.0 ships build 4, archived from `main` at `3c33b77` so it carries the iPad layout the screenshots show. Build 3 predates that layout.
+
+The listing copy and these decisions live in `distribution/app-store/listing.json`; `scripts/store-frames/check-listing.mjs` keeps them as decided.
