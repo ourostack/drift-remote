@@ -63,9 +63,11 @@ final class DuoTourUITests: XCTestCase {
         for identifier in controls + ["remote.status.title", "remote.legend", "remote.help"] {
             XCTAssertLessThanOrEqual(element(app, identifier).frame.maxX, fold.frame.minX, "\(pose): \(identifier) belongs on the left page")
         }
-        // The trackpad has its page: all but the padding.
+        // The trackpad has its page: it starts beside the fold and runs to the safe edge.
+        // (The Duo keeps the clock in a strip down its camera side, so a page is narrower than half the glass.)
         let window = app.windows.firstMatch.frame
-        XCTAssertGreaterThanOrEqual(trackpad.frame.width, (window.width - fold.frame.width) / 2 - 80, "\(pose): the trackpad should fill its page's width")
+        XCTAssertLessThanOrEqual(trackpad.frame.minX, fold.frame.maxX + 48, "\(pose): the trackpad should start beside the fold")
+        XCTAssertGreaterThanOrEqual(trackpad.frame.width, 300, "\(pose): the trackpad should fill its page's width")
         XCTAssertGreaterThanOrEqual(trackpad.frame.height, window.height * 0.7, "\(pose): the trackpad should fill its page's height")
     }
 
@@ -99,7 +101,9 @@ final class DuoTourUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: nil)], timeout: patience), .completed,
                        "\(pose): the cover screen has no fold")
         let window = app.windows.firstMatch.frame
-        XCTAssertGreaterThanOrEqual(trackpad.frame.width, window.width - 48, "\(pose): the trackpad should fill the cover's width")
+        // The cover keeps the clock in a strip down its camera side; the remote fills the rest.
+        XCTAssertLessThanOrEqual(trackpad.frame.minX, 24, "\(pose): the trackpad should start at the cover's edge")
+        XCTAssertGreaterThanOrEqual(trackpad.frame.width, 320, "\(pose): the trackpad should fill the cover's width")
         for identifier in controls + ["remote.status.title", "remote.help"] {
             let frame = element(app, identifier).frame
             XCTAssertFalse(frame.isEmpty, "\(pose): \(identifier) is missing")
