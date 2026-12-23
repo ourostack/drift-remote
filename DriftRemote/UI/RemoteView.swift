@@ -33,6 +33,22 @@ struct RemoteView: View {
         )
     }
 
+    /// A sheet for Help or Diagnostics wherever they do not open beside the remote. Opening the iPhone Duo with the
+    /// sheet up takes the sheet away and shows the same thing on a pane, so that dismissal must not close it: only a
+    /// dismissal while the sheet is the way it is shown does.
+    private func sheetShown(_ shown: Binding<Bool>) -> Binding<Bool> {
+        Binding(
+            get: { shown.wrappedValue && !opensBeside },
+            set: { now in
+                if now {
+                    shown.wrappedValue = true
+                } else if !opensBeside {
+                    shown.wrappedValue = false
+                }
+            }
+        )
+    }
+
     var body: some View {
         OuroFoldReader { posture, hinge in
             GeometryReader { geometry in
@@ -122,7 +138,7 @@ struct RemoteView: View {
         // On iPad, Help and Diagnostics open in an inspector column beside the remote, and on the open iPhone Duo on
         // one pane, so the trackpad stays live and the whole screen stays in use; every other iPhone, the Duo's cover
         // screen, and the inspector itself in a compact window, use a sheet.
-        .sheet(isPresented: opensBeside ? .constant(false) : $pairingHelp) {
+        .sheet(isPresented: sheetShown($pairingHelp)) {
             PairingHelpView(
                 target: $coordinator.selectedTarget,
                 coordinator: coordinator
@@ -141,7 +157,7 @@ struct RemoteView: View {
             }
             .driftSheet()
         }
-        .sheet(isPresented: opensBeside ? .constant(false) : $diagnostics) {
+        .sheet(isPresented: sheetShown($diagnostics)) {
             NavigationStack {
                 DiagnosticsView(coordinator: coordinator)
             }

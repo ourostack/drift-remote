@@ -8,6 +8,10 @@ name: Duo tour
 # The pictures are in the run's artifact, duo-tour-DriftRemote, under shots/: <pose>.png is the Mac's screen, showing
 # how the Duo is held, and app-<pose>.png is the app's own screen.
 #
+# After the tests, scripts/duo/photograph.sh takes the App Store's iPhone Duo scenes at each screen's exact pixels
+# (shots/store/ in the artifact). No other runner has an iPhone Duo, so those scenes are checked in from here, under
+# distribution/app-store/frames/scenes/iphone-duo, and Store scenes frames them.
+#
 # Only the xcode-27 runner has Xcode 27.1 and the iPhone Duo, and it is billed by the minute. So a pull request runs
 # the tour only when it changes the tour or the remote's layout, and anyone can run it by hand on a branch (Actions,
 # Duo tour, Run workflow).
@@ -22,6 +26,7 @@ on:
       - DriftRemote/UI/RemoteView.swift
       - DriftRemote/UI/FoldRemoteArrangement.swift
       - DriftRemote/UI/FoldRemoteViews.swift
+      - scripts/duo/**
       - project.yml
 
 permissions:
@@ -46,3 +51,5 @@ jobs:
       prepare: |
         brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
         ./scripts/bootstrap.sh
+      after: |
+        ./scripts/duo/photograph.sh "$UDID" "$DUO_DIR/shots/store"
