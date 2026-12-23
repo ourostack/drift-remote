@@ -34,5 +34,5 @@ jobs:
       scheme: DriftRemote iPhone
       only-testing: DriftRemoteUITests/FeelUITests
       prepare: |
-        brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+        command -v xcodegen >/dev/null || brew install xcodegen
         ./scripts/bootstrap.sh
