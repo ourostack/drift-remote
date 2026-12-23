@@ -1,0 +1,115 @@
+name: Release
+
+# Archives main at the version and build in project.yml, uploads the build to App Store Connect once and waits until
+# Apple has processed it. Run it by hand on main after the version bump has merged (Actions, Release, Run workflow).
+# It never uploads a build number App Store Connect already has. Staging the listing and sending the version to App
+# Review use distribution/app-store/listing.json afterwards; README.md, "Releasing".
+#
+# Signing: this repository has only the App Store Connect key, so Xcode signs automatically with it. That makes one
+# "Created via API" development certificate per run on an empty runner, which the last steps revoke; the two
+# snapshots mean a certificate that was there before the run is never touched.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Archive and upload
+    if: github.ref == 'refs/heads/main'
+    # Xcode 27.1 is the first with the iPhone Duo's hinge APIs: an older one builds the app without its Duo layouts.
+    runs-on: xcode-27
+    timeout-minutes: 110
+    env:
+      LC_ALL: en_US.UTF-8
+      KIT_WHY: "Ari asked for Drift Remote on iPhone Duo (2026-12-22) and for App Store versions to go public when approved (2026-12-19): this uploads the build for that release."
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+      - name: Only a green commit is released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success&per_page=1" --jq '.total_count')"
+          [ "$green" -ge 1 ] || { echo "::error::CI has not passed on $GITHUB_SHA. Wait for it, then run this again."; exit 1; }
+      - name: Use the newest Xcode 27
+        run: |
+          set -euo pipefail
+          app="$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)"
+          [ -n "$app" ] || { echo "::error::No Xcode 27 on this runner."; ls -d /Applications/Xcode_*.app; exit 1; }
+          echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$app/Contents/Developer" xcodebuild -version
+      - name: Install XcodeGen
+        run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+      - name: Generate project
+        run: ./scripts/bootstrap.sh
+      - name: Check out pinned apple-distribution-kit
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          repository: ourostack/apple-distribution-kit
+          ref: a6605e2fecbf595258fc98a10c095625044da39d
+          path: .ci/apple-distribution-kit
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Build apple-distribution-kit
+        working-directory: .ci/apple-distribution-kit
+        run: |
+          npm ci --loglevel=error && npm run build
+          echo "APPLE_DISTRIBUTION_KIT_BIN=$PWD/dist/cli.js" >> "$GITHUB_ENV"
+      - name: Write the App Store Connect key config
+        id: asc_credentials
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          ASC_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_KEY_BASE64" ] || { echo "::error::The App Store Connect key secrets are not set on this repository."; exit 1; }
+          dir="$RUNNER_TEMP/app-store-connect"; mkdir -p "$dir"
+          printf '%s' "$ASC_KEY_BASE64" | base64 -D > "$dir/AuthKey.p8"; chmod 600 "$dir/AuthKey.p8"
+          jq -n --arg keyId "$ASC_KEY_ID" --arg issuerId "$ASC_ISSUER_ID" --arg privateKeyPath "$dir/AuthKey.p8" \
+            '{keyId:$keyId, issuerId:$issuerId, privateKeyPath:$privateKeyPath}' > "$dir/config.json"; chmod 600 "$dir/config.json"
+          echo "APPLE_DISTRIBUTION_KIT_CONFIG=$dir/config.json" >> "$GITHUB_ENV"
+      - name: Record existing certificates
+        run: node "$APPLE_DISTRIBUTION_KIT_BIN" signing snapshot-certificates --out "$RUNNER_TEMP/adk-signing/certificates-before.json"
+      - name: Archive, upload and wait for processing
+        id: release
+        env:
+          DRIFT_ARTIFACT_DIR: ${{ runner.temp }}/ci-release
+        run: ./scripts/ci-release.sh
+      - name: Tag the released commit
+        if: steps.release.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          build="$(jq -r .buildNumber "$RUNNER_TEMP/ci-release/release-summary.json")"
+          # Through the API: GitHub refuses a pushed tag when the commit changes a workflow file.
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/testflight/$build" -f sha="$GITHUB_SHA" --silent
+      - name: Revoke the development certificate this run made
+        if: always() && steps.asc_credentials.outcome == 'success'
+        continue-on-error: true
+        run: node "$APPLE_DISTRIBUTION_KIT_BIN" signing revoke-api-certificates --why "$KIT_WHY" --best-effort --baseline "$RUNNER_TEMP/adk-signing/certificates-before.json"
+      - name: Summarize
+        if: always()
+        run: |
+          s="$RUNNER_TEMP/ci-release/release-summary.json"
+          if [ -f "$s" ]; then jq -r '"## Drift Remote \(.version) (\(.buildNumber))", "- build: \(.buildId)", "- state: \(.processingState)", "- source: \(.sourceSha)"' "$s" >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: release-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/ci-release/*.json
+            ${{ runner.temp }}/ci-release/*.log
+            ${{ runner.temp }}/ci-release/*.txt
+            ${{ runner.temp }}/ci-release/*.sha256
+          if-no-files-found: warn
+          retention-days: 30

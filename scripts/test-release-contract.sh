@@ -12,8 +12,8 @@ jq -e '.channels[0].testflight.groups == [{"name":"Drift Remote Internal","type"
 jq -e '.channels[0].testflight.build.autoNotifyEnabled == true and .channels[0].testflight.build.notifyTesters == false' "$manifest" >/dev/null
 jq -e '.channels[0].store.screenshots == []' "$manifest" >/dev/null
 jq -e '.channels[0].store.exportCompliance == {"usesEncryption":false,"exempt":false}' "$manifest" >/dev/null
-jq -e '.channels[0].testflight.build.number == "3"' "$manifest" >/dev/null
-jq -e '.channels[0].testflight.build.whatsNew | contains("Build 3") and contains("reconnection") and contains("two-finger Scroll") and contains("local Test Report") and contains("background") and contains("compatibility tests")' "$manifest" >/dev/null
+jq -e '.channels[0].testflight.build.number == "5" and .channels[0].store.version == "1.1"' "$manifest" >/dev/null
+jq -e '.channels[0].testflight.build.whatsNew | contains("Build 5") and contains("iPhone Duo") and contains("foregrounded") and contains("compatibility tests")' "$manifest" >/dev/null
 jq -e '.channels[0].testflight.betaApp.description | contains("foreground-controlled") and contains("does not identify the target") and contains("no receiver app or Wi-Fi")' "$manifest" >/dev/null
 jq -e '
   .releasePolicy.stage == "developer-only-internal-delivered" and
@@ -46,6 +46,13 @@ jq -e '
     "retryOnlyAfterAuthoritativeRejectionAndEmptyInventory":true
   }
 ' "$manifest" >/dev/null
+jq -e '
+  .releasePolicy.appStore.decision == "operator-authorized" and
+  .releasePolicy.appStore.decidedAt == "2026-11-12" and
+  .releasePolicy.appStore.releaseType == "AFTER_APPROVAL" and
+  .releasePolicy.appStore.released[0] == {"version":"1.0","build":"4","buildId":"2b4d1000-f903-4d41-8ce5-5214a7f449d3","source":"3c33b77"}
+' "$manifest" >/dev/null
+jq -e '.version.versionString == "1.1" and (.localizations["en-US"].whatsNew | contains("iPhone Duo"))' "$repo_root/distribution/app-store/listing.json" >/dev/null
 if rg -n 'Command-H' "$repo_root/DriftRemote" "$repo_root/README.md" "$repo_root/docs" "$repo_root/distribution"; then
   print -u2 "Legacy Command-H Home claim found"
   exit 1
@@ -72,7 +79,8 @@ if grep -Fq 'Only the developer can access this feedback' "$repo_root/PrivacySit
   exit 1
 fi
 grep -Fq 'may connect automatically' "$repo_root/README.md"
-grep -Fq 'version 1.0 build 3 candidate' "$repo_root/README.md"
+grep -Fq 'Version 1.0 is on the App Store' "$repo_root/README.md"
+grep -Fq 'not a claim of Bluetooth qualification' "$repo_root/README.md"
 grep -Fq 'foreground-controlled' "$repo_root/README.md"
 grep -Fq 'local-only Diagnostics and Test Report' "$repo_root/README.md"
 grep -Fq 'simulator tests do not prove' "$repo_root/README.md"
@@ -108,9 +116,11 @@ grep -Fq 'Artifact: version 1.0 build 3 IPA SHA-256 `113e6cfd0e346e3b6f916234cdc
 grep -Fq 'TestFlight delivery: build resource `ff82a34f-9c20-4a65-a107-c3a17ceb3328` is `VALID`, `IN_BETA_TESTING`, and attached only to `Drift Remote Internal`; builds 1/2/3 are attached, the existing tester count remains 1 with state `INSTALLED`, and invitation state is unchanged.' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'Authority: Ari explicitly superseded the worker-created written-Apple/SIG prerequisite for this existing internal delivery. The three support routes remain `human-auth-blocked` and optional for now; they stay relevant before wider distribution.' "$repo_root/AUTOPILOT-STATE.md"
 grep -Fq 'Physical evidence: build 3 is ready for Ari’s direct iPhone/iPad foreground-recovery, Home, drag, scroll, HDMI, idle-timer, and restoration matrix; no physical result is inferred from TestFlight state.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'Owner: Ari installs build 3 from TestFlight on iPhone and iPad and records the direct two-device matrix.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'Release closure: do not rebuild, renumber, retry the consumed build-3 upload, create a group, invite a tester, or alter the existing tester relationship.' "$repo_root/AUTOPILOT-STATE.md"
-grep -Fq 'Wider distribution: external TestFlight and the App Store remain closed pending direct physical evidence and a new explicit decision informed by the Apple/Bluetooth qualification gaps.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Owner: the Release workflow' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'Release closure: one upload per build number.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'do not create a group, invite a tester, or alter the existing tester relationship.' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'version 1.0 build 4 is live' "$repo_root/AUTOPILOT-STATE.md"
+grep -Fq 'External TestFlight stays closed.' "$repo_root/AUTOPILOT-STATE.md"
 if rg -n 'Resume only after authenticated private Apple and Bluetooth SIG routes produce written answers' "$repo_root/AUTOPILOT-STATE.md"; then
   print -u2 "Recovery still deadlocks before support submission"
   exit 1
@@ -120,6 +130,8 @@ if rg -n 'Gate: Unit 0a|before Unit 1a|Build 2 validates|Build 2 fixes|Unit 6b\.
   exit 1
 fi
 grep -Fq 'source_build_number=' "$repo_root/scripts/archive.sh"
+grep -Fq 'source_version=' "$repo_root/scripts/archive.sh"
+grep -Fq '"$archive_version" == "$source_version"' "$repo_root/scripts/archive.sh"
 grep -Fq 'DRIFT_TESTFLIGHT_BUILD_NUMBER:-$source_build_number' "$repo_root/scripts/archive.sh"
 grep -Fq 'ApplicationProperties:CFBundleVersion' "$repo_root/scripts/archive.sh"
 grep -Fq 'saw_warning=0' "$repo_root/scripts/archive.sh"

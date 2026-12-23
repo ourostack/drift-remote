@@ -1,5 +1,5 @@
 {
-  "about": "App Store Connect listing for Drift Remote, in the schema spoonjoy/spoonjoy-apple's stager reads (scripts/stage-app-store-listing.rb). It holds the app-level decisions Ari made on 2026-11-12 (free, every territory, 4+, Utilities and Entertainment, no third-party content), the version copy, the review contact and the screenshot folders. No whatsNew on a first version. Frames come from distribution/app-store/frames/spec.json through the Store scenes workflow.",
+  "about": "App Store Connect listing for Drift Remote, in the schema spoonjoy/spoonjoy-apple's stager reads (scripts/stage-app-store-listing.rb). It holds the app-level decisions Ari made on 2026-11-12 (free, every territory, 4+, Utilities and Entertainment, no third-party content), the version copy, the review contact and the screenshot folders. Version 1.0 shipped build 4 with no whatsNew, as a first version must; each later version writes its own. Frames come from distribution/app-store/frames/spec.json through the Store scenes workflow.",
   "schemaVersion": 1,
   "bundleId": "app.driftremote",
   "platform": "IOS",
@@ -42,7 +42,7 @@
     "userGeneratedContent": false
   },
   "version": {
-    "versionString": "1.0",
+    "versionString": "1.1",
     "copyright": "2026 Ari Mendelow"
   },
   "review": {
@@ -58,6 +58,7 @@
       "subtitle": "Use your iPhone as a trackpad",
       "privacyPolicyUrl": "https://arimendelow.github.io/drift-remote-privacy/",
       "promotionalText": "Your iPad is plugged into the hotel TV and you're already in bed. Drift turns the iPhone in your hand into its trackpad, and the iPad needs no app.",
+      "whatsNew": "Drift Remote now fits iPhone Duo.\n\n• Open flat: the trackpad takes the whole right page, with Back, Home and Play/Pause on the left.\n• Half open on a table: the trackpad and buttons lie flat under your hand, and the status stands where you can see it.\n• Folded shut: the trackpad and the three buttons are on the cover screen.\n• On an open Duo, Connection Help opens beside the remote, so you can read the steps and keep steering.",
       "description": "Drift Remote turns your iPhone into a Bluetooth trackpad for your iPad. Prop the iPad up across the room or plug it into a TV with a cable, then move its pointer from the couch or the bed instead of getting up to touch the screen.\n\nIt works the other way round too: an iPad can steer an iPhone.\n\nNOTHING TO INSTALL ON THE OTHER DEVICE\nTo the iPad, Drift looks like a Bluetooth mouse. Open Drift and wake the iPad. It may connect on its own; if it doesn't, choose Drift Remote once in the iPad's Bluetooth settings.\n\nA TRACKPAD SIZED FOR YOUR THUMB\nDrag to move the pointer and tap to click. To pick something up and move it, hold still for a moment before you drag. Two-finger scrolling is in beta. On iPad the pad fills the big screen, and in landscape the buttons sit beside it.\n\nBACK, HOME AND PLAY/PAUSE\nThe buttons under the pad cover what you reach for while watching something. They are marked Beta, because what they do depends on the other device's iOS version and the app in front.\n\nWHEN THE OTHER DEVICE IS AN IPHONE\niPhone only shows a pointer with AssistiveTouch turned on. Connection Help walks you through that, and through pairing and reconnecting.\n\nA RECORD OF WHAT WORKED\nWhat Works lets you note which controls behaved on your own pair of devices, so you know what to expect next time.\n\nNOTHING LEAVES YOUR DEVICE\nDrift has no account and never connects to the internet. There are no ads and no analytics, and Drift can't see what's on the other screen. Diagnostics and the Test Report stay on the device unless you share them yourself.\n\nGOOD TO KNOW\n- Keep Drift open on the controlling device while you use it.\n- Drift controls iPhone and iPad. How each control behaves can vary with the iOS version and the app you are using.\n\nPrivacy policy: https://arimendelow.github.io/drift-remote-privacy/\nSupport: https://arimendelow.github.io/drift-remote-privacy/support/",
       "keywords": "mouse,pointer,bluetooth,touchpad,cursor,ipad,controller,couch,bed,hotel,hdmi,scroll,assistivetouch",
       "supportUrl": "https://arimendelow.github.io/drift-remote-privacy/support/"

@@ -16,10 +16,10 @@ if /usr/libexec/PlistBuddy -c 'Print :NSBluetoothPeripheralUsageDescription' Dri
 fi
 grep -q 'PRODUCT_BUNDLE_IDENTIFIER: app.driftremote' project.yml
 grep -q 'TARGETED_DEVICE_FAMILY: "1,2"' project.yml
-grep -q 'MARKETING_VERSION: "1.0"' project.yml
-grep -q 'CURRENT_PROJECT_VERSION: "3"' project.yml
+grep -q 'MARKETING_VERSION: "1.1"' project.yml
+grep -q 'CURRENT_PROJECT_VERSION: "5"' project.yml
 grep -q 'LM_SKIP_METADATA_EXTRACTION: true' project.yml
-[[ "$(grep -c 'CURRENT_PROJECT_VERSION = 3;' DriftRemote.xcodeproj/project.pbxproj)" == "2" ]]
+[[ "$(grep -c 'CURRENT_PROJECT_VERSION = 5;' DriftRemote.xcodeproj/project.pbxproj)" == "2" ]]
 [[ "$(grep -c 'LM_SKIP_METADATA_EXTRACTION = YES;' DriftRemote.xcodeproj/project.pbxproj)" == "2" ]]
 if rg -q 'CURRENT_PROJECT_VERSION = 2;' DriftRemote.xcodeproj/project.pbxproj; then
   print -u2 "Generated project still contains build 2"

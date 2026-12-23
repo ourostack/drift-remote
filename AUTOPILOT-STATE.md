@@ -20,9 +20,9 @@
 
 ## Next action
 
-- Owner: Ari installs build 3 from TestFlight on iPhone and iPad and records the direct two-device matrix.
-- Release closure: do not rebuild, renumber, retry the consumed build-3 upload, create a group, invite a tester, or alter the existing tester relationship.
-- Wider distribution: external TestFlight and the App Store remain closed pending direct physical evidence and a new explicit decision informed by the Apple/Bluetooth qualification gaps.
+- Owner: the Release workflow (`.github/workflows/release.yml`) archives a green `main`, uploads it once and waits for App Store Connect to process it; the listing in `distribution/app-store/listing.json` is then staged and sent to App Review.
+- Release closure: one upload per build number. Read App Store Connect first, and never retry an upload whose build number is already there; do not create a group, invite a tester, or alter the existing tester relationship.
+- Wider distribution: Ari opened the App Store on 2026-11-12 and version 1.0 build 4 is live; each later version goes public when Apple approves it (Ari, 2026-12-19). External TestFlight stays closed.
 - Support continuation is optional until that wider-distribution decision. A paid/limited incident, membership, terms, identifier, qualification, fee, or public post still requires separate approval.
 
 ## Rules during autopilot
@@ -37,7 +37,7 @@
 
 ## Recovery
 
-Read this file, the doing document above, `docs/distribution-feasibility.md`, the active Desk task card, and the retained `manifest.json`. Fetch `origin/main`, verify the retained IPA/archive hashes, inspect product and Desk status, and read App Store Connect before any release action. Build 3 already consumed its one successful upload and is attached to the exact existing group; do not upload or attach it again. Resume only with Ari's physical matrix or an explicit wider-distribution decision.
+Read this file, the doing document above, `docs/distribution-feasibility.md`, the active Desk task card, and the retained `manifest.json`. Fetch `origin/main`, verify the retained IPA/archive hashes, inspect product and Desk status, and read App Store Connect before any release action. Build 3 already consumed its one successful upload and is attached to the exact existing group; do not upload or attach it again. Later builds go out through the Release workflow, one upload per build number.
 
 ## Current evidence
 
