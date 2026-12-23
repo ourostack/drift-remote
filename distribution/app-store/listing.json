@@ -89,6 +89,19 @@
           2064
         ]
       ]
+    },
+    "iphone-duo": {
+      "displayType": "APP_IPHONE_DUO",
+      "sizes": [
+        [
+          2007,
+          2853
+        ],
+        [
+          2853,
+          2007
+        ]
+      ]
     }
   },
   "creativeAssets": {

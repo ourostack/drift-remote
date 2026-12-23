@@ -57,8 +57,9 @@ jobs:
           key="$(node scripts/store-frames/scene-key.mjs HEAD)"
           sets="$(node --input-type=module -e '
             import { loadSpec } from "./scripts/store-frames/render.mjs";
+            import { photographedSets } from "./scripts/store-frames/scene-key.mjs";
             const spec = loadSpec("distribution/app-store/frames/spec.json");
-            console.log(JSON.stringify(Object.entries(spec.sets).map(([set, s]) => ({ set, simulator: s.simulator, size: s.scene_size.join("x") }))));')"
+            console.log(JSON.stringify(Object.entries(photographedSets(spec)).map(([set, s]) => ({ set, simulator: s.simulator, size: s.scene_size.join("x") }))));')"
           todo="[]"
           for set in $(jq -r '.[].set' <<<"$sets"); do
             have="$(gh api "repos/$REPO/actions/artifacts?name=$key-$set&per_page=10" --jq '[.artifacts[] | select(.expired | not)] | length')"

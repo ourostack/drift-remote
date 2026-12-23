@@ -24,12 +24,17 @@ export const SCREEN_PATHS = [
 // project.yml without its version and build numbers: every release bumps them, and they never show on screen.
 const VERSION_LINE = /^\s*(MARKETING_VERSION|CURRENT_PROJECT_VERSION): .*\n/gm;
 
+/** The sets a Mac photographs: every set but those whose scenes are checked in ("scenes_from", the iPhone Duo's). */
+export function photographedSets(spec) {
+  return Object.fromEntries(Object.entries(spec.sets).filter(([, set]) => !set.scenes_from));
+}
+
 export function sceneKey(rev = "HEAD", root = ROOT) {
   const git = (...args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   const tree = git("ls-tree", "-r", rev, "--", ...SCREEN_PATHS);
   const project = git("show", `${rev}:project.yml`).replace(VERSION_LINE, "");
   const spec = loadSpec({ text: git("show", `${rev}:distribution/app-store/frames/spec.json`) });
-  const sets = Object.fromEntries(Object.entries(spec.sets).map(([name, set]) => [name, { simulator: set.simulator, scene_size: set.scene_size }]));
+  const sets = Object.fromEntries(Object.entries(photographedSets(spec)).map(([name, set]) => [name, { simulator: set.simulator, scene_size: set.scene_size }]));
   return `store-scenes-${createHash("sha256").update(tree).update(project).update(JSON.stringify(sets)).digest("hex").slice(0, 20)}`;
 }
 

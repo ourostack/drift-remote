@@ -8,7 +8,7 @@ import { test } from "node:test";
 import * as zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { decode, encodeOpaque } from "../png.mjs";
-import { frameHtml, frameLayout, loadSpec, posterHtml, sha256, shotSizes, validateSpec } from "../render.mjs";
+import { DUO_POSES, frameHtml, frameLayout, loadSpec, posterHtml, scenePath, sha256, shotSizes, validateSpec } from "../render.mjs";
 import { checkFrames, checkListing } from "../check-listing.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -39,11 +39,11 @@ test("a pixel that is not opaque fails instead of being flattened", () => {
 test("the checked-in spec is valid and its sets are App Store sizes in listing.json", () => {
   const spec = loadSpec(SPEC);
   assert.deepEqual(validateSpec(spec), []);
-  assert.deepEqual(Object.keys(spec.sets), ["iphone-69", "ipad-13"]);
+  assert.deepEqual(Object.keys(spec.sets), ["iphone-69", "ipad-13", "iphone-duo"]);
   for (const [name, set] of Object.entries(spec.sets)) {
     const sizes = listing().screenshots[name]?.sizes ?? [];
     assert.ok(sizes.some(([w, h]) => w === set.size[0] && h === set.size[1]), `${name} ${set.size} is an App Store size`);
-    assert.equal(set.shots[0].scene, "remote", `${name} leads with the remote`);
+    assert.match(set.shots[0].scene, /^remote(-|$)/, `${name} leads with the remote`);
   }
 });
 
@@ -51,7 +51,7 @@ test("the spec refuses bad shots", () => {
   const spec = { palettes: { a: ["#000", "#000", "#fff", "#eee", "#123"] },
     sets: { x: { size: [1, 2], device: "watch", shots: [{ id: "remote", scene: "Remote", palette: "b" }, { id: "remote", scene: "x", palette: "a", headline: "h" }] } } };
   const errors = validateSpec(spec).join("\n");
-  for (const what of ["device is iphone or ipad", "looks like 01-cook", "used twice", "no palette b", "no headline", "names a Store scene"]) {
+  for (const what of ["device is iphone, ipad or duo", "looks like 01-cook", "used twice", "no palette b", "no headline", "names a Store scene"]) {
     assert.match(errors, new RegExp(what));
   }
 });
@@ -199,7 +199,9 @@ test("every checked-in shot frames its whole device, button row included, below 
       const { w, h, copy, device } = frameLayout(set, shot);
       assert.ok(device.left >= 0 && device.left + device.width <= w, `${name}/${shot.id} fits across`);
       assert.ok(device.top > copy.top && device.top + device.height <= h, `${name}/${shot.id} fits top to bottom`);
-      assert.ok(device.width / w >= (set.device === "ipad" ? 0.6 : 0.7), `${name}/${shot.id} device is ${Math.round((100 * device.width) / w)}% of the width`);
+      // A Duo shut or stood up is a narrower thing than the frame; everything else fills most of the width.
+      const least = set.device === "duo" ? (shot.pose === "open-wide" ? 0.85 : 0.5) : set.device === "ipad" ? 0.6 : 0.7;
+      assert.ok(device.width / w >= least, `${name}/${shot.id} device is ${Math.round((100 * device.width) / w)}% of the width`);
     }
   }
 });
@@ -221,4 +223,56 @@ test("the spec refuses a bad touch path and a landscape iPhone", () => {
   const errors = validateSpec(spec).join("\n");
   assert.match(errors, /only iPad shots turn landscape/);
   assert.match(errors, /touch is two or more/);
+});
+
+test("the iPhone Duo set shows every way the Duo is held, from scenes the Duo tour photographed", () => {
+  const spec = loadSpec(SPEC);
+  const duo = spec.sets["iphone-duo"];
+  assert.equal(duo.device, "duo");
+  assert.deepEqual(duo.size, [2007, 2853]);
+  assert.equal(listing().screenshots["iphone-duo"].displayType, "APP_IPHONE_DUO");
+  assert.deepEqual(new Set(duo.shots.map((shot) => shot.pose)), new Set(["open-wide", "half-open", "closed"]), "open, standing and shut");
+  assert.equal(new Set(duo.shots.map((shot) => shot.scene)).size, duo.shots.length, "no picture is shown twice");
+  // Every scene is checked in, at its pose's size.
+  for (const shot of duo.shots) {
+    const path = scenePath("/nowhere", "iphone-duo", duo, shot.scene, shot);
+    assert.match(path, /distribution\/app-store\/frames\/scenes\/iphone-duo\//);
+    const { width, height } = decode(readFileSync(path));
+    assert.deepEqual([width, height], DUO_POSES[shot.pose].size, `${shot.id} is the ${shot.pose} screen`);
+  }
+});
+
+test("a Duo frame draws the pose: a hinge when open, two halves when stood up, neither when shut", () => {
+  const spec = loadSpec(SPEC);
+  const duo = { size: [2007, 2853], device: "duo", scenes_from: "distribution/app-store/frames/scenes/iphone-duo" };
+  const shot = (pose) => ({ id: "01-a", scene: "a", pose, palette: "indigo", headline: "H" });
+  assert.deepEqual(shotSizes(duo, shot("open-wide")), { frame: [2007, 2853], scene: [2853, 2007] });
+  assert.deepEqual(shotSizes(duo, shot("closed")), { frame: [2007, 2853], scene: [1398, 2034] });
+  const wide = frameHtml(duo, shot("open-wide"), spec.palettes, "/tmp/s.png");
+  assert.match(wide, /class="hinge"/);
+  assert.doesNotMatch(wide, /class="island"/, "the Duo has no island");
+  const stood = frameHtml(duo, shot("half-open"), spec.palettes, "/tmp/s.png");
+  assert.match(stood, /class="half upright"/);
+  assert.match(stood, /class="half flat"/);
+  const shut = frameHtml(duo, shot("closed"), spec.palettes, "/tmp/s.png");
+  assert.doesNotMatch(shut, /class="hinge"|class="half/);
+  for (const pose of Object.keys(DUO_POSES)) {
+    const { w, h, copy, device } = frameLayout(duo, shot(pose));
+    assert.ok(device.left >= 0 && device.left + device.width <= w, `${pose} fits across`);
+    assert.ok(device.top > copy.top && device.top + device.height <= h, `${pose} fits top to bottom`);
+  }
+});
+
+test("the spec refuses a Duo shot without a pose, and scenes kept outside the listing's folder", () => {
+  const spec = { palettes: { a: ["#000", "#000", "#fff", "#eee"] },
+    sets: { x: { size: [2007, 2853], device: "duo", scenes_from: "../elsewhere", shots: [{ id: "01-a", scene: "a", palette: "a", headline: "h", pose: "flying" }, { id: "02-b", scene: "a", palette: "a", headline: "h", pose: "closed" }] } } };
+  const errors = validateSpec(spec).join("\n");
+  assert.match(errors, /pose is one of closed, open-wide, open-tall, half-open/);
+  assert.match(errors, /scenes_from is a folder under distribution\/app-store/);
+  assert.match(errors, /shows scene a twice/);
+});
+
+test("the scene key and the Mac's scene list leave out sets whose scenes are checked in", async () => {
+  const { photographedSets } = await import("../scene-key.mjs");
+  assert.deepEqual(Object.keys(photographedSets(loadSpec(SPEC))), ["iphone-69", "ipad-13"]);
 });
