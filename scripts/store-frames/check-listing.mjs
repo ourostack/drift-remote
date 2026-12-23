@@ -14,7 +14,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const LISTING = join(ROOT, "distribution/app-store/listing.json");
 export const SPEC = join(ROOT, "distribution/app-store/frames/spec.json");
 
-export const LIMITS = { name: 30, subtitle: 30, promotionalText: 170, description: 4000, keywords: 100 };
+export const LIMITS = { name: 30, subtitle: 30, promotionalText: 170, description: 4000, keywords: 100, whatsNew: 4000 };
 export const CREATIVE_SIZES = { PRODUCT_PAGE_HEADER_ASSET: [[3840, 1646], [5244, 2950]], APP_STORE_SEARCH_RESULTS_ASSET: [[3840, 2560], [2400, 1600]] };
 // App-level sections Ari decided on 2026-11-12 (docs/distribution-feasibility.md): free in every territory, the
 // lowest honest age rating, and categories. The stager writes them; this keeps them present and as decided.
@@ -62,7 +62,10 @@ export function checkListing(listing, spec) {
   const en = listing.localizations?.["en-US"];
   if (!en) return [...errors, "localizations has en-US"];
   for (const field of ["name", "description", "keywords", "supportUrl", "privacyPolicyUrl"]) if (!en[field]) errors.push(`en-US.${field} is required`);
-  if ("whatsNew" in en) errors.push("en-US.whatsNew is not allowed on a first version");
+  // 1.0 was the first version, which App Store Connect gives no What's New. Every later version says what changed.
+  if (!/^\d+(\.\d+)+$/.test(listing.version?.versionString ?? "")) errors.push("version.versionString looks like 1.1");
+  else if (listing.version.versionString === "1.0" && "whatsNew" in en) errors.push("en-US.whatsNew is not allowed on a first version");
+  else if (listing.version.versionString !== "1.0" && !en.whatsNew?.trim()) errors.push(`en-US.whatsNew is required: say what is new in ${listing.version.versionString}`);
   for (const [field, limit] of Object.entries(LIMITS)) {
     const text = en[field] ?? "";
     const size = field === "keywords" ? Buffer.byteLength(text) : [...text].length;

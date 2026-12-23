@@ -8,12 +8,16 @@ source_build_number="$(
   awk '$1 == "CURRENT_PROJECT_VERSION:" { gsub(/"/, "", $2); print $2; exit }' "$repo_root/project.yml"
 )"
 build_number="${DRIFT_TESTFLIGHT_BUILD_NUMBER:-$source_build_number}"
+source_version="$(
+  awk '$1 == "MARKETING_VERSION:" { gsub(/"/, "", $2); print $2; exit }' "$repo_root/project.yml"
+)"
 config_path="${APPLE_DISTRIBUTION_KIT_CONFIG:-$HOME/Library/Application Support/AppleDistributionKit/app-store-connect/config.json}"
 key_id=""
 issuer_id=""
 key_path=""
 
 [[ "$source_build_number" =~ ^[0-9]+$ ]] || { print -u2 "Committed CURRENT_PROJECT_VERSION must be numeric"; exit 1; }
+[[ "$source_version" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { print -u2 "Committed MARKETING_VERSION must look like 1.1"; exit 1; }
 [[ "$build_number" =~ ^[0-9]+$ ]] || { print -u2 "DRIFT_TESTFLIGHT_BUILD_NUMBER must be numeric"; exit 1; }
 
 auth_args=()
@@ -57,7 +61,7 @@ archive_bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CF
 archive_version="$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' "$archive_info")"
 archive_build="$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleVersion' "$archive_info")"
 [[ "$archive_bundle_id" == "app.driftremote" ]] || { print -u2 "Archive bundle identifier mismatch: $archive_bundle_id"; exit 1; }
-[[ "$archive_version" == "1.0" ]] || { print -u2 "Archive marketing version mismatch: $archive_version"; exit 1; }
+[[ "$archive_version" == "$source_version" ]] || { print -u2 "Archive marketing version mismatch: $archive_version"; exit 1; }
 [[ "$archive_build" == "$build_number" ]] || { print -u2 "Archive build mismatch: expected $build_number, got $archive_build"; exit 1; }
 
 xcodebuild "${auth_args[@]}" \

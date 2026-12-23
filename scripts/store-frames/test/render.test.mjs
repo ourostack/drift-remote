@@ -126,7 +126,7 @@ test("the listing refuses prices, other platforms, partnerships, overlong copy a
   en.promotionalText = "x".repeat(171);
   en.keywords = "a, b";
   en.description = "The #1 remote, now $0.99. Works with Apple TV, Roku and every TV. Bluetooth qualified.";
-  en.whatsNew = "New";
+  delete en.whatsNew;
   bad.price = { customerPrice: "0.99" };
   delete bad.categories;
   bad.ageRating.violenceRealistic = "INFREQUENT_OR_MILD";
@@ -134,9 +134,20 @@ test("the listing refuses prices, other platforms, partnerships, overlong copy a
   spec.sets["iphone-69"].shots[0].subline = "Controls work in the background";
   const errors = checkListing(bad, spec).join("\n");
   for (const what of ["promotionalText is 171 characters", "no spaces around commas", "a price", "a ranking", "Apple TV", "another platform", "works with everything",
-    "qualification", "whatsNew is not allowed", "price.customerPrice is 0.0", "categories is required", "ageRating.violenceRealistic", "iphone-69/01-remote.subline names background control"]) {
+    "qualification", "whatsNew is required", "price.customerPrice is 0.0", "categories is required", "ageRating.violenceRealistic", "iphone-69/01-remote.subline names background control"]) {
     assert.match(errors, new RegExp(what.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
+});
+
+test("only the first version goes without What's New", () => {
+  const first = listing();
+  first.version.versionString = "1.0";
+  assert.match(checkListing(first, loadSpec(SPEC)).join("\n"), /whatsNew is not allowed on a first version/);
+  delete first.localizations["en-US"].whatsNew;
+  assert.deepEqual(checkListing(first, loadSpec(SPEC)), []);
+  const long = listing();
+  long.localizations["en-US"].whatsNew = "x".repeat(4001);
+  assert.match(checkListing(long, loadSpec(SPEC)).join("\n"), /whatsNew is 4001 characters/);
 });
 
 test("rendered frames must be listing sizes, opaque, and include the creative art", () => {

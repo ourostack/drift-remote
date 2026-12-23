@@ -39,6 +39,22 @@
       "inventoryBeforeUpload": true,
       "reconcileAmbiguousAttemptBeforeRetry": true,
       "retryOnlyAfterAuthoritativeRejectionAndEmptyInventory": true
+    },
+    "appStore": {
+      "decision": "operator-authorized",
+      "decidedAt": "2026-11-12",
+      "releaseType": "AFTER_APPROVAL",
+      "releaseTypeDecidedAt": "2026-12-19",
+      "uploads": "one per build number, from a green main, by the Release workflow",
+      "testers": "the existing group only; no new group and no new tester",
+      "released": [
+        {
+          "version": "1.0",
+          "build": "4",
+          "buildId": "2b4d1000-f903-4d41-8ce5-5214a7f449d3",
+          "source": "3c33b77"
+        }
+      ]
     }
   },
   "channels": [
@@ -50,7 +66,7 @@
       "buildCommand": "make test",
       "packageCommand": "scripts/archive.sh",
       "store": {
-        "version": "1.0",
+        "version": "1.1",
         "copyright": "Copyright (c) 2026 Ari Mendelow",
         "category": "ENTERTAINMENT",
         "screenshots": [],
@@ -72,8 +88,8 @@
           }
         ],
         "build": {
-          "number": "3",
-          "whatsNew": "Build 3 hardens reconnection, adds beta two-finger Scroll, and adds a local Test Report plus bounded Diagnostics. Keep Drift foregrounded while controlling; after returning from background, wait for Connected before input. Please retest Pointer, Click, Drag, Scroll, Back, Home, Play/Pause, and three reconnects. These are compatibility tests, not claims that every control works on every device. Reports stay local unless you choose Share.",
+          "number": "5",
+          "whatsNew": "Build 5 is version 1.1: Drift now fits iPhone Duo. Open flat, the trackpad takes the right page and the buttons the left. Half open on a table, the controls lie flat and the status stands up. Folded shut, the whole remote is on the cover screen. Help opens beside the remote on an open Duo. iPhone and iPad are unchanged. Keep Drift foregrounded while controlling. These are compatibility tests, not claims that every control works on every device. Reports stay local unless you choose Share.",
           "autoNotifyEnabled": true,
           "notifyTesters": false
         },
