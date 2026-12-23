@@ -16,7 +16,7 @@ if /usr/libexec/PlistBuddy -c 'Print :NSBluetoothPeripheralUsageDescription' Dri
 fi
 grep -q 'PRODUCT_BUNDLE_IDENTIFIER: app.driftremote' project.yml
 grep -q 'TARGETED_DEVICE_FAMILY: "1,2"' project.yml
-grep -q 'MARKETING_VERSION: "1.1"' project.yml
+grep -q 'MARKETING_VERSION: "1.1.1"' project.yml
 grep -q 'CURRENT_PROJECT_VERSION: "5"' project.yml
 grep -q 'LM_SKIP_METADATA_EXTRACTION: true' project.yml
 [[ "$(grep -c 'CURRENT_PROJECT_VERSION = 5;' DriftRemote.xcodeproj/project.pbxproj)" == "2" ]]
