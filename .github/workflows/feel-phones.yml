@@ -1,0 +1,38 @@
+name: Ouro Feel on every iPhone
+
+# Every screen, upright and on its side, on six iPhones from the largest to an SE (FeelUITests): nothing under the
+# clock, a bar or a floating button, and no words cut off. Ouro UI for Apple's feel-phones.yml builds the app once and
+# runs the phones. CI only compiles the app, and the Duo tour looks at one phone.
+#
+# This repository is private, so its Mac minutes count against the plan. A pull request runs this only when it changes
+# what a person sees.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/feel-phones.yml
+      - DriftRemote/UI/**
+      - DriftRemote/Resources/**
+      - DriftRemoteUITests/FeelUITests.swift
+      - project.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: feel-phones-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  feel:
+    name: Ouro Feel
+    uses: ourostack/ouro-ui-apple/.github/workflows/feel-phones.yml@main
+    with:
+      name: Drift Remote
+      project: DriftRemote.xcodeproj
+      scheme: DriftRemote iPhone
+      only-testing: DriftRemoteUITests/FeelUITests
+      prepare: |
+        brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+        ./scripts/bootstrap.sh

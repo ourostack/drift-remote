@@ -73,6 +73,8 @@ targets:
       - target: DriftRemote
       - package: OuroUIApple
         product: OuroHXTesting
+      - package: OuroUIApple
+        product: OuroFeel
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.driftremote.uitests
