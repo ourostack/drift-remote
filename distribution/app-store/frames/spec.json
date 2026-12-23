@@ -1,5 +1,5 @@
 {
-  "about": "App Store frames. Store scenes (DriftRemoteUITests/StoreScenesUITests) photographs every fixture scene on each set's simulator; scripts/store-frames/render.mjs puts the scenes chosen here in their frames with these captions. Every caption must stay true of the build it ships with (Guideline 2.3) and of docs/distribution-feasibility.md: no Bluetooth qualification claim, no promise that a control works on every device, no other platforms' names, no prices. The first three shots of a set are the ones search results show. A shot's \"touch\" draws a finger's glide over the trackpad, as fractions of the scene; \"orientation\": \"landscape\" turns an iPad shot and its scene sideways. Every device is framed whole, button row included.",
+  "about": "App Store frames. Store scenes (DriftRemoteUITests/StoreScenesUITests) photographs every fixture scene on each set's simulator; scripts/store-frames/render.mjs puts the scenes chosen here in their frames with these captions. Every caption must stay true of the build it ships with (Guideline 2.3) and of docs/distribution-feasibility.md: no Bluetooth qualification claim, no promise that a control works on every device, no other platforms' names, no prices. The first three shots of a set are the ones search results show. A shot's \"touch\" draws a finger's glide over the trackpad, as fractions of the scene; \"orientation\": \"landscape\" turns an iPad shot and its scene sideways. Every device is framed whole, button row included. The iphone-duo set is different: no Mac in Store scenes has an iPhone Duo, so the Duo tour photographs its scenes in each pose (scripts/duo/photograph.sh) and they are checked in under \"scenes_from\"; a shot's \"pose\" says how the Duo is held (closed, open-wide, open-tall, half-open).",
   "sets": {
     "iphone-69": {
       "simulator": "^iPhone \\d+ Pro Max$",
@@ -153,6 +153,70 @@
           "kicker": "Private by design",
           "headline": "No account.\nNo analytics.",
           "subline": "Diagnostics stay on this device unless you choose to share them."
+        }
+      ]
+    },
+    "iphone-duo": {
+      "size": [
+        2007,
+        2853
+      ],
+      "device": "duo",
+      "scenes_from": "distribution/app-store/frames/scenes/iphone-duo",
+      "shots": [
+        {
+          "id": "01-open",
+          "scene": "remote-open-wide",
+          "pose": "open-wide",
+          "palette": "indigo",
+          "kicker": "On iPhone Duo",
+          "headline": "A whole page\nof trackpad",
+          "subline": "Open it flat: Back, Home and Play/Pause on the left page, the trackpad on the right.",
+          "touch": [
+            [
+              0.62,
+              0.62
+            ],
+            [
+              0.68,
+              0.54
+            ],
+            [
+              0.75,
+              0.47
+            ],
+            [
+              0.82,
+              0.41
+            ]
+          ]
+        },
+        {
+          "id": "02-standing",
+          "scene": "remote-tabletop",
+          "pose": "half-open",
+          "palette": "night",
+          "kicker": "Half open",
+          "headline": "Stand it up\non the table",
+          "subline": "The trackpad and buttons lie flat under your hand. The status stands where you can see it."
+        },
+        {
+          "id": "03-cover",
+          "scene": "remote-closed",
+          "pose": "closed",
+          "palette": "amber",
+          "kicker": "Folded shut",
+          "headline": "A remote on\nthe cover",
+          "subline": "The trackpad and all three buttons, without opening it."
+        },
+        {
+          "id": "04-help",
+          "scene": "help-book",
+          "pose": "open-wide",
+          "palette": "mint",
+          "kicker": "Held like a book",
+          "headline": "Help beside\nthe remote",
+          "subline": "Help opens on the left page. The remote stays live on the right."
         }
       ]
     }

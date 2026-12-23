@@ -10,7 +10,8 @@
 //
 // DIR/<set>/<scene>.png in, OUT/<set>/<id>.png out, plus OUT/manifest.json with every frame's SHA-256. A set's
 // "keep" files (art no scene can make yet) are copied as they are from --keep-from, by default
-// distribution/app-store/screenshots beside the spec.
+// distribution/app-store/screenshots beside the spec. A set with "scenes_from" reads its scenes from that checked-in
+// folder instead: the iPhone Duo's, which the Duo tour photographs in each pose (scripts/duo/photograph.sh).
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -20,6 +21,18 @@ import { decode, encodeOpaque } from "./png.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const FONTS = join(ROOT, "scripts/store-frames/fonts");
+
+/**
+ * The iPhone Duo's poses: the screen the Duo tour photographs for each, and its size. Closed is the cover screen;
+ * the rest are the inner screen, held wide like a book, held tall, or half open and standing on a table.
+ * After spoonjoy/spoonjoy-apple's DUO_POSES.
+ */
+export const DUO_POSES = {
+  closed: { size: [1398, 2034] },
+  "open-wide": { size: [2853, 2007] },
+  "open-tall": { size: [2007, 2853] },
+  "half-open": { size: [2007, 2853] },
+};
 
 /** The spec with each set's shots resolved ("shots": "iphone-69" borrows that set's list). */
 export function loadSpec(path) {
@@ -39,7 +52,11 @@ export function validateSpec(spec) {
   const errors = [];
   for (const [name, set] of Object.entries(spec.sets)) {
     if (!Array.isArray(set.size) || set.size.length !== 2) errors.push(`${name}: size is [width, height]`);
-    if (!["iphone", "ipad"].includes(set.device)) errors.push(`${name}: device is iphone or ipad`);
+    if (!["iphone", "ipad", "duo"].includes(set.device)) errors.push(`${name}: device is iphone, ipad or duo`);
+    if (set.scenes_from !== undefined && !/^distribution\/app-store\/[a-z0-9/-]+$/.test(set.scenes_from)) errors.push(`${name}: scenes_from is a folder under distribution/app-store`);
+    if (set.device === "duo" && !set.scenes_from) errors.push(`${name}: a duo set names scenes_from, the folder of scenes the Duo tour photographed`);
+    // Every Duo shot shows something different: a set that repeats a picture wastes a place in the store.
+    const shown = new Set();
     if (!set.shots.length) errors.push(`${name}: a set has at least one shot`);
     const ids = new Set();
     for (const file of set.keep ?? []) {
@@ -54,6 +71,11 @@ export function validateSpec(spec) {
       if (!spec.palettes[shot.palette]) errors.push(`${name}/${shot.id}: no palette ${shot.palette}`);
       if (!shot.headline) errors.push(`${name}/${shot.id}: no headline`);
       if (!/^[a-z-]+$/.test(shot.scene ?? "")) errors.push(`${name}/${shot.id}: scene names a Store scene`);
+      if (set.device === "duo") {
+        if (!DUO_POSES[shot.pose]) errors.push(`${name}/${shot.id}: pose is one of ${Object.keys(DUO_POSES).join(", ")}`);
+        if (shown.has(shot.scene)) errors.push(`${name}/${shot.id}: shows scene ${shot.scene} twice`);
+        shown.add(shot.scene);
+      }
       if (shot.orientation !== undefined && shot.orientation !== "landscape") errors.push(`${name}/${shot.id}: orientation is landscape or left out`);
       if (shot.orientation === "landscape" && set.device !== "ipad") errors.push(`${name}/${shot.id}: only iPad shots turn landscape`);
       if (shot.touch !== undefined && !(Array.isArray(shot.touch) && shot.touch.length >= 2 && shot.touch.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => v >= 0 && v <= 1)))) {
@@ -95,8 +117,9 @@ function glowLayer(palette, at = "50% 62%") {
   return glow ? `<div class="glow" style="position:absolute;inset:0;background:radial-gradient(60% 42% at ${at},${glow} 0%,transparent 100%);opacity:.55"></div>` : "";
 }
 
-/** A shot's frame and scene sizes: a landscape shot turns the set's sizes sideways. */
+/** A shot's frame and scene sizes: a landscape shot turns the set's sizes sideways, and a Duo's scene is its pose's screen. */
 export function shotSizes(set, shot) {
+  if (set.device === "duo") return { frame: set.size, scene: DUO_POSES[shot.pose]?.size ?? set.size };
   const turn = ([a, b]) => (shot.orientation === "landscape" ? [b, a] : [a, b]);
   return { frame: turn(set.size), scene: turn(set.scene_size ?? set.size) };
 }
@@ -109,7 +132,17 @@ export function shotSizes(set, shot) {
  */
 // iPad captions: the subline's share of the caption width, and the type sizes (in units of the short side / 1320).
 const SUBLINE_SHARE = 0.36;
-const SUBLINE = { iphone: 46, ipad: 40 };
+const SUBLINE = { iphone: 46, ipad: 40, duo: 46 };
+// A Duo stood half open: the lower half lies on the table, tilted this far back from upright and seen from this far
+// away (in device widths). STAND says how much of its flat height and width the drawing then takes.
+const STAND_TILT = 52;
+const STAND_DISTANCE = 2.2;
+function stand(contentW, contentH) {
+  const half = contentH / 2;
+  const tilt = (STAND_TILT * Math.PI) / 180;
+  const grow = (STAND_DISTANCE * contentW) / (STAND_DISTANCE * contentW - half * Math.sin(tilt));
+  return { half, grow, flat: half * Math.cos(tilt) * grow };
+}
 
 export function frameLayout(set, shot) {
   const { frame: [w, h], scene: [sw, sh] } = shotSizes(set, shot);
@@ -130,11 +163,27 @@ export function frameLayout(set, shot) {
     ? Math.max(title, (shot.kicker ? 70 * u : 0) + sublineLines * 1.3 * sub)
     : title + (shot.subline ? 30 * u + sublineLines * 1.3 * sub : 0);
   const deviceTop = copy.top + copyH + 70 * u;
-  const boxW = w * (ipad ? 0.86 : 0.8);
+  const duo = set.device === "duo";
+  const boxW = w * (ipad ? 0.86 : duo ? 0.92 : 0.8);
   const boxH = h - deviceTop - 90 * u;
-  const contentW = Math.min(boxW - 2 * bezel, ((boxH - 2 * bezel) * sw) / sh);
-  const device = { width: contentW + 2 * bezel, height: (contentW * sh) / sw + 2 * bezel };
-  return { w, h, u, head, sub, bezel, ipad, copy, device: { ...device, left: (w - device.width) / 2, top: deviceTop } };
+  let contentW = Math.min(boxW - 2 * bezel, ((boxH - 2 * bezel) * sw) / sh);
+  let device = { width: contentW + 2 * bezel, height: (contentW * sh) / sw + 2 * bezel };
+  if (duo && shot.pose === "half-open") {
+    // Stood up, the lower half takes less height than it does flat and spreads wider toward the viewer: shrink the
+    // Duo until the spread fits across and the two halves fit top to bottom.
+    for (let i = 0; i < 40; i += 1) {
+      const s = stand(contentW, (contentW * sh) / sw);
+      const spread = (contentW + 2 * bezel) * s.grow;
+      const tall = s.half + s.flat + 2 * bezel * s.grow;
+      if (spread <= boxW && tall <= boxH) break;
+      contentW *= 0.97;
+    }
+    const s = stand(contentW, (contentW * sh) / sw);
+    device = { width: contentW + 2 * bezel, height: s.half + s.flat + 2 * bezel * s.grow, spread: (contentW + 2 * bezel) * s.grow, half: s.half };
+  }
+  // A Duo is squatter than the space under its caption, so it sits in the middle of that space, not at its top.
+  const top = duo ? deviceTop + Math.max(0, (boxH - device.height) / 2) : deviceTop;
+  return { w, h, u, head, sub, bezel, ipad, duo, copy, device: { ...device, left: (w - device.width) / 2, top } };
 }
 
 /** A finger's path over the scene ("touch": [[x, y], ...] as fractions of the scene), drawn as a fading trail. */
@@ -157,10 +206,37 @@ function touchLayer(points, width, height, u, palette) {
 /** The frame's HTML, laid out by frameLayout. */
 export function frameHtml(set, shot, palettes, scenePath) {
   const L = frameLayout(set, shot);
-  const { w, h, u, head, sub, bezel, ipad, copy, device } = L;
+  const { w, h, u, head, sub, bezel, ipad, duo, copy, device } = L;
   const palette = palettes[shot.palette];
   const [top, bottom, ink, soft] = palette;
-  const radius = (ipad ? 60 : 120) * u;
+  const radius = (ipad ? 60 : duo ? 84 : 120) * u;
+  const src = pathToFileURL(scenePath).href;
+  const contentW = device.width - 2 * bezel;
+  // What sits in the frame: an iPhone with its island, an iPad, or the Duo in its pose. Open, the Duo shows its
+  // hinge as a soft crease; stood half open, its upper half stands and its lower half lies back in perspective.
+  let body;
+  let poseCss = "";
+  if (duo && shot.pose === "half-open") {
+    const inner = radius - bezel;
+    poseCss = `.stand{position:absolute;left:${device.left}px;top:${device.top}px;width:${device.width}px;z-index:2}
+.half{box-sizing:border-box;width:${device.width}px;height:${device.half + bezel}px;background:#0d0c0b}
+.upright{padding:${bezel}px ${bezel}px 0;border-radius:${radius}px ${radius}px 0 0;position:relative;z-index:2;box-shadow:0 0 0 ${3 * u}px rgba(255,255,255,.16) inset}
+.flat{padding:0 ${bezel}px ${bezel}px;border-radius:0 0 ${radius}px ${radius}px;transform-origin:top center;transform:perspective(${STAND_DISTANCE * contentW}px) rotateX(${STAND_TILT}deg);box-shadow:0 ${40 * u}px ${120 * u}px rgba(0,0,0,.55),0 0 0 ${3 * u}px rgba(255,255,255,.16) inset}
+.screen{width:100%;height:100%;background-image:url("${src}");background-size:100% 200%}
+.upright .screen{background-position:top;border-radius:${inner}px ${inner}px 0 0}
+.flat .screen{background-position:bottom;border-radius:0 0 ${inner}px ${inner}px}
+.device{position:absolute;left:${(w - device.spread) / 2}px;top:${device.top}px;width:${device.spread}px;height:${device.height}px;padding:0;border-radius:0;background:none;box-shadow:none;z-index:0}`;
+    body = `<div class="device"></div><div class="stand"><div class="half upright"><div class="screen"></div></div><div class="half flat"><div class="screen"></div></div></div>`;
+  } else {
+    const wide = shot.pose === "open-wide";
+    const hinge = !duo || shot.pose === "closed" ? "" : `<div class="hinge"></div>`;
+    if (hinge) {
+      poseCss = wide
+        ? `.hinge{position:absolute;top:${bezel}px;bottom:${bezel}px;left:50%;width:${18 * u}px;transform:translateX(-50%);background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.34) 45%,rgba(255,255,255,.1) 55%,rgba(0,0,0,0))}`
+        : `.hinge{position:absolute;left:${bezel}px;right:${bezel}px;top:50%;height:${18 * u}px;transform:translateY(-50%);background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.34) 45%,rgba(255,255,255,.1) 55%,rgba(0,0,0,0))}`;
+    }
+    body = `<div class="device"><img src="${src}">${touchLayer(shot.touch, contentW, device.height - 2 * bezel, u, palette)}${hinge}${ipad || duo ? "" : '<div class="island"></div>'}</div>`;
+  }
   const headline = escape(shot.headline).replace(/\n/g, "<br>");
   const landscape = shot.orientation === "landscape";
   return `<!doctype html><html><head><meta charset="utf-8"><style>
@@ -179,9 +255,10 @@ p{margin:${30 * u}px 0 0;font:600 ${sub}px/1.3 'Nunito',sans-serif;color:${soft}
 .device img{display:block;width:100%;height:100%;border-radius:${radius - bezel}px}
 .touch{position:absolute;left:${bezel}px;top:${bezel}px}
 .island{position:absolute;left:50%;transform:translateX(-50%);top:${bezel + 30 * u}px;width:${300 * u}px;height:${88 * u}px;border-radius:${44 * u}px;background:#000}
+${poseCss}
 </style></head><body><div class="canvas">${glowLayer(palette, landscape ? "68% 50%" : "50% 62%")}<div class="grain"></div>
 <div class="copy"><div class="title">${shot.kicker ? `<div class="kicker">${escape(shot.kicker)}</div>` : ""}<h1>${headline}</h1></div>${shot.subline ? `<p>${escape(shot.subline)}</p>` : ""}</div>
-<div class="device"><img src="${pathToFileURL(scenePath).href}">${touchLayer(shot.touch, device.width - 2 * bezel, device.height - 2 * bezel, u, palette)}${ipad ? "" : '<div class="island"></div>'}</div>
+${body}
 </div></body></html>`;
 }
 
@@ -236,10 +313,15 @@ ${phones.join("\n")}
 
 export const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
 
-/** Checks a raw scene is there and was taken on the set's device; returns its path. */
+/** Where a set's raw scene is: in its checked-in folder ("scenes_from"), or among the scenes Store scenes photographed. */
+export function sceneFile(scenesDir, setName, set, scene) {
+  return set.scenes_from ? join(ROOT, set.scenes_from, `${scene}.png`) : join(scenesDir, setName, `${scene}.png`);
+}
+
+/** Checks a raw scene is there and was taken on the set's device (or in the shot's Duo pose); returns its path. */
 export function scenePath(scenesDir, setName, set, scene, shot = {}) {
-  const path = join(scenesDir, setName, `${scene}.png`);
-  if (!existsSync(path)) throw new Error(`${setName} has no scene ${scene} (${path}); run Store scenes`);
+  const path = sceneFile(scenesDir, setName, set, scene);
+  if (!existsSync(path)) throw new Error(`${setName} has no scene ${scene} (${path}); run ${set.scenes_from ? "the Duo tour and check its scenes in" : "Store scenes"}`);
   const { width, height } = decode(readFileSync(path));
   const [sw, sh] = shotSizes(set, shot).scene;
   if (width !== sw || height !== sh) throw new Error(`${path} is ${width}x${height}; ${setName} scenes are ${sw}x${sh}`);
@@ -357,7 +439,7 @@ async function main() {
   }
   const scenes = {};
   for (const setName of sets) {
-    for (const scene of scenesFor(spec.sets[setName])) scenes[`${setName}/${scene}.png`] = sha256(readFileSync(join(values.scenes, setName, `${scene}.png`)));
+    for (const scene of scenesFor(spec.sets[setName])) scenes[`${setName}/${scene}.png`] = sha256(readFileSync(sceneFile(values.scenes, setName, spec.sets[setName], scene)));
   }
   writeFileSync(join(values.out, "manifest.json"), `${JSON.stringify({ scenes, frames: manifest }, null, 2)}\n`);
   for (const [path, hash] of Object.entries(manifest)) console.log(`${hash}  ${path}`);
