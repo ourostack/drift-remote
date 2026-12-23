@@ -49,7 +49,7 @@ jobs:
         DriftRemoteTests/RemoteFootprintTests
         DriftRemoteUITests/DuoTourUITests/testARealDuoThroughEveryPose
       prepare: |
-        brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+        command -v xcodegen >/dev/null || brew install xcodegen
         ./scripts/bootstrap.sh
       after: |
         ./scripts/duo/photograph.sh "$UDID" "$DUO_DIR/shots/store"
