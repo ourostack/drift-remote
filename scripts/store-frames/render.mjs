@@ -181,7 +181,9 @@ export function frameLayout(set, shot) {
     const s = stand(contentW, (contentW * sh) / sw);
     device = { width: contentW + 2 * bezel, height: s.half + s.flat + 2 * bezel * s.grow, spread: (contentW + 2 * bezel) * s.grow, half: s.half };
   }
-  return { w, h, u, head, sub, bezel, ipad, duo, copy, device: { ...device, left: (w - device.width) / 2, top: deviceTop } };
+  // A Duo is squatter than the space under its caption, so it sits in the middle of that space, not at its top.
+  const top = duo ? deviceTop + Math.max(0, (boxH - device.height) / 2) : deviceTop;
+  return { w, h, u, head, sub, bezel, ipad, duo, copy, device: { ...device, left: (w - device.width) / 2, top } };
 }
 
 /** A finger's path over the scene ("touch": [[x, y], ...] as fractions of the scene), drawn as a fading trail. */
@@ -219,7 +221,7 @@ export function frameHtml(set, shot, palettes, scenePath) {
     poseCss = `.stand{position:absolute;left:${device.left}px;top:${device.top}px;width:${device.width}px;z-index:2}
 .half{box-sizing:border-box;width:${device.width}px;height:${device.half + bezel}px;background:#0d0c0b}
 .upright{padding:${bezel}px ${bezel}px 0;border-radius:${radius}px ${radius}px 0 0;position:relative;z-index:2;box-shadow:0 0 0 ${3 * u}px rgba(255,255,255,.16) inset}
-.flat{padding:0 ${bezel}px ${bezel}px;border-radius:0 0 ${radius}px ${radius}px;transform-origin:top center;transform:perspective(${STAND_DISTANCE * contentW}px) rotateX(${STAND_TILT}deg);box-shadow:0 ${40 * u}px ${120 * u}px rgba(0,0,0,.55)}
+.flat{padding:0 ${bezel}px ${bezel}px;border-radius:0 0 ${radius}px ${radius}px;transform-origin:top center;transform:perspective(${STAND_DISTANCE * contentW}px) rotateX(${STAND_TILT}deg);box-shadow:0 ${40 * u}px ${120 * u}px rgba(0,0,0,.55),0 0 0 ${3 * u}px rgba(255,255,255,.16) inset}
 .screen{width:100%;height:100%;background-image:url("${src}");background-size:100% 200%}
 .upright .screen{background-position:top;border-radius:${inner}px ${inner}px 0 0}
 .flat .screen{background-position:bottom;border-radius:0 0 ${inner}px ${inner}px}

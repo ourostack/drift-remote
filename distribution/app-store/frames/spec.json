@@ -207,14 +207,14 @@
           "palette": "amber",
           "kicker": "Folded shut",
           "headline": "A remote on\nthe cover",
-          "subline": "The cover screen has the trackpad and all three buttons."
+          "subline": "The trackpad and all three buttons, without opening it."
         },
         {
           "id": "04-help",
           "scene": "help-book",
           "pose": "open-wide",
           "palette": "mint",
-          "kicker": "Connection Help",
+          "kicker": "Held like a book",
           "headline": "Help beside\nthe remote",
           "subline": "Help opens on the left page. The remote stays live on the right."
         }
