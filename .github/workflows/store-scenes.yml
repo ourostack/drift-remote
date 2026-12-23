@@ -219,6 +219,10 @@ jobs:
           find "$RUNNER_TEMP/frames" -name '*.html' -exec mv {} "$RUNNER_TEMP/frames-again/" \;
       - name: Check the listing
         run: node scripts/store-frames/check-listing.mjs --frames "$RUNNER_TEMP/frames"
+      - name: Every framed set shows different pictures
+        uses: ourostack/apple-distribution-kit/screenshots@f04f7caa83f27dfd61ba5fe62ef1c4d57dce2508
+        with:
+          root: ${{ runner.temp }}/frames
       - name: Upload the frames
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
