@@ -163,11 +163,11 @@ struct RemoteView: View {
             }
                 .driftSheet()
         }
-        .inspector(isPresented: usesInspector ? inspectorShown : .constant(false)) {
+        .modifier(InspectorOnPad(isPad: usesInspector, shown: inspectorShown) {
             besideContent
                 .dynamicTypeSize(DynamicTypeSize.xxxLarge ... .accessibility5)
                 .inspectorColumnWidth(min: 380, ideal: 460, max: 560)
-        }
+        })
         .onAppear {
             coordinator.viewAppeared()
             pairingHelp = coordinator.opensPairingHelpInitially
@@ -853,5 +853,28 @@ private extension View {
             .dynamicTypeSize(isPad ? DynamicTypeSize.xxxLarge ... .accessibility5 : DynamicTypeSize.xSmall ... .accessibility5)
             .presentationSizing(.page)
             .presentationCornerRadius(30)
+    }
+}
+
+/// The inspector column, on iPad only. An iPhone must not have one at all: a large iPhone turned on its side opened it
+/// by itself, even with its binding always false.
+private struct InspectorOnPad<Column: View>: ViewModifier {
+    let isPad: Bool
+    @Binding var shown: Bool
+    @ViewBuilder let column: () -> Column
+
+    init(isPad: Bool, shown: Binding<Bool>, @ViewBuilder column: @escaping () -> Column) {
+        self.isPad = isPad
+        _shown = shown
+        self.column = column
+    }
+
+    func body(content: Content) -> some View {
+        // What the device is never changes while the app runs, so this never swaps the remote's view for another.
+        if isPad {
+            content.inspector(isPresented: $shown, content: column)
+        } else {
+            content
+        }
     }
 }

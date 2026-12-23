@@ -35,6 +35,11 @@ final class FeelUITests: XCTestCase {
             shot.name = "\(screen), \(at)"
             shot.lifetime = .keepAlways
             add(shot)
+            // Turning a large iPhone on its side once opened Connection Help beside the remote, unasked.
+            if screen == "connected" || screen == "permissionPrimer" {
+                XCTAssertFalse(app.navigationBars["Connection Help"].exists, "\(screen), \(at): Connection Help opened by itself",
+                               file: file, line: line)
+            }
             let feel = OuroFeel(app)
             for (result, what) in [(feel.clearOfChrome(), "clear of the chrome"), (feel.wordsAreWhole(), "words whole")] {
                 feel.record(result, name: "\(screen), \(at): \(what)")
