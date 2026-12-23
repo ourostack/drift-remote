@@ -115,7 +115,8 @@ jobs:
           set -euo pipefail
           xcodebuild test-without-building -project DriftRemote.xcodeproj -scheme "DriftRemote iPhone" \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            -only-testing:DriftRemoteTests/RemoteFootprintTests CODE_SIGNING_ALLOWED=NO 2>&1 | tail -25
+            -only-testing:DriftRemoteTests/RemoteFootprintTests -only-testing:DriftRemoteTests/FoldRemoteArrangementTests \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tail -25
       - name: Set the status bar, locale and text size
         env:
           UDID: ${{ steps.sim.outputs.udid }}

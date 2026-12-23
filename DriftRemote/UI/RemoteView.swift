@@ -1,21 +1,29 @@
+import OuroHX
 import SwiftUI
 import UIKit
 
 struct RemoteView: View {
     @ObservedObject var coordinator: RemoteCoordinator
     @Environment(\.openURL) private var openURL
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var pairingHelp = false
     @State private var compatibility = false
     @State private var testReport = false
     @State private var diagnostics = false
+    /// The open iPhone Duo: two panes either side of the fold, one of which Help takes over.
+    @State private var foldPanes = false
 
     private var usesInspector: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    /// Help and Diagnostics open beside the remote instead of over it: in the iPad inspector column, or on one pane
+    /// of the open iPhone Duo.
+    private var opensBeside: Bool { usesInspector || foldPanes }
+
+    private var besideShown: Bool { pairingHelp || diagnostics }
 
     /// Help or Diagnostics, whichever is open, in the iPad inspector column. Closing the column closes both.
     private var inspectorShown: Binding<Bool> {
         Binding(
-            get: { pairingHelp || diagnostics },
+            get: { besideShown },
             set: { shown in
                 if !shown {
                     pairingHelp = false
@@ -26,55 +34,82 @@ struct RemoteView: View {
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            let compact = geometry.size.height < 620
-            let layout = RemoteLayout(size: geometry.size, idiom: UIDevice.current.userInterfaceIdiom)
-            // One layout value for both arrangements keeps the trackpad's identity, and its touch state, across a
-            // rotation.
-            let arrangement = layout.controlsBeside
-                ? AnyLayout(HStackLayout(spacing: 24))
-                : AnyLayout(VStackLayout(spacing: compact ? 12 : 24))
-            ZStack {
-                LinearGradient(
-                    stops: [
-                        .init(color: DriftStyle.backgroundLift, location: 0),
-                        .init(color: DriftStyle.background, location: 0.6)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .ignoresSafeArea()
-
-                VStack(spacing: 0) {
-                    StatusHeader(
-                        session: coordinator.session,
-                        compact: compact,
-                        large: layout.largeHeader,
-                        helpEmphasized: coordinator.session.kind == .lookingLonger,
-                        helpAction: { pairingHelp = true }
+        OuroFoldReader { posture, hinge in
+            GeometryReader { geometry in
+                let arrangement = FoldRemoteArrangement.resolve(size: geometry.size, posture: posture, hinge: hinge)
+                ZStack(alignment: .topLeading) {
+                    LinearGradient(
+                        stops: [
+                            .init(color: DriftStyle.backgroundLift, location: 0),
+                            .init(color: DriftStyle.background, location: 0.6)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
                     )
-                    .frame(
-                        height: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize) ? nil : (layout.largeHeader ? 88 : 54)
-                    )
-                    .fixedSize(
-                        horizontal: false,
-                        vertical: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize)
-                    )
+                    .ignoresSafeArea()
 
-                    if !compact { Spacer().frame(height: 16) } else { Spacer().frame(height: 8) }
-
-                    arrangement {
-                        TrackpadView(coordinator: coordinator)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .frame(minHeight: compact ? 128 : (UIDevice.current.userInterfaceIdiom == .pad ? 470 : 320))
-
-                        ControlRow(coordinator: coordinator, layout: layout)
+                    switch arrangement {
+                    case let .column(fills):
+                        RemoteColumn(coordinator: coordinator, size: geometry.size, fills: fills, helpAction: { pairingHelp = true })
+                            .frame(width: geometry.size.width, height: geometry.size.height)
+                    case let .book(leading, _, trailing):
+                        // Help takes the leading page and the whole remote moves to the trailing one, so the trackpad
+                        // stays live beside the steps.
+                        pane(leading) {
+                            if besideShown {
+                                besidePanel
+                            } else {
+                                BookControlsPage(coordinator: coordinator, helpAction: { pairingHelp = true })
+                            }
+                        }
+                        pane(trailing) {
+                            if besideShown {
+                                RemoteColumn(coordinator: coordinator, size: trailing.size, fills: true, helpAction: { pairingHelp = true })
+                            } else {
+                                TrackpadView(coordinator: coordinator)
+                                    .padding(FoldRemoteMetrics.panePadding)
+                                    .shadow(color: .black.opacity(0.28), radius: 24, y: 12)
+                            }
+                        }
+                    case let .tabletop(upper, _, lower):
+                        // Everything to touch is on the lower half, which lies flat when the Duo stands half open;
+                        // the upper half is for reading.
+                        pane(upper) {
+                            if besideShown {
+                                besidePanel
+                            } else {
+                                StatusPane(
+                                    session: coordinator.session,
+                                    centred: true,
+                                    helpEmphasized: coordinator.session.kind == .lookingLonger,
+                                    helpAction: { pairingHelp = true }
+                                )
+                                .padding(FoldRemoteMetrics.panePadding)
+                            }
+                        }
+                        pane(lower) {
+                            if besideShown {
+                                RemoteColumn(coordinator: coordinator, size: lower.size, fills: true, helpAction: { pairingHelp = true })
+                            } else {
+                                TabletopControls(coordinator: coordinator, size: lower.size)
+                            }
+                        }
                     }
+
+                    #if DEBUG
+                    // Where the fold is, for the Duo tour: nothing else may touch this band.
+                    if let fold = arrangement.fold {
+                        Color.clear
+                            .frame(width: fold.width, height: fold.height)
+                            .accessibilityElement()
+                            .accessibilityIdentifier("ouro.fold")
+                            .accessibilityLabel("Fold")
+                            .position(x: fold.midX, y: fold.midY)
+                            .allowsHitTesting(false)
+                    }
+                    #endif
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, compact ? 8 : 16)
-                .frame(maxWidth: layout.maxWidth)
-                .shadow(color: .black.opacity(0.28), radius: 24, y: 12)
+                .onChange(of: arrangement.hasPanes, initial: true) { _, panes in foldPanes = panes }
             }
         }
         .overlay(alignment: .topLeading) {
@@ -84,9 +119,10 @@ struct RemoteView: View {
                 .accessibilityIdentifier("remote.root")
                 .accessibilityValue(coordinator.session.fixtureName)
         }
-        // On iPad, Help and Diagnostics open in an inspector column beside the remote, so the trackpad stays live
-        // and the whole screen stays in use; iPhone, and the inspector itself in a compact window, use a sheet.
-        .sheet(isPresented: usesInspector ? .constant(false) : $pairingHelp) {
+        // On iPad, Help and Diagnostics open in an inspector column beside the remote, and on the open iPhone Duo on
+        // one pane, so the trackpad stays live and the whole screen stays in use; every other iPhone, the Duo's cover
+        // screen, and the inspector itself in a compact window, use a sheet.
+        .sheet(isPresented: opensBeside ? .constant(false) : $pairingHelp) {
             PairingHelpView(
                 target: $coordinator.selectedTarget,
                 coordinator: coordinator
@@ -105,28 +141,16 @@ struct RemoteView: View {
             }
             .driftSheet()
         }
-        .sheet(isPresented: usesInspector ? .constant(false) : $diagnostics) {
+        .sheet(isPresented: opensBeside ? .constant(false) : $diagnostics) {
             NavigationStack {
                 DiagnosticsView(coordinator: coordinator)
             }
                 .driftSheet()
         }
         .inspector(isPresented: usesInspector ? inspectorShown : .constant(false)) {
-            Group {
-                if diagnostics {
-                    NavigationStack {
-                        DiagnosticsView(coordinator: coordinator, close: { diagnostics = false })
-                    }
-                } else {
-                    PairingHelpView(
-                        target: $coordinator.selectedTarget,
-                        coordinator: coordinator,
-                        close: { pairingHelp = false }
-                    )
-                }
-            }
-            .dynamicTypeSize(DynamicTypeSize.xxxLarge ... .accessibility5)
-            .inspectorColumnWidth(min: 380, ideal: 460, max: 560)
+            besideContent
+                .dynamicTypeSize(DynamicTypeSize.xxxLarge ... .accessibility5)
+                .inspectorColumnWidth(min: 380, ideal: 460, max: 560)
         }
         .onAppear {
             coordinator.viewAppeared()
@@ -136,6 +160,87 @@ struct RemoteView: View {
             diagnostics = coordinator.opensDiagnosticsInitially
         }
         .onDisappear { coordinator.viewDisappeared() }
+    }
+
+    /// One pane of the open iPhone Duo, at its place beside the fold.
+    private func pane<Content: View>(_ frame: CGRect, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .frame(width: frame.width, height: frame.height)
+            .position(x: frame.midX, y: frame.midY)
+    }
+
+    /// Help or Diagnostics, whichever is open, with a Done that closes it in place.
+    @ViewBuilder
+    private var besideContent: some View {
+        if diagnostics {
+            NavigationStack {
+                DiagnosticsView(coordinator: coordinator, close: { diagnostics = false })
+            }
+        } else {
+            PairingHelpView(
+                target: $coordinator.selectedTarget,
+                coordinator: coordinator,
+                close: { pairingHelp = false }
+            )
+        }
+    }
+
+    /// The same, as a panel on one pane of the open iPhone Duo: inset like a sheet, and never across the fold.
+    private var besidePanel: some View {
+        besideContent
+            .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).stroke(DriftStyle.stroke, lineWidth: 1))
+            .padding(8)
+    }
+}
+
+/// The one remote: status above the trackpad, and the buttons under it or, on a sideways iPad, beside it. Every iPhone
+/// and iPad, the iPhone Duo's cover screen, and the pane beside Help on the open Duo.
+struct RemoteColumn: View {
+    @ObservedObject var coordinator: RemoteCoordinator
+    let size: CGSize
+    let fills: Bool
+    let helpAction: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let compact = size.height < 620
+        let layout = RemoteLayout(size: size, idiom: UIDevice.current.userInterfaceIdiom, fills: fills)
+        // One layout value for both arrangements keeps the trackpad's identity, and its touch state, across a
+        // rotation.
+        let arrangement = layout.controlsBeside
+            ? AnyLayout(HStackLayout(spacing: 24))
+            : AnyLayout(VStackLayout(spacing: compact ? 12 : 24))
+        VStack(spacing: 0) {
+            StatusHeader(
+                session: coordinator.session,
+                compact: compact,
+                large: layout.largeHeader,
+                helpEmphasized: coordinator.session.kind == .lookingLonger,
+                helpAction: helpAction
+            )
+            .frame(
+                height: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize) ? nil : (layout.largeHeader ? 88 : 54)
+            )
+            .fixedSize(
+                horizontal: false,
+                vertical: StatusHeaderLayout.usesIntrinsicHeight(for: dynamicTypeSize)
+            )
+
+            if !compact { Spacer().frame(height: 16) } else { Spacer().frame(height: 8) }
+
+            arrangement {
+                TrackpadView(coordinator: coordinator)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(minHeight: compact ? 128 : (UIDevice.current.userInterfaceIdiom == .pad ? 470 : 320))
+
+                ControlRow(coordinator: coordinator, layout: layout)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, compact ? 8 : 16)
+        .frame(maxWidth: layout.maxWidth)
+        .shadow(color: .black.opacity(0.28), radius: 24, y: 12)
     }
 }
 
@@ -147,14 +252,7 @@ private struct StatusHeader: View {
     let helpAction: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private var statusColor: Color {
-        switch session.kind {
-        case .connected: DriftStyle.connected
-        case .bluetoothOff, .permissionDenied, .unsupportedHardware, .hidServiceRejected: DriftStyle.error
-        case .readyToPair, .lookingLonger: DriftStyle.warning
-        default: DriftStyle.textSecondary
-        }
-    }
+    private var statusColor: Color { session.statusColor }
 
     @ViewBuilder
     var body: some View {
@@ -221,12 +319,34 @@ private struct StatusHeader: View {
     }
 
     private var helpButton: some View {
-        Button(action: helpAction) {
+        RemoteHelpButton(large: large, emphasized: helpEmphasized, action: helpAction)
+    }
+}
+
+extension RemoteSession {
+    /// The status dot's colour: green connected, red when Drift cannot work, amber while waiting for the first pairing.
+    var statusColor: Color {
+        switch kind {
+        case .connected: DriftStyle.connected
+        case .bluetoothOff, .permissionDenied, .unsupportedHardware, .hidServiceRejected: DriftStyle.error
+        case .readyToPair, .lookingLonger: DriftStyle.warning
+        default: DriftStyle.textSecondary
+        }
+    }
+}
+
+struct RemoteHelpButton: View {
+    let large: Bool
+    let emphasized: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
             Image(systemName: "questionmark")
                 .font(.system(size: large ? 28 : 15, weight: .semibold, design: .rounded))
-                .foregroundStyle(helpEmphasized ? DriftStyle.background : DriftStyle.textPrimary)
+                .foregroundStyle(emphasized ? DriftStyle.background : DriftStyle.textPrimary)
                 .frame(width: large ? 72 : 44, height: large ? 72 : 44)
-                .background(helpEmphasized ? DriftStyle.warning : DriftStyle.surface)
+                .background(emphasized ? DriftStyle.warning : DriftStyle.surface)
                 .clipShape(Circle())
                 .overlay(Circle().stroke(DriftStyle.stroke, lineWidth: 1))
         }
@@ -255,10 +375,22 @@ struct RemoteLayout: Equatable {
     /// Status line and help button sized to match the 88-point buttons, so they don't read as specks on a big screen.
     let largeHeader: Bool
 
-    init(size: CGSize, idiom: UIUserInterfaceIdiom) {
+    /// The buttons on the open iPhone Duo's leading page. With the page to themselves they are larger, and named.
+    static let bookPage = RemoteLayout(maxWidth: .infinity, controlsBeside: false, buttonDiameter: 76, iconSize: 26, largeHeader: false)
+
+    private init(maxWidth: CGFloat, controlsBeside: Bool, buttonDiameter: CGFloat, iconSize: CGFloat, largeHeader: Bool) {
+        self.maxWidth = maxWidth
+        self.controlsBeside = controlsBeside
+        self.buttonDiameter = buttonDiameter
+        self.iconSize = iconSize
+        self.largeHeader = largeHeader
+    }
+
+    /// `fills` gives the remote the whole width: the iPhone Duo's cover screen, and a page or half of its inner screen.
+    init(size: CGSize, idiom: UIUserInterfaceIdiom, fills: Bool = false) {
         let compact = size.height < 620
         guard idiom == .pad, !compact else {
-            maxWidth = RemoteFootprint.maxWidth(in: size.width, idiom: idiom)
+            maxWidth = fills ? size.width : RemoteFootprint.maxWidth(in: size.width, idiom: idiom)
             controlsBeside = false
             buttonDiameter = compact ? 56 : 64
             iconSize = compact ? 20 : 22
@@ -324,7 +456,7 @@ extension TrackpadSpatialInputPhase {
     }
 }
 
-private struct TrackpadView: View {
+struct TrackpadView: View {
     @ObservedObject var coordinator: RemoteCoordinator
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -598,7 +730,7 @@ private extension TrackpadRouterIntent {
     }
 }
 
-private struct ControlRow: View {
+struct ControlRow: View {
     @ObservedObject var coordinator: RemoteCoordinator
     let layout: RemoteLayout
 
@@ -614,7 +746,7 @@ private struct ControlRow: View {
     }
 }
 
-private struct RemoteControlButton: View {
+struct RemoteControlButton: View {
     let symbol: String
     let action: RemoteAction
     let layout: RemoteLayout

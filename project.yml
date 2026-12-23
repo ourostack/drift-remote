@@ -15,10 +15,19 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: true
     ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: true
     CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED: true
+packages:
+  # Ouro HX reads the iPhone Duo's fold and hinge (OuroFoldReader, OuroFoldPosture); OuroHXTesting folds the Duo
+  # simulator for the Duo tour. Ari's own kit, used for the fold only: no networking, analytics or accounts.
+  OuroUIApple:
+    url: https://github.com/ourostack/ouro-ui-apple
+    from: 1.13.0
 targets:
   DriftRemote:
     type: application
     platform: iOS
+    dependencies:
+      - package: OuroUIApple
+        product: OuroHX
     sources:
       - path: DriftRemote
         excludes:
@@ -62,6 +71,8 @@ targets:
       - DriftRemoteUITests
     dependencies:
       - target: DriftRemote
+      - package: OuroUIApple
+        product: OuroHXTesting
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.driftremote.uitests
