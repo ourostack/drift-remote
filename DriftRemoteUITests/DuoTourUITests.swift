@@ -161,6 +161,20 @@ final class DuoTourUITests: XCTestCase {
         assertCover(app, pose: "closed")
         try keep(app, "4-closed", hinge: hinge)
 
+        // Help opened on the cover is still open when the Duo is: it moves to the left page instead of closing.
+        element(app, "remote.help").tap()
+        XCTAssertTrue(help.waitForExistence(timeout: patience), "closed: Help should open over the cover's remote")
+        try hinge.set(.open)
+        XCTAssertTrue(fold.waitForExistence(timeout: patience), "opened with Help up: the Duo should be a book")
+        XCTAssertTrue(help.waitForExistence(timeout: patience), "opened with Help up: Help should still be open")
+        XCTAssertLessThanOrEqual(element(app, "pairing.sheet").frame.maxX, fold.frame.minX, "opened with Help up: Help belongs on the left page")
+        XCTAssertGreaterThanOrEqual(element(app, "remote.trackpad").frame.minX, fold.frame.maxX, "opened with Help up: the remote stays live on the right page")
+        // And shut again with Help up, it is a sheet over the cover again.
+        try hinge.set(.closed)
+        XCTAssertTrue(help.waitForExistence(timeout: patience), "shut with Help up: Help should still be open")
+        help.buttons["Done"].tap()
+        assertCover(app, pose: "closed after Help")
+
         // Opened again, turned a quarter and bent: stood on a table like a small laptop.
         try hinge.set(.open)
         try hinge.rotateRight()
@@ -198,5 +212,17 @@ final class DuoTourUITests: XCTestCase {
         try hinge.rotateRight()
         try hinge.rotateRight()
         try hinge.rotateRight()
+
+        // Launched straight into Help on the open Duo (as the App Store's picture is taken), Help is on the left page.
+        app.terminate()
+        app.launchArguments = ["-drift-fixture", "pairingHelp", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(fold.waitForExistence(timeout: patience), "launched into Help: the Duo should be a book")
+        XCTAssertTrue(help.waitForExistence(timeout: patience), "launched into Help: Help should be open")
+        let sheet = element(app, "pairing.sheet")
+        let settled = NSPredicate { _, _ in sheet.exists && sheet.frame.maxX <= fold.frame.minX }
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: settled, object: nil)], timeout: patience), .completed,
+                       "launched into Help: Help belongs on the left page")
+        try keep(app, "9-launched-into-help", hinge: hinge)
     }
 }
