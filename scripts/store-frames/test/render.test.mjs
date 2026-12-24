@@ -58,7 +58,7 @@ test("the spec refuses bad shots", () => {
 
 test("captions are escaped and set in the bundled font, with nothing from the network", () => {
   const spec = loadSpec(SPEC);
-  const html = frameHtml(spec.sets["iphone-69"], { headline: "A <b>\nB", subline: "x & y", palette: "indigo" }, spec.palettes, "/tmp/s.png");
+  const html = frameHtml(spec.sets["iphone-69"], { headline: "A <b>\nB", subline: "x & y", palette: "dusk" }, spec.palettes, "/tmp/s.png");
   assert.match(html, /A &lt;b&gt;<br>B/);
   assert.match(html, /x &amp; y/);
   assert.match(html, /scripts\/store-frames\/fonts\/Nunito/);
@@ -111,7 +111,7 @@ test("a poster without a caption puts the phones in the middle; with one, beside
   assert.doesNotMatch(bare, /<h1>/);
   assert.equal((bare.match(/class="phone"/g) ?? []).length, 3);
   const captioned = posterHtml(search, spec.palettes, ["/a.png"]);
-  assert.match(captioned, /<h1>Your phone,<br>the remote<\/h1>/);
+  assert.match(captioned, /<h1>Stay in bed.<\/h1>/);
   const left = Number(captioned.match(/class="phone" style="left:([\d.]+)px/)[1]);
   assert.ok(left > search.size[0] * 0.42, "the phone stays right of the caption");
 });
@@ -256,7 +256,7 @@ test("the iPhone Duo set shows every way the Duo is held, from scenes the Duo to
 test("a Duo frame draws the pose: a hinge when open, two halves when stood up, neither when shut", () => {
   const spec = loadSpec(SPEC);
   const duo = { size: [2007, 2853], device: "duo", scenes_from: "distribution/app-store/frames/scenes/iphone-duo" };
-  const shot = (pose) => ({ id: "01-a", scene: "a", pose, palette: "indigo", headline: "H" });
+  const shot = (pose) => ({ id: "01-a", scene: "a", pose, palette: "dusk", headline: "H" });
   assert.deepEqual(shotSizes(duo, shot("open-wide")), { frame: [2007, 2853], scene: [2853, 2007] });
   assert.deepEqual(shotSizes(duo, shot("closed")), { frame: [2007, 2853], scene: [1398, 2034] });
   const wide = frameHtml(duo, shot("open-wide"), spec.palettes, "/tmp/s.png");

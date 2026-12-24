@@ -1,5 +1,5 @@
 {
-  "about": "App Store frames. Store scenes (DriftRemoteUITests/StoreScenesUITests) photographs every fixture scene on each set's simulator; scripts/store-frames/render.mjs puts the scenes chosen here in their frames with these captions. Every caption must stay true of the build it ships with (Guideline 2.3) and of docs/distribution-feasibility.md: no Bluetooth qualification claim, no promise that a control works on every device, no other platforms' names, no prices. The first three shots of a set are the ones search results show. A shot's \"touch\" draws a finger's glide over the trackpad, as fractions of the scene; \"orientation\": \"landscape\" turns an iPad shot and its scene sideways. Every device is framed whole, button row included. The iphone-duo set is different: no Mac in Store scenes has an iPhone Duo, so the Duo tour photographs its scenes in each pose (scripts/duo/photograph.sh) and they are checked in under \"scenes_from\"; a shot's \"pose\" says how the Duo is held (closed, open-wide, open-tall, half-open).",
+  "about": "App Store frames. Store scenes (DriftRemoteUITests/StoreScenesUITests) photographs every fixture scene on each set's simulator; scripts/store-frames/render.mjs puts the scenes chosen here in their frames with these captions. Every caption must stay true of the build it ships with (Guideline 2.3): no Bluetooth qualification claim, no promise that a button works on every device or in every app, no control shown as proven that nobody has tried, no other platforms' names, no prices. The first three shots of a set are the ones search results show. A shot's \"touch\" draws a finger's glide over the trackpad, as fractions of the scene; \"orientation\": \"landscape\" turns an iPad shot and its scene sideways. Every device is framed whole, button row included. The iphone-duo set is different: no Mac in Store scenes has an iPhone Duo, so the Duo tour photographs its scenes in each pose (scripts/duo/photograph.sh) and they are checked in under \"scenes_from\"; a shot's \"pose\" says how the Duo is held (closed, open-wide, open-tall, half-open).",
   "sets": {
     "iphone-69": {
       "simulator": "^iPhone \\d+ Pro Max$",
@@ -16,52 +16,52 @@
         {
           "id": "01-remote",
           "scene": "remote",
-          "palette": "indigo",
+          "palette": "dusk",
           "kicker": "Drift Remote",
-          "headline": "Your phone is\nthe remote",
-          "subline": "A big trackpad with Back, Home and Play/Pause, for your other iPhone or iPad.",
+          "headline": "Stay in bed.",
+          "subline": "Your phone is the remote for the iPad on the TV.",
           "touch": [
             [
               0.3,
-              0.64
+              0.42
             ],
             [
               0.4,
-              0.55
+              0.35
             ],
             [
               0.52,
-              0.48
+              0.3
             ],
             [
               0.66,
-              0.41
+              0.25
             ]
           ]
         },
         {
-          "id": "02-help",
-          "scene": "help",
-          "palette": "night",
-          "kicker": "No receiver app",
-          "headline": "Nothing to\ninstall there",
-          "subline": "Pair once from the other device's Bluetooth settings. Connection Help shows the way."
+          "id": "02-setup",
+          "scene": "setup",
+          "palette": "plum",
+          "kicker": "Nothing to install on the iPad",
+          "headline": "Three steps\nto set up.",
+          "subline": "Do them once. Next time, just wake the iPad."
         },
         {
-          "id": "03-ready",
-          "scene": "ready",
-          "palette": "amber",
-          "kicker": "Keep Drift open",
-          "headline": "Then just wake\nthe other one",
-          "subline": "After the first pairing, it may connect on its own."
+          "id": "03-private",
+          "scene": "private",
+          "palette": "moonrise",
+          "kicker": "Private",
+          "headline": "No account.\nNo ads.\nNo tracking.",
+          "subline": "Drift never connects to the internet."
         },
         {
-          "id": "04-private",
-          "scene": "diagnostics",
-          "palette": "mint",
-          "kicker": "Private by design",
-          "headline": "No account.\nNo analytics.",
-          "subline": "Diagnostics stay on this device unless you choose to share them."
+          "id": "04-night",
+          "scene": "night",
+          "palette": "midnight",
+          "kicker": "Lights out",
+          "headline": "Dark while\nyou watch.",
+          "subline": "Leave your phone alone and it stops lighting the room. A touch wakes it."
         }
       ]
     },
@@ -79,80 +79,54 @@
       "shots": [
         {
           "id": "01-remote",
-          "scene": "remote",
-          "palette": "indigo",
+          "scene": "remote-landscape",
+          "palette": "dusk",
           "kicker": "Drift Remote",
-          "headline": "Your iPad is\nthe remote",
-          "subline": "A big trackpad with Back, Home and Play/Pause, for your other iPhone or iPad.",
+          "headline": "Stay in bed.",
+          "subline": "An iPad in your hands is the remote for the one on the TV.",
+          "orientation": "landscape",
           "touch": [
             [
+              0.2,
+              0.62
+            ],
+            [
               0.3,
-              0.64
+              0.54
             ],
             [
               0.4,
-              0.55
-            ],
-            [
-              0.52,
               0.48
             ],
             [
-              0.66,
-              0.41
-            ]
-          ]
-        },
-        {
-          "id": "02-sideways",
-          "scene": "remote-landscape",
-          "orientation": "landscape",
-          "palette": "night",
-          "kicker": "On iPad",
-          "headline": "Turn it sideways",
-          "subline": "The buttons step beside the trackpad, so it keeps the whole height.",
-          "touch": [
-            [
-              0.24,
-              0.66
-            ],
-            [
-              0.36,
-              0.56
-            ],
-            [
-              0.48,
-              0.5
-            ],
-            [
-              0.6,
+              0.5,
               0.42
             ]
           ]
         },
         {
-          "id": "03-help",
-          "scene": "help",
-          "palette": "night",
-          "kicker": "No receiver app",
-          "headline": "Nothing to\ninstall there",
-          "subline": "Pair once from the other device's Bluetooth settings. Connection Help shows the way."
+          "id": "02-setup",
+          "scene": "setup",
+          "palette": "plum",
+          "kicker": "Nothing to install",
+          "headline": "Three steps\nto set up.",
+          "subline": "Do them once. Next time, just wake the other one."
         },
         {
-          "id": "04-ready",
-          "scene": "ready",
-          "palette": "amber",
-          "kicker": "Keep Drift open",
-          "headline": "Then just wake\nthe other one",
-          "subline": "After the first pairing, it may connect on its own."
+          "id": "03-private",
+          "scene": "private",
+          "palette": "moonrise",
+          "kicker": "Private",
+          "headline": "No account. No ads.\nNo tracking.",
+          "subline": "Drift never connects to the internet."
         },
         {
-          "id": "05-private",
-          "scene": "diagnostics",
-          "palette": "mint",
-          "kicker": "Private by design",
-          "headline": "No account.\nNo analytics.",
-          "subline": "Diagnostics stay on this device unless you choose to share them."
+          "id": "04-upright",
+          "scene": "remote",
+          "palette": "midnight",
+          "kicker": "Either way up",
+          "headline": "Buttons where\nyour thumb is.",
+          "subline": "Big, and always in the same place."
         }
       ]
     },
@@ -167,56 +141,56 @@
         {
           "id": "01-open",
           "scene": "remote-open-wide",
-          "pose": "open-wide",
-          "palette": "indigo",
+          "palette": "dusk",
           "kicker": "On iPhone Duo",
-          "headline": "A whole page\nof trackpad",
-          "subline": "Open it flat: Back, Home and Play/Pause on the left page, the trackpad on the right.",
+          "headline": "Stay in bed.",
+          "subline": "The trackpad gets one page. The buttons get the other.",
+          "pose": "open-wide",
           "touch": [
             [
-              0.62,
+              0.12,
               0.62
             ],
             [
-              0.68,
+              0.18,
               0.54
             ],
             [
-              0.75,
+              0.25,
               0.47
             ],
             [
-              0.82,
+              0.32,
               0.41
             ]
           ]
         },
         {
-          "id": "02-standing",
+          "id": "02-setup",
+          "scene": "setup-closed",
+          "palette": "plum",
+          "kicker": "Nothing to install on the iPad",
+          "headline": "Three steps\nto set up.",
+          "subline": "Do them once. Next time, just wake the iPad.",
+          "pose": "closed"
+        },
+        {
+          "id": "03-standing",
           "scene": "remote-tabletop",
-          "pose": "half-open",
-          "palette": "night",
+          "palette": "moonrise",
           "kicker": "Half open",
-          "headline": "Stand it up\non the table",
-          "subline": "The trackpad and buttons lie flat under your hand. The status stands where you can see it."
+          "headline": "Stand it on\nthe nightstand.",
+          "subline": "The whole remote lies flat under your hand.",
+          "pose": "half-open"
         },
         {
-          "id": "03-cover",
+          "id": "04-cover",
           "scene": "remote-closed",
-          "pose": "closed",
-          "palette": "amber",
+          "palette": "midnight",
           "kicker": "Folded shut",
-          "headline": "A remote on\nthe cover",
-          "subline": "The trackpad and all three buttons, without opening it."
-        },
-        {
-          "id": "04-help",
-          "scene": "help-book",
-          "pose": "open-wide",
-          "palette": "mint",
-          "kicker": "Held like a book",
-          "headline": "Help beside\nthe remote",
-          "subline": "Help opens on the left page. The remote stays live on the right."
+          "headline": "The whole remote\non the cover.",
+          "subline": "One hand, without opening it.",
+          "pose": "closed"
         }
       ]
     }
@@ -231,11 +205,11 @@
           3840,
           1646
         ],
-        "palette": "indigo",
+        "palette": "dusk",
         "scenes": [
-          "help",
+          "setup",
           "remote",
-          "ready"
+          "first"
         ]
       },
       {
@@ -244,45 +218,45 @@
           3840,
           2560
         ],
-        "palette": "indigo",
+        "palette": "dusk",
         "kicker": "Drift Remote",
-        "headline": "Your phone,\nthe remote",
-        "subline": "A trackpad for your other iPhone or iPad. No receiver app.",
+        "headline": "Stay in bed.",
+        "subline": "Your phone is the remote for the iPad on the TV.",
         "scenes": [
           "remote",
-          "help"
+          "setup"
         ]
       }
     ]
   },
   "palettes": {
-    "night": [
-      "#0D1017",
-      "#07080B",
-      "#F5F6F2",
-      "#A7ACB8",
-      "#2A3350"
+    "dusk": [
+      "#0E1226",
+      "#3A2A55",
+      "#FBF4E9",
+      "#FFE3B0",
+      "#C98F5A"
     ],
-    "indigo": [
-      "#141A33",
-      "#07080B",
-      "#F5F6F2",
-      "#B9C1FF",
-      "#7D8DFF"
+    "plum": [
+      "#1A1636",
+      "#4A3363",
+      "#FBF4E9",
+      "#FFE3B0",
+      "#8A5F9E"
     ],
-    "amber": [
-      "#1C1810",
-      "#07080B",
-      "#F5F6F2",
-      "#F1C86A",
-      "#8A6A22"
+    "moonrise": [
+      "#141733",
+      "#5A3A63",
+      "#FBF4E9",
+      "#FFE3B0",
+      "#D9A468"
     ],
-    "mint": [
-      "#0F1A16",
-      "#07080B",
-      "#F5F6F2",
-      "#76D5A0",
-      "#2F6B4E"
+    "midnight": [
+      "#070914",
+      "#1B1735",
+      "#FBF4E9",
+      "#E7D3AE",
+      "#4A3A78"
     ]
   }
 }

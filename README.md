@@ -1,23 +1,19 @@
 # Drift Remote
 
-Drift Remote is a foreground-controlled iPhone and iPad remote that presents as a Bluetooth HID device to another Apple device. Version 1.0 is on the App Store, and version 1.1 adds layouts for iPhone Duo: open flat, half open on a table and folded shut. It has beta two-finger scrolling and local-only Diagnostics and Test Report tools, with no receiver app, account, network service, analytics, or tracking.
+The iPad is on the hotel TV and you're in bed. Drift turns the iPhone in your hand into its remote: a trackpad, Back, Type, Home, Volume and Play/Pause. The iPad needs no app, because to it Drift is a Bluetooth mouse and keyboard. An iPad can be the remote too, and Drift can steer an iPhone.
 
-Keep Drift open and wake or unlock the other device; it may connect automatically. If it does not, choose Drift Remote in that device’s Settings › Bluetooth. Drift has no Apple Account integration and cannot observe why iOS made a connection.
+There is no account, no network, no analytics and no tracking. Drift works while it is on screen.
 
-Diagnostics are bounded and automatic; the Test Report contains only structured observations and optional context the user enters. Both stay on the controller unless the user deliberately opens the system share sheet. Drift does not identify the target or read its content.
+Simulators can't send Bluetooth, so a green test says a key is right on this side, never that it did something on another device. [docs/testing.md](docs/testing.md) lists what only two real devices can show and what has been tried. Being on the App Store is not a claim of Bluetooth qualification: HOGP 1.2 asks for a PnP ID that Drift doesn't have, and [docs/distribution-feasibility.md](docs/distribution-feasibility.md) records that and Ari's decision to release.
 
-This repository remains private while the hardware behavior and product direction are validated. The simulator tests do not prove over-the-air HID delivery, background-to-foreground recovery, HDMI behavior, or physical Drag, Scroll, Home, and playback compatibility. Those remain explicit device tests, not product-success claims.
+## Work on it
 
-Being on the App Store is not a claim of Bluetooth qualification. HOGP 1.2 requires Device Information with a legitimate PnP ID, and Drift has no assigned vendor identity. `docs/distribution-feasibility.md` records the open questions and Ari's decision to release.
+Xcode 26.6 or newer (27.1 for the iPhone Duo) and XcodeGen. `make bootstrap` generates the project; `make test` runs the unit tests. CI runs those and `RemoteUITests` on every pull request, and when a screen changes it also runs Ouro Feel on six iPhones, the iPhone Duo tour and the App Store pictures.
 
-## Releasing
+[docs/architecture.md](docs/architecture.md) says how it fits together. The icon is drawn from `design/icon*.svg` by `scripts/render-icon.sh`.
 
-Set the version and build in `project.yml`, the listing and What's New in `distribution/app-store/listing.json`, and merge. Then run the Release workflow on `main` (Actions, Release, Run workflow): it archives, uploads the build once and waits until App Store Connect has processed it.
+## Release it
 
-## Development
-
-- Xcode 26.6 or newer (27.1 or newer for the iPhone Duo layouts)
-- iOS/iPadOS 26 deployment target
-- Project files generated with XcodeGen
-
-Run `make bootstrap` to generate the Xcode project, then `make test` for the unit suite.
+1. Set the version and build in `project.yml`, `distribution/apple-distribution.json` and `distribution/app-store/listing.json`, with What's New, and merge.
+2. Run the Release workflow on `main`. It archives, uploads the build once and waits until App Store Connect has processed it.
+3. Try the build on two real devices with docs/testing.md before it goes to the App Store.
