@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000000"/><stop offset=".55" stop-color="#0A0A0A"/><stop offset="1" stop-color="#1C1C1C"/></linearGradient>
+<linearGradient id="body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C8C8C8"/><stop offset="1" stop-color="#8E8E8E"/></linearGradient>
+<radialGradient id="moon" cx=".42" cy=".38" r=".7"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#F4F4F4"/><stop offset="1" stop-color="#D0D0D0"/></radialGradient>
+<radialGradient id="halo"><stop offset="0" stop-color="#E5E5E5" stop-opacity=".55"/><stop offset="1" stop-color="#E5E5E5" stop-opacity="0"/></radialGradient>
+<linearGradient id="well" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1A1A1A"/><stop offset="1" stop-color="#313131"/></linearGradient>
+<filter id="sh" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="26" stdDeviation="30" flood-color="#0B0B0B" flood-opacity=".6"/></filter>
+</defs>
+<rect width="1024" height="1024" fill="url(#sky)"/>
+<circle cx="560" cy="400" r="520" fill="url(#halo)" opacity=".35"/>
+<g transform="rotate(16 512 512)">
+<rect x="292" y="82" width="440" height="860" rx="196" fill="url(#body)" filter="url(#sh)"/>
+<circle cx="512" cy="306" r="172" fill="url(#well)"/>
+<circle cx="512" cy="306" r="134" fill="url(#moon)"/>
+<circle cx="466" cy="268" r="20" fill="#B5B5B5" opacity=".5"/><circle cx="556" cy="338" r="30" fill="#B5B5B5" opacity=".42"/><circle cx="488" cy="362" r="13" fill="#B5B5B5" opacity=".45"/>
+<circle cx="424" cy="606" r="56" fill="#313131"/><circle cx="424" cy="760" r="56" fill="#313131"/>
+<rect x="544" y="550" width="112" height="266" rx="56" fill="#313131"/>
+</g>
+</svg>
