@@ -11,8 +11,20 @@ enum RemoteCapability: String, CaseIterable, Hashable, Codable, Sendable {
     case drag
     case scroll
     case back
+    case type
     case home
     case playPause
+    case volume
+    case screenOff
+    case showKeyboard
+
+    /// Sent on the consumer page, which a device in Boot Mode doesn't read.
+    var needsReportMode: Bool {
+        switch self {
+        case .home, .playPause, .volume, .screenOff, .showKeyboard: true
+        case .pointer, .click, .drag, .scroll, .back, .type: false
+        }
+    }
 }
 
 enum ActionAvailability: Equatable {
@@ -22,7 +34,7 @@ enum ActionAvailability: Equatable {
     case unavailableBoot
 }
 
-enum SessionKind: String, Equatable {
+enum SessionKind: String, Equatable, CaseIterable {
     case permissionPrimer
     case preparing
     case readyToPair
@@ -40,124 +52,105 @@ enum SessionKind: String, Equatable {
 
 struct RemoteSession: Equatable {
     var kind: SessionKind
-    var title: String
-    var detail: String
     var capabilities: Set<RemoteCapability> = []
     var protocolMode: HIDProtocolMode = .report
     var fixtureName: String
 
-    init(
-        kind: SessionKind,
-        title: String,
-        detail: String,
-        capabilities: Set<RemoteCapability> = [],
-        protocolMode: HIDProtocolMode = .report,
-        fixtureName: String
-    ) {
+    init(kind: SessionKind, capabilities: Set<RemoteCapability> = [], protocolMode: HIDProtocolMode = .report, fixtureName: String? = nil) {
         self.kind = kind
-        self.title = title
-        self.detail = detail
         self.capabilities = capabilities
         self.protocolMode = protocolMode
-        self.fixtureName = fixtureName
+        self.fixtureName = fixtureName ?? kind.rawValue
     }
 
     var isConnected: Bool { kind == .connected }
 
-    func availability(for capability: RemoteCapability) -> ActionAvailability {
-        guard isConnected else { return .notConnected }
-        if [.home, .playPause].contains(capability), protocolMode == .boot { return .unavailableBoot }
-        return capabilities.contains(capability) ? .available : .unavailableDevice
-    }
-
-    static func connected(
-        keyboard: Bool,
-        consumer: Bool,
-        mode: HIDProtocolMode,
-        fixtureName: String = "connected"
-    ) -> RemoteSession {
-        var capabilities: Set<RemoteCapability> = [.pointer, .click, .drag]
-        if mode == .report { capabilities.insert(.scroll) }
-        if keyboard { capabilities.insert(.back) }
-        if consumer, mode == .report { capabilities.formUnion([.home, .playPause]) }
-        return RemoteSession(
-            kind: .connected,
-            title: "Connected",
-            detail: "Glide to move. Tap to click. Hold to drag. Two fingers to scroll.",
-            capabilities: capabilities,
-            protocolMode: mode,
-            fixtureName: fixtureName
-        )
-    }
-
-    init(snapshot: HIDConnectionSnapshotV1, hadConnectedBefore: Bool) {
-        protocolMode = snapshot.protocolMode
-        capabilities = Set(snapshot.capabilities)
-        fixtureName = "snapshot"
-
-        switch snapshot.managerState {
-        case .poweredOff:
-            kind = .bluetoothOff
-            title = "Bluetooth is off"
-            detail = "Turn it on in Settings to use Drift."
-        case .unauthorized:
-            kind = .permissionDenied
-            title = "Bluetooth access is off"
-            detail = "Allow Bluetooth in Settings to use Drift."
-        case .unsupported:
-            kind = .unsupportedHardware
-            title = "Bluetooth remote unavailable"
-            detail = "This device can’t act as a Bluetooth remote."
-        case .resetting:
-            kind = .resetting
-            title = "Bluetooth is restarting"
-            detail = "Keep Drift open. This usually takes a moment."
-        case .unknown:
-            kind = .preparing
-            title = "Preparing remote"
-            detail = "Setting up Bluetooth on this device."
-        case .poweredOn:
-            if snapshot.databasePhase == .rejected {
-                kind = .hidServiceRejected
-                title = "Bluetooth remote unavailable"
-                detail = "This iOS version rejected the remote service. Send feedback from TestFlight so we can diagnose it."
-            } else if snapshot.databasePhase != .ready {
-                kind = .preparing
-                title = "Preparing remote"
-                detail = "Setting up Bluetooth on this device."
-            } else if !snapshot.hasActiveCentral, !snapshot.isAdvertising {
-                kind = .preparing
-                title = "Preparing remote"
-                detail = "Starting the Bluetooth remote. Keep Drift open."
-            } else if snapshot.targetControl == .suspended, snapshot.hasActiveCentral {
-                kind = .targetSleeping
-                title = "Target paused the remote"
-                detail = "Wake the other device to continue."
-            } else if snapshot.acceptsUserInput {
-                kind = .connected
-                title = "Connected"
-                detail = "Glide to move. Tap to click. Hold to drag. Two fingers to scroll."
-            } else if hadConnectedBefore {
-                kind = .looking
-                title = "Looking for your device"
-                detail = "Wake the other device and keep Drift open."
-            } else {
-                kind = .readyToPair
-                title = "Ready to connect"
-                detail = "Keep Drift open. Your other device may connect automatically."
-            }
+    /// The remote stays in its place while the connection comes and goes, so a thumb never loses it. Everything else,
+    /// the first setup included, has the whole screen.
+    var showsRemote: Bool {
+        switch kind {
+        case .connected, .looking, .lookingLonger, .targetSleeping, .controllerSuspended: true
+        default: false
         }
     }
 
+    func availability(for capability: RemoteCapability) -> ActionAvailability {
+        guard isConnected else { return .notConnected }
+        if capability.needsReportMode, protocolMode == .boot { return .unavailableBoot }
+        return capabilities.contains(capability) ? .available : .unavailableDevice
+    }
+
+    static func connected(keyboard: Bool, consumer: Bool, mode: HIDProtocolMode, fixtureName: String = "connected") -> RemoteSession {
+        var capabilities: Set<RemoteCapability> = [.pointer, .click, .drag]
+        if mode == .report { capabilities.insert(.scroll) }
+        if keyboard { capabilities.formUnion([.back, .type]) }
+        if consumer, mode == .report { capabilities.formUnion([.home, .playPause, .volume, .screenOff, .showKeyboard]) }
+        return RemoteSession(kind: .connected, capabilities: capabilities, protocolMode: mode, fixtureName: fixtureName)
+    }
+
+    init(snapshot: HIDConnectionSnapshotV1, hadConnectedBefore: Bool) {
+        let kind: SessionKind = switch snapshot.managerState {
+        case .poweredOff: .bluetoothOff
+        case .unauthorized: .permissionDenied
+        case .unsupported: .unsupportedHardware
+        case .resetting: hadConnectedBefore ? .looking : .resetting
+        case .unknown: hadConnectedBefore ? .looking : .preparing
+        case .poweredOn:
+            if snapshot.databasePhase == .rejected {
+                .hidServiceRejected
+            } else if snapshot.databasePhase != .ready || (!snapshot.hasActiveCentral && !snapshot.isAdvertising) {
+                hadConnectedBefore ? .looking : .preparing
+            } else if snapshot.targetControl == .suspended, snapshot.hasActiveCentral {
+                .targetSleeping
+            } else if snapshot.acceptsUserInput {
+                .connected
+            } else {
+                hadConnectedBefore ? .looking : .readyToPair
+            }
+        }
+        self.init(kind: kind, capabilities: Set(snapshot.capabilities), protocolMode: snapshot.protocolMode, fixtureName: "snapshot")
+    }
+
+    /// The title and the line under it, naming the device the person said they're controlling.
+    func title(for target: TargetKind) -> String {
+        switch kind {
+        case .permissionPrimer: "Control your \(target.label) from bed"
+        case .preparing, .resetting: "Getting ready"
+        case .readyToPair: "Keep this open"
+        case .connected: "Connected"
+        case .looking: "Looking for your \(target.label)"
+        case .lookingLonger: "Still looking for your \(target.label)"
+        case .bluetoothOff: "Bluetooth is off"
+        case .permissionDenied: "Drift can’t use Bluetooth"
+        case .unsupportedHardware: "This device can’t be a remote"
+        case .targetSleeping: "Your \(target.label) is asleep"
+        case .controllerSuspended: "Paused"
+        case .hidServiceRejected: "The remote couldn’t start"
+        }
+    }
+
+    func detail(for target: TargetKind) -> String {
+        switch kind {
+        case .permissionPrimer: "Drift uses Bluetooth to be its remote. It asks for nothing else."
+        case .preparing: "Starting Bluetooth."
+        case .resetting: "Bluetooth is restarting. This takes a moment."
+        case .readyToPair: "Your \(target.label) finds it while it’s on screen."
+        case .connected: "Slide to move. Tap to open. Two fingers to scroll."
+        case .looking: "Wake it up, and keep Drift open."
+        case .lookingLonger: "Is it awake, with Bluetooth on?"
+        case .bluetoothOff: "Turn it on in Settings or Control Center, then come back."
+        case .permissionDenied: "Turn on Bluetooth for Drift in Settings, then come back."
+        case .unsupportedHardware: "It doesn’t have the Bluetooth that Drift needs."
+        case .targetSleeping: "Wake it to carry on."
+        case .controllerSuspended: "Come back to Drift to carry on."
+        case .hidServiceRejected: "Restart this device and open Drift again. If it keeps happening, send the details to support from Help."
+        }
+    }
+
+    /// Named states for tests and pictures.
     static func fixture(named name: String) -> RemoteSession? {
         switch name {
-        case "permissionPrimer":
-            .init(kind: .permissionPrimer, title: "One Bluetooth permission.", detail: "Drift uses Bluetooth only to appear as a remote to your other device.", fixtureName: name)
-        case "preparing":
-            .init(kind: .preparing, title: "Preparing remote", detail: "Setting up Bluetooth on this device.", fixtureName: name)
-        case "readyToPair":
-            .init(kind: .readyToPair, title: "Ready to connect", detail: "Keep Drift open. Your other device may connect automatically.", fixtureName: name)
-        case "connected", "compatibilityMixed", "testReport", "diagnostics":
+        case "connected", "firstConnection", "typing", "night", "help":
             connected(keyboard: true, consumer: true, mode: .report, fixtureName: name)
         case "connectedMouseOnly":
             connected(keyboard: false, consumer: false, mode: .report, fixtureName: name)
@@ -167,26 +160,8 @@ struct RemoteSession: Equatable {
             connected(keyboard: false, consumer: true, mode: .report, fixtureName: name)
         case "connectedBoot":
             connected(keyboard: true, consumer: true, mode: .boot, fixtureName: name)
-        case "disconnected", "pairingHelp":
-            .init(kind: .looking, title: "Looking for your device", detail: "Wake the other device and keep Drift open.", fixtureName: name)
-        case "lookingLonger":
-            .init(kind: .lookingLonger, title: "Still looking", detail: "Open Connection Help if you need the Bluetooth Settings fallback.", fixtureName: name)
-        case "bluetoothOff":
-            .init(kind: .bluetoothOff, title: "Bluetooth is off", detail: "Turn it on in Settings to use Drift.", fixtureName: name)
-        case "permissionDenied":
-            .init(kind: .permissionDenied, title: "Bluetooth access is off", detail: "Allow Bluetooth in Settings to use Drift.", fixtureName: name)
-        case "unsupportedHardware":
-            .init(kind: .unsupportedHardware, title: "Bluetooth remote unavailable", detail: "This device can’t act as a Bluetooth remote.", fixtureName: name)
-        case "resetting":
-            .init(kind: .resetting, title: "Bluetooth is restarting", detail: "Keep Drift open. This usually takes a moment.", fixtureName: name)
-        case "targetSleeping":
-            .init(kind: .targetSleeping, title: "Target paused the remote", detail: "Wake the other device to continue.", fixtureName: name)
-        case "controllerSuspended":
-            .init(kind: .controllerSuspended, title: "Remote paused", detail: "Return to Drift to resume controls.", fixtureName: name)
-        case "hidServiceRejected":
-            .init(kind: .hidServiceRejected, title: "Bluetooth remote unavailable", detail: "This iOS version rejected the remote service. Send feedback from TestFlight so we can diagnose it.", fixtureName: name)
         default:
-            nil
+            SessionKind(rawValue: name).map { RemoteSession(kind: $0) }
         }
     }
 }

@@ -23,16 +23,16 @@ final class StoreScenesUITests: XCTestCase {
     private static let settle: TimeInterval = 3
 
     private static let scenes: [Scene] = [
-        Scene(name: "remote", fixture: "connected") { $0.descendants(matching: .any)["remote.trackpad"] },
-        Scene(name: "ready", fixture: "readyToPair") { $0.staticTexts["remote.status.title"] },
-        Scene(name: "help", fixture: "pairingHelp") { $0.navigationBars["Connection Help"] },
-        Scene(name: "works", fixture: "compatibilityMixed") { $0.navigationBars["What Works"] },
-        Scene(name: "report", fixture: "testReport") { $0.navigationBars["Test Report"] },
-        // Open the raw data, so the shot shows exactly what Drift keeps: connection state, no names or identifiers.
-        Scene(name: "diagnostics", fixture: "diagnostics", ready: { $0.navigationBars["Diagnostics"] }, prepare: { app in
-            app.buttons["diagnostics.raw.toggle"].tap()
-            XCTAssertTrue(app.descendants(matching: .any)["diagnostics.raw"].waitForExistence(timeout: 10), "Raw diagnostics did not open.")
+        Scene(name: "remote", fixture: "connected") { $0.descendants(matching: .any)["remote.trackpad"].firstMatch },
+        Scene(name: "first", fixture: "firstConnection") { $0.descendants(matching: .any)["remote.trackpad"].firstMatch },
+        Scene(name: "setup", fixture: "readyToPair") { $0.staticTexts["setup.title"] },
+        // With the keyboard up. No listing uses it until someone has typed on a real iPad with it.
+        Scene(name: "type", fixture: "typing") { $0.keyboards.firstMatch },
+        Scene(name: "private", fixture: "help", ready: { $0.descendants(matching: .any)["help.content"].firstMatch }, prepare: { app in
+            // Down to what Drift keeps, which is nothing.
+            for _ in 0..<4 { app.swipeUp() }
         }),
+        Scene(name: "night", fixture: "night") { $0.descendants(matching: .any)["night.cover"].firstMatch },
     ]
 
     override func setUpWithError() throws {

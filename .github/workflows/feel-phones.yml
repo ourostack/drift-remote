@@ -36,3 +36,4 @@ jobs:
       prepare: |
         command -v xcodegen >/dev/null || brew install xcodegen
         ./scripts/bootstrap.sh
+        defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false

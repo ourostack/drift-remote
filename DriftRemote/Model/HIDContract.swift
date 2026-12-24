@@ -52,10 +52,7 @@ enum HIDReport: Equatable {
     case mouseReport(buttons: UInt8, x: Int8, y: Int8, wheel: Int8 = 0)
     case mouse(x: Int8, y: Int8)
     case keyboardNeutral
-    case escape
-    case home
     case consumerNeutral
-    case playPause
     case bootMouseNeutral
     case bootPrimaryClick
     case bootMouseReport(buttons: UInt8, x: Int8, y: Int8)
@@ -68,10 +65,7 @@ enum HIDReport: Equatable {
             Data([buttons & 0x07, UInt8(bitPattern: x), UInt8(bitPattern: y), UInt8(bitPattern: wheel)])
         case let .mouse(x, y): HIDReport.mouseReport(buttons: 0, x: x, y: y).data
         case .keyboardNeutral: Data(repeating: 0, count: 8)
-        case .escape: Data([0, 0, 0x29, 0, 0, 0, 0, 0])
-        case .home: Data([0x23, 0x02])
         case .consumerNeutral: Data([0, 0])
-        case .playPause: Data([0xCD, 0])
         case .bootMouseNeutral: Data([0, 0, 0])
         case .bootPrimaryClick: Data([1, 0, 0])
         case let .bootMouseReport(buttons, x, y): Data([buttons & 0x07, UInt8(bitPattern: x), UInt8(bitPattern: y)])

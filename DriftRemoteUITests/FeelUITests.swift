@@ -12,11 +12,13 @@ final class FeelUITests: XCTestCase {
     override func tearDown() { XCUIDevice.shared.orientation = .portrait }
 
     func testAskingForBluetooth() { check("permissionPrimer") { $0.buttons["permission.continue"] } }
+    func testConnecting() { check("readyToPair") { $0.staticTexts["setup.title"] } }
     func testTheRemote() { check("connected") { $0.descendants(matching: .any)["remote.trackpad"].firstMatch } }
-    func testConnectionHelp() { check("pairingHelp") { $0.navigationBars["Connection Help"] } }
-    func testWhatWorks() { check("compatibilityMixed") { $0.navigationBars.firstMatch } }
-    func testTheTestReport() { check("testReport") { $0.navigationBars["Test Report"] } }
-    func testDiagnostics() { check("diagnostics") { $0.navigationBars["Diagnostics"] } }
+    func testTheFirstConnection() { check("firstConnection") { $0.descendants(matching: .any)["remote.trackpad"].firstMatch } }
+    func testLookingAgain() { check("lookingLonger") { $0.buttons["pad.steps"] } }
+    func testTyping() { check("typing") { $0.descendants(matching: .any)["type.line"].firstMatch } }
+    func testHelp() { check("help") { $0.descendants(matching: .any)["help.content"].firstMatch } }
+    func testTheNight() { check("night") { $0.descendants(matching: .any)["night.cover"].firstMatch } }
 
     /// Opens the app on one screen and runs both checks upright and on its side, with a picture of each.
     private func check(_ screen: String, sign: (XCUIApplication) -> XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
@@ -35,10 +37,9 @@ final class FeelUITests: XCTestCase {
             shot.name = "\(screen), \(at)"
             shot.lifetime = .keepAlways
             add(shot)
-            // Turning a large iPhone on its side once opened Connection Help beside the remote, unasked.
-            if screen == "connected" || screen == "permissionPrimer" {
-                XCTAssertFalse(app.navigationBars["Connection Help"].exists, "\(screen), \(at): Connection Help opened by itself",
-                               file: file, line: line)
+            // Turning a large iPhone on its side once opened Help beside the remote, unasked.
+            if screen != "help" {
+                XCTAssertFalse(app.buttons["Close Help"].exists, "\(screen), \(at): Help opened by itself", file: file, line: line)
             }
             let feel = OuroFeel(app)
             for (result, what) in [(feel.clearOfChrome(), "clear of the chrome"), (feel.wordsAreWhole(), "words whole")] {

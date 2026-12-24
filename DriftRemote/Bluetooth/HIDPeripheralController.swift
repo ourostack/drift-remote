@@ -8,6 +8,8 @@ protocol HIDPeripheralEventSource: AnyObject {}
 @MainActor
 protocol HIDPeripheralControllerDelegate: AnyObject {
     func peripheralController(_ controller: any HIDPeripheralEventSource, didPublish snapshot: HIDConnectionSnapshotV1)
+    /// Everything sent so far has gone out and every key is up, so the next typed key may go.
+    func peripheralControllerDidBecomeIdle(_ controller: any HIDPeripheralEventSource)
 }
 
 @MainActor
@@ -15,15 +17,15 @@ protocol HIDPeripheralControlling: HIDPeripheralEventSource {
     var delegate: HIDPeripheralControllerDelegate? { get set }
     var latestSnapshot: HIDConnectionSnapshotV1 { get }
     var diagnosticJournal: [HIDDiagnosticEntry] { get }
-    func clearDiagnosticJournal()
     func start()
     func stop()
     func sendMotion(x: Int8, y: Int8) -> Bool
     func sendScroll(detents: Int8) -> Bool
     func sendClick() -> Bool
-    func sendBack() -> Bool
-    func sendHome() -> Bool
-    func sendPlayPause() -> Bool
+    /// Presses a key and lets it go. False when nothing would be sent.
+    func send(_ press: HIDPress) -> Bool
+    /// Nothing is waiting to go and no key is down.
+    var isIdle: Bool { get }
     func beginDrag() -> Bool
     func sendDragMotion(x: Int8, y: Int8) -> Bool
     func endDrag() -> Bool
@@ -33,7 +35,6 @@ protocol HIDPeripheralControlling: HIDPeripheralEventSource {
 
 extension HIDPeripheralControlling {
     var diagnosticJournal: [HIDDiagnosticEntry] { [] }
-    func clearDiagnosticJournal() {}
 }
 
 @MainActor
@@ -284,6 +285,9 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     private var nextWorkID: UInt64 = 0
     private var actionBarrier: WorkStamp?
     private var pendingActionNeutral: PendingActionNeutral?
+    /// Releases iOS refused while Drift was being left. The other device still thinks the key is down, so these go
+    /// out as soon as iOS takes them, in the background too.
+    private var refusedReleases: [PendingActionNeutral] = []
     private var pendingRoleEpochRefresh = false
     private var isDraining = false
     private var drainRequested = false
@@ -339,14 +343,11 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         publishSnapshot()
     }
 
-    func clearDiagnosticJournal() {
-        diagnosticJournal.removeAll(keepingCapacity: true)
-    }
-
     func stop() {
         if deferMutationIfTransitioning({ [weak self] in self?.stop() }) { return }
         guard started, let canNotify = beginDestructiveTransition() else { return }
         started = false
+        refusedReleases.removeAll()
         neutralizeHeldInputsBeforeDestructiveTransition(canNotify: canNotify)
         manager?.stopAdvertising()
         manager?.removeAllServices()
@@ -454,26 +455,20 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     }
 
     @discardableResult
-    func sendBack() -> Bool {
+    func send(_ press: HIDPress) -> Bool {
         guard !destructiveTransitionInProgress else { return false }
-        let role = currentKeyboardRole
+        let role: CharacteristicRole
+        switch press {
+        case .keyboard: role = currentKeyboardRole
+        case .consumer:
+            guard mode == .report else { return false }
+            role = .consumer
+        }
         guard readinessPayload().acceptsUserInput, let target = currentTarget(for: role) else { return false }
-        return enqueueOrSend(HIDReport.escape.data, target: target, neutral: HIDReport.keyboardNeutral.data, semantic: .action)
+        return enqueueOrSend(press.data, target: target, neutral: press.neutral, semantic: .action)
     }
 
-    @discardableResult
-    func sendHome() -> Bool {
-        guard !destructiveTransitionInProgress else { return false }
-        guard mode == .report, readinessPayload().acceptsUserInput, let target = currentTarget(for: .consumer) else { return false }
-        return enqueueOrSend(HIDReport.home.data, target: target, neutral: HIDReport.consumerNeutral.data, semantic: .action)
-    }
-
-    @discardableResult
-    func sendPlayPause() -> Bool {
-        guard !destructiveTransitionInProgress else { return false }
-        guard mode == .report, readinessPayload().acceptsUserInput, let target = currentTarget(for: .consumer) else { return false }
-        return enqueueOrSend(HIDReport.playPause.data, target: target, neutral: HIDReport.consumerNeutral.data, semantic: .action)
-    }
+    var isIdle: Bool { queue.isEmpty && actionBarrier == nil && pendingActionNeutral == nil }
 
     @discardableResult
     func beginDrag() -> Bool {
@@ -820,7 +815,24 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     func managerReady() {
         if deferMutationIfTransitioning({ [weak self] in self?.managerReady() }) { return }
         guard started else { return }
+        retryRefusedReleases()
         drain()
+    }
+
+    private func retryRefusedReleases() {
+        guard let manager else { return }
+        while let release = refusedReleases.first {
+            let subscription = subscriptions[release.target.centralID]?[release.target.role]
+            if release.target.stamp.databaseGeneration == databaseGeneration,
+               subscription?.generation == release.target.stamp.subscriptionGeneration,
+               !manager.notify(
+                   release.data,
+                   characteristic: release.target.characteristic,
+                   centralID: release.target.centralID,
+                   central: release.target.central
+               ) { return }
+            refusedReleases.removeFirst()
+        }
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
@@ -1200,6 +1212,8 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     private func beginBaselinesForCurrentEpoch() {
         guard notificationsAllowed, let activeCentralID, !baselinePendingRoles.isEmpty else { return }
         queue.removeAll { $0.semantic == .baseline }
+        // These send every key up, so a release still waiting has nothing left to do.
+        refusedReleases.removeAll()
         for role in currentInputRoles(for: activeCentralID) where baselinePendingRoles.contains(role) {
             guard let target = currentTarget(for: role) else { continue }
             queue.append(makeQueuedReport(data: baseline(for: role), target: target, neutral: nil, semantic: .baseline))
@@ -1486,6 +1500,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
                 return
             }
         }
+        if isIdle { delegate?.peripheralControllerDidBecomeIdle(self) }
     }
 
     private func sendRequiredNeutral(_ data: Data, target: ReportTarget) {
@@ -1670,13 +1685,14 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
                centralID: pending.target.centralID,
                role: pending.target.role
            ),
-           let manager {
-            _ = manager.notify(
-                pending.data,
-                characteristic: pending.target.characteristic,
-                centralID: pending.target.centralID,
-                central: pending.target.central
-            )
+           let manager,
+           !manager.notify(
+               pending.data,
+               characteristic: pending.target.characteristic,
+               centralID: pending.target.centralID,
+               central: pending.target.central
+           ) {
+            refusedReleases.append(pending)
         }
         logicalValues[pending.target.role] = pending.data
         pendingActionNeutral = nil
@@ -1688,13 +1704,14 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         guard let origin = dragOrigin else { return }
         if canNotify,
            stampIsCurrent(origin.target.stamp, centralID: origin.target.centralID, role: origin.target.role),
-           let manager {
-            _ = manager.notify(
-                baseline(for: origin.target.role),
-                characteristic: origin.target.characteristic,
-                centralID: origin.target.centralID,
-                central: origin.target.central
-            )
+           let manager,
+           !manager.notify(
+               baseline(for: origin.target.role),
+               characteristic: origin.target.characteristic,
+               centralID: origin.target.centralID,
+               central: origin.target.central
+           ) {
+            refusedReleases.append(PendingActionNeutral(data: baseline(for: origin.target.role), target: origin.target))
         }
         neutralizeDragLocally()
     }
@@ -1898,10 +1915,10 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
                 if mode == .report { capabilities.append(.scroll) }
             }
             if subscribed[currentKeyboardRole] != nil, !baselinePendingRoles.contains(currentKeyboardRole) {
-                capabilities.append(.back)
+                capabilities += [.back, .type]
             }
             if mode == .report, subscribed[.consumer] != nil, !baselinePendingRoles.contains(.consumer) {
-                capabilities += [.home, .playPause]
+                capabilities += [.home, .playPause, .volume, .screenOff, .showKeyboard]
             }
         }
         let hasMouse = activeCentralID.flatMap { subscriptions[$0]?[currentMouseRole] } != nil

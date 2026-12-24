@@ -4,26 +4,41 @@ import XCTest
 final class RemoteSessionTests: XCTestCase {
     func testCapabilityFixtures() {
         XCTAssertEqual(RemoteSession.fixture(named: "connectedMouseOnly")?.capabilities, [.pointer, .click, .drag, .scroll])
-        XCTAssertEqual(RemoteSession.fixture(named: "connectedMouseKeyboard")?.capabilities, [.pointer, .click, .drag, .scroll, .back])
-        XCTAssertEqual(RemoteSession.fixture(named: "connectedMouseConsumer")?.capabilities, [.pointer, .click, .drag, .scroll, .home, .playPause])
-        XCTAssertEqual(RemoteSession.fixture(named: "connectedBoot")?.capabilities, [.pointer, .click, .drag, .back])
+        XCTAssertEqual(RemoteSession.fixture(named: "connectedMouseKeyboard")?.capabilities, [.pointer, .click, .drag, .scroll, .back, .type])
+        XCTAssertEqual(RemoteSession.fixture(named: "connectedMouseConsumer")?.capabilities, [.pointer, .click, .drag, .scroll, .home, .playPause, .volume, .screenOff, .showKeyboard])
+        XCTAssertEqual(RemoteSession.fixture(named: "connectedBoot")?.capabilities, [.pointer, .click, .drag, .back, .type])
         XCTAssertEqual(RemoteSession.fixture(named: "connectedBoot")?.protocolMode, .boot)
     }
 
-    func testExactFixtureCopy() {
-        XCTAssertEqual(RemoteSession.fixture(named: "readyToPair")?.title, "Ready to connect")
-        XCTAssertEqual(RemoteSession.fixture(named: "readyToPair")?.detail, "Keep Drift open. Your other device may connect automatically.")
-        XCTAssertEqual(RemoteSession.fixture(named: "lookingLonger")?.detail, "Open Connection Help if you need the Bluetooth Settings fallback.")
-        XCTAssertEqual(RemoteSession.fixture(named: "permissionDenied")?.detail, "Allow Bluetooth in Settings to use Drift.")
-        XCTAssertEqual(RemoteSession.fixture(named: "hidServiceRejected")?.title, "Bluetooth remote unavailable")
+    func testWordsNameTheDeviceBeingControlled() {
+        let looking = RemoteSession(kind: .looking)
+        XCTAssertEqual(looking.title(for: .ipad), "Looking for your iPad")
+        XCTAssertEqual(looking.title(for: .iphone), "Looking for your iPhone")
+        XCTAssertEqual(RemoteSession(kind: .readyToPair).title(for: .ipad), "Keep this open")
+    }
+
+    func testEveryStateSaysSomethingWithoutTheWordsOnlyADeveloperKnows() {
+        for kind in SessionKind.allCases {
+            let session = RemoteSession(kind: kind)
+            let words = session.title(for: .ipad) + " " + session.detail(for: .ipad)
+            XCTAssertGreaterThan(words.count, 12, kind.rawValue)
+            for jargon in ["target", "HID", "service", "Beta", "peripheral", "TestFlight", "controller"] {
+                XCTAssertFalse(words.localizedCaseInsensitiveContains(jargon), "\(kind.rawValue) says \(jargon)")
+            }
+        }
+    }
+
+    func testTheRemoteStaysInPlaceWhileTheConnectionComesAndGoes() {
+        let shown = SessionKind.allCases.filter { RemoteSession(kind: $0).showsRemote }
+        XCTAssertEqual(Set(shown), [.connected, .looking, .lookingLonger, .targetSleeping, .controllerSuspended])
     }
 
     func testConnectedCapabilitiesFollowIndependentSubscriptions() {
         XCTAssertEqual(RemoteSession.connected(keyboard: false, consumer: false, mode: .report).capabilities, [.pointer, .click, .drag, .scroll])
-        XCTAssertEqual(RemoteSession.connected(keyboard: true, consumer: false, mode: .report).capabilities, [.pointer, .click, .drag, .scroll, .back])
-        XCTAssertEqual(RemoteSession.connected(keyboard: false, consumer: true, mode: .report).capabilities, [.pointer, .click, .drag, .scroll, .home, .playPause])
+        XCTAssertEqual(RemoteSession.connected(keyboard: true, consumer: false, mode: .report).capabilities, [.pointer, .click, .drag, .scroll, .back, .type])
+        XCTAssertEqual(RemoteSession.connected(keyboard: false, consumer: true, mode: .report).capabilities, [.pointer, .click, .drag, .scroll, .home, .playPause, .volume, .screenOff, .showKeyboard])
         XCTAssertEqual(RemoteSession.connected(keyboard: true, consumer: true, mode: .report).capabilities, Set(RemoteCapability.allCases))
-        XCTAssertEqual(RemoteSession.connected(keyboard: true, consumer: true, mode: .boot).capabilities, [.pointer, .click, .drag, .back])
+        XCTAssertEqual(RemoteSession.connected(keyboard: true, consumer: true, mode: .boot).capabilities, [.pointer, .click, .drag, .back, .type])
     }
 
     func testCandidateAvailabilityExplainsFailure() throws {
@@ -44,12 +59,12 @@ final class RemoteSessionTests: XCTestCase {
             targetControl: .active,
             hasActiveCentral: true,
             activeSubscribedRoles: [.reportMouse, .reportKeyboard],
-            capabilities: [.pointer, .click, .drag, .scroll, .back],
+            capabilities: [.pointer, .click, .drag, .scroll, .back, .type],
             acceptsUserInput: true
         )
         let connected = RemoteSession(snapshot: snapshot, hadConnectedBefore: false)
         XCTAssertEqual(connected.kind, .connected)
-        XCTAssertEqual(connected.capabilities, [.pointer, .click, .drag, .scroll, .back])
+        XCTAssertEqual(connected.capabilities, [.pointer, .click, .drag, .scroll, .back, .type])
         XCTAssertEqual(connected.protocolMode, .report)
 
         snapshot = HIDConnectionSnapshotV1.testSnapshot(
@@ -76,11 +91,11 @@ final class RemoteSessionTests: XCTestCase {
             .unsupportedHardware
         )
         XCTAssertEqual(
-            RemoteSession(snapshot: .testSnapshot(managerState: .unknown), hadConnectedBefore: true).kind,
+            RemoteSession(snapshot: .testSnapshot(managerState: .unknown), hadConnectedBefore: false).kind,
             .preparing
         )
         XCTAssertEqual(
-            RemoteSession(snapshot: .testSnapshot(managerState: .resetting), hadConnectedBefore: true).kind,
+            RemoteSession(snapshot: .testSnapshot(managerState: .resetting), hadConnectedBefore: false).kind,
             .resetting
         )
         XCTAssertEqual(
@@ -88,7 +103,7 @@ final class RemoteSessionTests: XCTestCase {
             .hidServiceRejected
         )
         XCTAssertEqual(
-            RemoteSession(snapshot: .testSnapshot(databasePhase: .installing), hadConnectedBefore: true).kind,
+            RemoteSession(snapshot: .testSnapshot(databasePhase: .installing), hadConnectedBefore: false).kind,
             .preparing
         )
     }
@@ -114,8 +129,7 @@ final class RemoteSessionTests: XCTestCase {
 
         let session = RemoteSession(snapshot: notAdvertising, hadConnectedBefore: false)
         XCTAssertEqual(session.kind, .preparing)
-        XCTAssertEqual(session.title, "Preparing remote")
-        XCTAssertFalse(session.detail.localizedCaseInsensitiveContains("ready"))
+        XCTAssertEqual(RemoteSession(snapshot: notAdvertising, hadConnectedBefore: true).kind, .looking)
     }
 }
 

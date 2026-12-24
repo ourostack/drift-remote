@@ -15,9 +15,6 @@ final class HIDContractTests: XCTestCase {
         XCTAssertEqual(HIDReport.mouseNeutral.data, Data([0, 0, 0, 0]))
         XCTAssertEqual(HIDReport.primaryClick.data, Data([1, 0, 0, 0]))
         XCTAssertEqual(HIDReport.mouseReport(buttons: 1, x: -3, y: 4).data, Data([1, 0xFD, 4, 0]))
-        XCTAssertEqual(HIDReport.escape.data, Data([0, 0, 0x29, 0, 0, 0, 0, 0]))
-        XCTAssertEqual(HIDReport.home.data, Data([0x23, 0x02]))
-        XCTAssertEqual(HIDReport.playPause.data, Data([0xCD, 0]))
         XCTAssertEqual(HIDReport.consumerNeutral.data, Data([0, 0]))
         XCTAssertEqual(HIDReport.bootMouseReport(buttons: 1, x: -3, y: 4).data, Data([1, 0xFD, 4]))
     }
@@ -47,8 +44,21 @@ final class HIDContractTests: XCTestCase {
         XCTAssertEqual(HIDReport.bootMouseReport(buttons: 0, x: 2, y: -3).data, Data([0, 2, 0xFD]))
     }
 
-    func testHomeAndPlayPauseUseIndependentConsumerUsages() {
-        XCTAssertNotEqual(HIDReport.home.data, HIDReport.playPause.data)
-        XCTAssertEqual(HIDReport.consumerNeutral.data, Data([0, 0]))
+    /// The codes Apple's Accessory Design Guidelines (R32, tables 14-1 to 14-3) list for keyboards.
+    func testEveryKeySendsAppleDocumentedCode() {
+        let codes: [RemoteKey: Data] = [
+            .back: Data([0, 0, 0x29, 0, 0, 0, 0, 0]),
+            .home: Data([0x40, 0]),
+            .playPause: Data([0xCD, 0]),
+            .volumeDown: Data([0xEA, 0]),
+            .volumeUp: Data([0xE9, 0]),
+            .screenOff: Data([0x30, 0]),
+            .showKeyboard: Data([0xAE, 0x01]),
+        ]
+        for key in RemoteKey.allCases {
+            XCTAssertEqual(key.press.data, codes[key], key.rawValue)
+            XCTAssertTrue(key.press.neutral.allSatisfy { $0 == 0 }, key.rawValue)
+            XCTAssertEqual(key.press.neutral.count, key.press.data.count, key.rawValue)
+        }
     }
 }
