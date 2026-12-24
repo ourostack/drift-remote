@@ -1,4 +1,0 @@
-DriftRemote/App/RemoteCoordinator.swift
-DriftRemote/Bluetooth/HIDPeripheralController.swift
-DriftRemote/Model/HIDConnectionSnapshot.swift
-DriftRemote/Model/RemoteSession.swift

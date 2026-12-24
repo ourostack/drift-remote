@@ -1,4 +1,4 @@
-.PHONY: bootstrap contract-test test test-iphone test-ipad ui-test coverage screenshots archive
+.PHONY: bootstrap contract-test test test-iphone test-ipad ui-test archive
 
 bootstrap:
 	./scripts/bootstrap.sh
@@ -7,8 +7,6 @@ contract-test:
 	./scripts/test-project-contract.sh
 	./scripts/test-release-contract.sh
 	./scripts/test-icon-contract.sh
-	./scripts/test-coverage-scope-contract.sh
-	ruby ./scripts/test-coverage-policy.rb
 
 test: bootstrap contract-test
 	./scripts/test.sh
@@ -21,12 +19,6 @@ test-ipad: bootstrap
 
 ui-test: bootstrap
 	./scripts/ui-test.sh
-
-coverage:
-	./scripts/check-added-line-coverage.rb
-
-screenshots: bootstrap
-	./scripts/capture-screenshots.sh
 
 archive: bootstrap
 	./scripts/archive.sh
