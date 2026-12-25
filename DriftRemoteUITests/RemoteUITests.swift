@@ -40,6 +40,15 @@ final class RemoteUITests: XCTestCase {
         XCTAssertTrue(element(app, "help.content").waitForExistence(timeout: 5))
     }
 
+    func testTappingTheNameStartsTheConnectionFromHere() {
+        for screen in ["found", "foundAgain"] {
+            let app = launch(screen)
+            XCTAssertTrue(app.staticTexts["Tap your iPad"].waitForExistence(timeout: 5), screen)
+            app.buttons["nearby.device"].firstMatch.tap()
+            XCTAssertTrue(app.staticTexts["Keep both awake."].waitForExistence(timeout: 5), screen)
+        }
+    }
+
     // MARK: The remote
 
     func testEveryButtonIsThereAndBigEnoughForAThumbInTheDark() {

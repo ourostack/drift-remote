@@ -17,6 +17,8 @@ protocol HIDPeripheralControlling: HIDPeripheralEventSource {
     var delegate: HIDPeripheralControllerDelegate? { get set }
     var latestSnapshot: HIDConnectionSnapshotV1 { get }
     var diagnosticJournal: [HIDDiagnosticEntry] { get }
+    /// The device whose input this is, by CoreBluetooth's own identifier for this app.
+    var activeCentral: UUID? { get }
     func start()
     func stop()
     func sendMotion(x: Int8, y: Int8) -> Bool
@@ -35,6 +37,7 @@ protocol HIDPeripheralControlling: HIDPeripheralEventSource {
 
 extension HIDPeripheralControlling {
     var diagnosticJournal: [HIDDiagnosticEntry] { [] }
+    var activeCentral: UUID? { nil }
 }
 
 @MainActor
@@ -277,6 +280,7 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
     private var subscriptionCounter: UInt64 = 0
     private var nextMouseSequence: UInt64 = 0
     private var activeCentralID: UUID?
+    var activeCentral: UUID? { activeCentralID }
     private var pendingTakeover: PendingTakeover?
     private var baselinePendingRoles: Set<CharacteristicRole> = []
 

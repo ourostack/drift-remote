@@ -11,7 +11,6 @@ struct SetupPage: View {
 
     var body: some View {
         let session = coordinator.session
-        let target = coordinator.selectedTarget
         GeometryReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
@@ -20,14 +19,14 @@ struct SetupPage: View {
                             .padding(.vertical, 14)
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(session.title(for: target))
+                        Text(coordinator.setupTitle)
                             .font(.driftRounded(.largeTitle, weight: .bold))
                             .foregroundStyle(DriftStyle.words)
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("setup.title")
                         HStack(spacing: 10) {
-                            if session.kind == .readyToPair { ProgressView().tint(DriftStyle.moonlight).accessibilityHidden(true) }
-                            Text(session.detail(for: target))
+                            if session.kind == .readyToPair, !coordinator.offersDevices { ProgressView().tint(DriftStyle.moonlight).accessibilityHidden(true) }
+                            Text(coordinator.setupDetail)
                                 .font(.driftRounded(.title3))
                                 .foregroundStyle(DriftStyle.quietWords)
                         }
@@ -67,11 +66,13 @@ struct SetupPage: View {
 struct ConnectSteps: View {
     @ObservedObject var coordinator: RemoteCoordinator
 
+    private var name: String { coordinator.selectedTarget.label }
+    private let assistiveTouch = "On the iPhone, open Settings, Accessibility, Touch, and turn on AssistiveTouch."
+
     private var steps: [String] {
-        let name = coordinator.selectedTarget.label
-        return ["Wake and unlock the \(name). It may connect by itself."]
-            + (coordinator.selectedTarget == .iphone ? ["On it, open Settings, Accessibility, Touch, and turn on AssistiveTouch."] : [])
-            + ["On the \(name), open Settings, Bluetooth, and tap Drift Remote."]
+        ["Wake and unlock the \(name). If its name shows up here, tap it."]
+            + (coordinator.selectedTarget == .iphone ? [assistiveTouch] : [])
+            + ["No name? On the \(name), open Settings, Bluetooth, and tap Drift Remote."]
     }
 
     var body: some View {
@@ -79,23 +80,59 @@ struct ConnectSteps: View {
             OuroSegmentedControl("What are you controlling?", selection: $coordinator.selectedTarget, fullWidth: true,
                                  items: TargetKind.allCases.map { OuroSegment($0.label, value: $0) })
                 .accessibilityIdentifier("setup.target")
-            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                HStack(alignment: .firstTextBaseline, spacing: 14) {
-                    Text("\(index + 1)")
-                        .font(.driftRounded(.title2, weight: .bold))
-                        .foregroundStyle(DriftStyle.moonlight)
-                        .frame(minWidth: 22, alignment: .leading)
-                    Text(step)
-                        .font(.driftRounded(.title3, weight: .medium))
-                        .foregroundStyle(DriftStyle.words)
+            if coordinator.offersDevices {
+                NearbyDevices(coordinator: coordinator, most: 4)
+                if case .noAnswer = coordinator.shownAttempt {
+                    quiet("On the \(name), open Settings, Bluetooth, and leave it open. Then tap its name here again.")
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityElement(children: .combine)
+                if coordinator.selectedTarget == .iphone { quiet(assistiveTouch) }
+                quiet("Not yours? On your \(name), open Settings, Bluetooth, and tap Drift Remote.")
+            } else {
+                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                    HStack(alignment: .firstTextBaseline, spacing: 14) {
+                        Text("\(index + 1)")
+                            .font(.driftRounded(.title2, weight: .bold))
+                            .foregroundStyle(DriftStyle.moonlight)
+                            .frame(minWidth: 22, alignment: .leading)
+                        Text(step)
+                            .font(.driftRounded(.title3, weight: .medium))
+                            .foregroundStyle(DriftStyle.words)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
+                }
+                quiet("Not in that list either? That can happen when both use the same Apple Account. Keep both awake: it may still connect by itself in a few minutes. Turning the \(name)’s Bluetooth off and on may help.")
             }
-            Text("Not in the list? Keep Drift open here, and turn the \(coordinator.selectedTarget.label)’s Bluetooth off and on.")
-                .font(.driftRounded(.body))
-                .foregroundStyle(DriftStyle.quietWords)
-                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func quiet(_ words: String) -> some View {
+        Text(words)
+            .font(.driftRounded(.body))
+            .foregroundStyle(DriftStyle.quietWords)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The devices Drift can start a connection to, by name.
+struct NearbyDevices: View {
+    @ObservedObject var coordinator: RemoteCoordinator
+    let most: Int
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ForEach(coordinator.nearby.prefix(most)) { device in
+                OuroButton(
+                    device.name,
+                    systemImage: device.name.localizedCaseInsensitiveContains("iPhone") ? "iphone" : "ipad",
+                    size: .lg,
+                    fullWidth: true,
+                    loading: coordinator.attempt == .trying(device.id),
+                    loadingLabel: "Connecting to \(device.name)"
+                ) { coordinator.connect(to: device) }
+                    .accessibilityHint("Connects to it")
+                    .accessibilityIdentifier("nearby.device")
+            }
         }
     }
 }

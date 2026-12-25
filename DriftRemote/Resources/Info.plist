@@ -25,7 +25,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Drift uses Bluetooth to appear as a remote to another device you choose. It does not scan for or collect data from nearby devices.</string>
+	<string>Drift uses Bluetooth to find your iPad or iPhone and be its remote. What it finds stays on this device.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

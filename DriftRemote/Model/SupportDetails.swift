@@ -35,6 +35,7 @@ struct SupportDetails: Equatable, Codable, Sendable {
     let controllerOS: NumericOSVersion
     let snapshot: HIDConnectionSnapshotV1
     let typeUsed: Bool
+    let link: HostLinkRecord
     let history: [HIDDiagnosticEntry]
 
     init(
@@ -44,15 +45,17 @@ struct SupportDetails: Equatable, Codable, Sendable {
         controllerOS: NumericOSVersion,
         snapshot: HIDConnectionSnapshotV1,
         typeUsed: Bool,
+        link: HostLinkRecord = HostLinkRecord(),
         history: [HIDDiagnosticEntry]
     ) {
-        schemaVersion = 2
+        schemaVersion = 3
         self.appVersion = String(appVersion.prefix(32))
         self.buildNumber = String(buildNumber.prefix(32))
         self.controllerClass = controllerClass
         self.controllerOS = controllerOS
         self.snapshot = snapshot
         self.typeUsed = typeUsed
+        self.link = link
         self.history = Array(history.sorted { $0.sequence < $1.sequence }.suffix(32))
     }
 

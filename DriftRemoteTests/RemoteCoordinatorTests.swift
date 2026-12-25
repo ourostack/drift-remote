@@ -194,6 +194,43 @@ final class RemoteCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.session.kind, .readyToPair)
     }
 
+    func testTheDeviceThatAcceptedDriftIsSavedAndReachedForNextTime() {
+        let device = UUID(), sam = NearbyDevice(id: UUID(), name: "Sam’s iPad"), phone = NearbyDevice(id: UUID(), name: "Alex’s iPhone")
+        let backend = MemoryPreferenceBackend(storage: ["drift.onboardingCompleted": true])
+        let fake = FakePeripheralController(), link = FakeHostLink()
+        let coordinator = RemoteCoordinator(preferences: DriftPreferences(backend: backend), fixtureName: nil,
+                                            peripheralFactory: { fake }, hostLink: link, haptic: { _ in })
+        coordinator.scenePhaseChanged(.active)
+        fake.emit(.testSnapshot())
+        XCTAssertEqual(link.updates.last, .init(present: true, ready: true, central: nil))
+        coordinator.scenePhaseChanged(.inactive)
+        XCTAssertEqual(link.updates.last?.present, true, "a pairing alert must not end the pairing")
+        coordinator.scenePhaseChanged(.background)
+        XCTAssertEqual(link.updates.last?.present, false)
+        coordinator.scenePhaseChanged(.active)
+        fake.emit(.testSnapshot())
+
+        link.nearby = [phone, sam]
+        link.onChange?()
+        XCTAssertEqual(coordinator.nearby, [sam], "a phone is no iPad to tap")
+        XCTAssertEqual(coordinator.setupTitle, "Tap your iPad")
+        coordinator.connect(to: sam)
+        XCTAssertEqual(link.chosen, [sam.id])
+
+        fake.activeCentral = device
+        fake.emitConnected(capabilities: RemoteCapability.allCases)
+        XCTAssertEqual(link.updates.last?.central, device)
+        XCTAssertFalse(coordinator.offersDevices)
+        link.remembered = device
+        link.onChange?()
+        XCTAssertEqual(DriftPreferences(backend: backend).lastDevice, device)
+
+        let next = FakeHostLink()
+        _ = RemoteCoordinator(preferences: DriftPreferences(backend: backend), fixtureName: nil,
+                              peripheralFactory: { FakePeripheralController() }, hostLink: next, haptic: { _ in })
+        XCTAssertEqual(next.remembered, device)
+    }
+
     func testFixtureDragIsDeterministicAndCancellationResetsMotion() {
         var haptics: [RemoteHapticEvent] = []
         let coordinator = RemoteCoordinator(
@@ -439,7 +476,22 @@ final class RemoteCoordinatorTests: XCTestCase {
 }
 
 @MainActor
+private final class FakeHostLink: HostLinking {
+    struct Update: Equatable { let present: Bool, ready: Bool, central: UUID? }
+    var onChange: (() -> Void)?
+    var nearby: [NearbyDevice] = []
+    var attempt: HostAttempt = .none
+    var record = HostLinkRecord()
+    var remembered: UUID?
+    var updates: [Update] = [], chosen: [UUID] = []
+    func update(present: Bool, ready: Bool, acceptedBy device: UUID?) { updates.append(.init(present: present, ready: ready, central: device)) }
+    func choose(_ id: UUID) { chosen.append(id) }
+    func stop() {}
+}
+
+@MainActor
 private final class FakePeripheralController: HIDPeripheralControlling {
+    var activeCentral: UUID?
     weak var delegate: HIDPeripheralControllerDelegate?
     var latestSnapshot = HIDConnectionSnapshotV1.testSnapshot(databasePhase: .absent)
     var diagnosticJournal: [HIDDiagnosticEntry] = []

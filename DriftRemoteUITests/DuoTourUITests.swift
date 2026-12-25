@@ -242,7 +242,7 @@ final class DuoTourUITests: XCTestCase {
         for _ in 0..<3 { try hinge.rotateRight() }
 
         // The first screens, and the dark one.
-        for (fixture, name, sign) in [("readyToPair", "15-connect", "setup.title"), ("night", "16-night", "night.cover")] {
+        for (fixture, name, sign) in [("readyToPair", "15-connect", "setup.title"), ("found", "18-found", "nearby.device"), ("foundAgain", "19-found-again", "nearby.device"), ("night", "16-night", "night.cover")] {
             launch(fixture)
             XCTAssertTrue(element(sign).waitForExistence(timeout: patience), name)
             try keep(name)
@@ -251,6 +251,11 @@ final class DuoTourUITests: XCTestCase {
         launch("readyToPair")
         XCTAssertTrue(element("setup.title").waitForExistence(timeout: patience))
         try keep("17-closed-connect")
+        for (fixture, name) in [("found", "20-closed-found"), ("foundAgain", "21-closed-found-again")] {
+            launch(fixture)
+            XCTAssertTrue(element("nearby.device").waitForExistence(timeout: patience), name)
+            try keep(name)
+        }
         try hinge.set(.open)
     }
 }
