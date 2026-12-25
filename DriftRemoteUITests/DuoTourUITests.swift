@@ -45,7 +45,9 @@ final class DuoTourUITests: XCTestCase {
     }
 
     /// The app's own screen, saved beside the Mac's picture of the same pose. The simulator shares the Mac's disk.
-    private func keep(_ name: String) throws {
+    /// `clockMisread`: skip the check that nothing is under the clock, where the kit finds the clock in the wrong place
+    /// (https://github.com/ourostack/ouro-ui-apple/issues/467). The Mac's picture shows where it really is.
+    private func keep(_ name: String, clockMisread: Bool = false) throws {
         try hinge.shot(name)
         let screenshot = app.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
@@ -57,7 +59,11 @@ final class DuoTourUITests: XCTestCase {
             try screenshot.pngRepresentation.write(to: shots.appendingPathComponent("app-\(name).png"))
         }
         let feel = OuroFeel(app)
-        for result in [feel.clearOfChrome(), feel.wordsAreWhole()] where !result.passed {
+        var results = clockMisread ? [] : [feel.clearOfChrome()]
+        // XCUITest's pictures of the inner screen are black (ourostack/ouro-ui-apple#178), so words can be read only on
+        // the cover. The Mac's pictures of the inner screen are looked at by eye.
+        if min(window.width, window.height) < 600 { results.append(feel.wordsAreWhole()) }
+        for result in results where !result.passed {
             XCTFail("\(name): \(result.text)")
         }
     }
@@ -219,7 +225,7 @@ final class DuoTourUITests: XCTestCase {
         element("type.done").tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: patience))
         openHelp()
-        try keep("12-open-tall-help")
+        try keep("12-open-tall-help", clockMisread: true)
         closeHelp()
 
         // Shut while turned: the cover screen sideways is still a whole remote.
