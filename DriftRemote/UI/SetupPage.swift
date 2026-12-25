@@ -69,7 +69,7 @@ struct ConnectSteps: View {
 
     private var steps: [String] {
         let name = coordinator.selectedTarget.label
-        return ["Wake and unlock the \(name)."]
+        return ["Wake and unlock the \(name). It may connect by itself."]
             + (coordinator.selectedTarget == .iphone ? ["On it, open Settings, Accessibility, Touch, and turn on AssistiveTouch."] : [])
             + ["On the \(name), open Settings, Bluetooth, and tap Drift Remote."]
     }
