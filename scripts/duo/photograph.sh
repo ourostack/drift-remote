@@ -8,7 +8,6 @@
 #   remote-tabletop.png   2007x2853  the remote, half open and standing like a small laptop
 #   remote-closed.png     1398x2034  the remote on the cover screen
 #   setup-closed.png      1398x2034  the steps on the cover screen
-#   first-book.png        2853x2007  the first connection, the book held half open
 #
 # Display 1 is the cover screen and display 3 the inner screen. A missing, blank or wrongly sized picture fails the
 # run: the App Store would refuse the wrong size and show the blank one. After spoonjoy/spoonjoy-apple's Duo tour.
@@ -101,8 +100,6 @@ xcrun simctl ui "$udid" content_size large || true
 
 pose 0
 scene remote-open-wide connected 3 2853 2007
-pose 0 "Partially Open"
-scene first-book firstConnection 3 2853 2007
 pose 1 "Partially Open"
 scene remote-tabletop connected 3 2007 2853
 pose 0 "Closed"
