@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, release-1.1.2]
 
 permissions:
   contents: read
@@ -29,5 +29,33 @@ jobs:
           ./scripts/test-project-contract.sh
           ./scripts/test-release-contract.sh
           ./scripts/test-icon-contract.sh
-      - name: Build universal app
-        run: xcodebuild build -quiet -project DriftRemote.xcodeproj -scheme 'DriftRemote iPhone' -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+      - name: Boot an iPhone
+        id: sim
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          # The software keyboard shows, as it does for a person.
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          udid="$(python3 .github/scripts/create-store-simulator.py '^iPhone \d+ Pro$' ci)"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      - name: Test every key, the typing queue, the layouts and what a person does on each screen
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          set -o pipefail
+          xcodebuild test -project DriftRemote.xcodeproj -scheme 'DriftRemote iPhone' -destination "platform=iOS Simulator,id=$UDID" \
+            -only-testing:DriftRemoteTests -only-testing:DriftRemoteUITests/RemoteUITests -parallel-testing-enabled NO \
+            -resultBundlePath "$RUNNER_TEMP/tests.xcresult" CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/tests.log" \
+            | grep -E "error:|warning: .*DriftRemote|failed|Executed|\*\* " || { tail -40 "$RUNNER_TEMP/tests.log"; exit 1; }
+      - name: Keep the results of a failed run
+        if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: tests-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/tests.xcresult
+            ${{ runner.temp }}/tests.log
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,6 +1,6 @@
 name: Release
 
-# Archives main at the version and build in project.yml, uploads the build to App Store Connect once and waits until
+# On this branch only release-1.1.2 can be released, not main. Archives it at the version and build in project.yml, uploads the build to App Store Connect once and waits until
 # Apple has processed it. Run it by hand on main after the version bump has merged (Actions, Release, Run workflow).
 # It never uploads a build number App Store Connect already has. Staging the listing and sending the version to App
 # Review use distribution/app-store/listing.json afterwards; README.md, "Releasing".
@@ -14,21 +14,41 @@ on:
 permissions:
   contents: write
   actions: read
+  checks: read
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
+  # On the very commit that goes out, on a Duo folded shut. The kit sends no iPhone build without it.
+  feel:
+    name: Ouro Feel
+    if: github.ref == 'refs/heads/release-1.1.2'
+    uses: ourostack/ouro-ui-apple/.github/workflows/feel-phones.yml@main
+    with:
+      name: Drift Remote
+      app-ref: ${{ github.sha }}
+      project: DriftRemote.xcodeproj
+      scheme: DriftRemote iPhone
+      only-testing: DriftRemoteUITests/FeelUITests
+      phones: '["iPhone Duo"]'
+      runner: xcode-27
+      prepare: |
+        command -v xcodegen >/dev/null || brew install xcodegen
+        ./scripts/bootstrap.sh
+        defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+
   upload:
     name: Archive and upload
-    if: github.ref == 'refs/heads/main'
+    needs: feel
+    if: github.ref == 'refs/heads/release-1.1.2'
     # Xcode 27.1 is the first with the iPhone Duo's hinge APIs: an older one builds the app without its Duo layouts.
     runs-on: xcode-27
     timeout-minutes: 110
     env:
       LC_ALL: en_US.UTF-8
-      KIT_WHY: "Ari asked for Drift Remote on iPhone Duo (2026-12-22) and for App Store versions to go public when approved (2026-12-19): this uploads the build for that release."
+      KIT_WHY: "Slugger, for Ari, approved App Store version 1.1.2 on 2026-12-25: it stops a crash in the background that 1.1.1 can have. This uploads the build for that release."
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
       - name: Only a green commit is released
@@ -53,7 +73,7 @@ jobs:
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           repository: ourostack/apple-distribution-kit
-          ref: a6605e2fecbf595258fc98a10c095625044da39d
+          ref: 8d6da2fb3b464759d5bcacf2b5ff2d883ebcaa29
           path: .ci/apple-distribution-kit
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -84,6 +104,7 @@ jobs:
         id: release
         env:
           DRIFT_ARTIFACT_DIR: ${{ runner.temp }}/ci-release
+          GH_TOKEN: ${{ github.token }}
         run: ./scripts/ci-release.sh
       - name: Tag the released commit
         if: steps.release.outcome == 'success'

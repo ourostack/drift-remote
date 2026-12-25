@@ -12,8 +12,8 @@ jq -e '.channels[0].testflight.groups == [{"name":"Drift Remote Internal","type"
 jq -e '.channels[0].testflight.build.autoNotifyEnabled == true and .channels[0].testflight.build.notifyTesters == false' "$manifest" >/dev/null
 jq -e '.channels[0].store.screenshots == []' "$manifest" >/dev/null
 jq -e '.channels[0].store.exportCompliance == {"usesEncryption":false,"exempt":false}' "$manifest" >/dev/null
-jq -e '.channels[0].testflight.build.number == "6" and .channels[0].store.version == "1.1.1"' "$manifest" >/dev/null
-jq -e '.channels[0].testflight.build.whatsNew | contains("Build 6") and contains("Connection Help") and contains("foregrounded") and contains("compatibility tests")' "$manifest" >/dev/null
+jq -e '.channels[0].testflight.build.number == "10" and .channels[0].store.version == "1.1.2"' "$manifest" >/dev/null
+jq -e '.channels[0].testflight.build.whatsNew | contains("Build 10") and contains("background")' "$manifest" >/dev/null
 jq -e '.channels[0].testflight.betaApp.description | contains("foreground-controlled") and contains("does not identify the target") and contains("no receiver app or Wi-Fi")' "$manifest" >/dev/null
 jq -e '
   .releasePolicy.stage == "developer-only-internal-delivered" and
@@ -52,7 +52,7 @@ jq -e '
   .releasePolicy.appStore.releaseType == "AFTER_APPROVAL" and
   .releasePolicy.appStore.released[0] == {"version":"1.0","build":"4","buildId":"2b4d1000-f903-4d41-8ce5-5214a7f449d3","source":"3c33b77"}
 ' "$manifest" >/dev/null
-jq -e '.version.versionString == "1.1.1" and (.localizations["en-US"].whatsNew | contains("Connection Help"))' "$repo_root/distribution/app-store/listing.json" >/dev/null
+jq -e '.version.versionString == "1.1.2" and (.localizations["en-US"].whatsNew | contains("background"))' "$repo_root/distribution/app-store/listing.json" >/dev/null
 if rg -n 'Command-H' "$repo_root/DriftRemote" "$repo_root/README.md" "$repo_root/docs" "$repo_root/distribution"; then
   print -u2 "Legacy Command-H Home claim found"
   exit 1
