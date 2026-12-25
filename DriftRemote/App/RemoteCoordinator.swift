@@ -134,7 +134,6 @@ final class RemoteCoordinator: ObservableObject {
                 : preferences.hadConnectedBefore ? .looking : .preparing)
             hostLink?.remembered = preferences.lastDevice
             hostLink?.onChange = { [weak self] in self?.hostLinkChanged() }
-            if preferences.onboardingCompleted { beginBluetooth() }
         }
     }
 
@@ -524,6 +523,8 @@ final class RemoteCoordinator: ObservableObject {
         stopTyping()
     }
 
+    /// Only once Drift is on screen. iOS can still start Drift by itself for what an older build saved, and touching
+    /// Bluetooth then is what crashed build 8, over and over.
     private func beginBluetooth() {
         guard peripheral == nil else { return }
         let controller = peripheralFactory()

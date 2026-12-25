@@ -22,6 +22,8 @@ While it waits, and only while it's on screen, Drift also looks for nearby devic
 
 Drift accepts input only while it's on screen. Leaving it stops everything held, drops anything still to be typed and lets go of every key; if iOS refuses a release at that moment, it goes at the next chance. Coming back starts a new connection epoch and sends every key up before taking input. The Bluetooth background mode is for that housekeeping, not for control while Drift is away.
 
+Drift asks iOS for Bluetooth only once it's on screen, and never asks iOS to save its Bluetooth state. Builds up to 8 did ask. iOS then started Drift in the background to hand the services back, and CoreBluetooth crashed it before any of Drift's code ran: it refuses a descriptor with a 16-byte identifier, like Drift's report references, when the saved copy has no data in it. What that costs: if iOS closes Drift while it's away, the other device can reconnect only after someone opens Drift again.
+
 Typed keys wait in order. Each goes only when the last has gone down and come up. A key is never sent to a different connection from the one it was typed for, and nothing typed is stored or logged.
 
 ## iPhone Duo

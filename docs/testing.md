@@ -32,6 +32,7 @@ Connect, Home, Type and Play/Pause must each be tried once before 1.2 goes to th
 | 10 | Lock the phone, unlock it, press Play/Pause | Failed on build 2. The repair since is untried. |
 | 11 | Reconnects the next morning | Untried |
 | 12 | Type into an iPad set to a French or German keyboard | Untried |
+| 13 | Connect with build 8 or 1.1.1, update to build 9 or later without deleting Drift, then leave it closed for an hour near the iPad: any crash? Open it: does it connect? | Untried. Build 8 crashed each time iOS started it in the background. |
 
 For an iPhone on the other end, turn on Settings, Accessibility, Touch, AssistiveTouch there first.
 
