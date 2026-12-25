@@ -106,7 +106,7 @@ jobs:
   done:
     name: Every stage
     needs: [plan, phones-first, phones-rest, duo, scenes]
-    # Not always(): a run a newer push replaced would end red instead of cancelled.
+    # Not always(): in a run a newer push replaced, this job would go red for nothing.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
