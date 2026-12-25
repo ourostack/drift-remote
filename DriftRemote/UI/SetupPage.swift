@@ -82,7 +82,7 @@ struct ConnectSteps: View {
                 .accessibilityIdentifier("setup.target")
             if coordinator.offersDevices {
                 NearbyDevices(coordinator: coordinator, most: 4)
-                if case .noAnswer = coordinator.attempt {
+                if case .noAnswer = coordinator.shownAttempt {
                     quiet("On the \(name), open Settings, Bluetooth, and leave it open. Then tap its name here again.")
                 }
                 if coordinator.selectedTarget == .iphone { quiet(assistiveTouch) }

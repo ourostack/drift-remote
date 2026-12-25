@@ -148,9 +148,9 @@ final class HostLink: HostLinking {
             central?.stopScanning()
             rescanTask?.cancel()
             retryTask?.cancel()
-            // A link that's up stays: the iPad may be using it.
-            if !present || device != nil { dropUnopenedTarget() }
         }
+        // A link that's up stays: the iPad may be using it.
+        if !present, device == nil { dropUnopenedTarget() }
         if !present, !nearby.isEmpty || attempt != .none {
             nearby = []
             endAttempt()
@@ -199,8 +199,12 @@ final class HostLink: HostLinking {
         guard searching, powered else { return }
         keepScanning()
         // Whatever is being tried, or already linked, comes before the device from last time.
-        guard attempt == .none, !linkOpen, let remembered else { return }
-        reach(for: remembered)
+        guard attempt == .none else { return }
+        if linkOpen, let target {
+            waitForAnswer(from: target)
+        } else if let remembered {
+            reach(for: remembered)
+        }
     }
 
     /// iOS reports each device once per scan, and a sleeping iPad may have had no name yet, so it asks again.
@@ -269,7 +273,12 @@ final class HostLink: HostLinking {
         }
         linkOpen = true
         count(\.linksOpened)
-        if attempt.device != id { waitForAnswer(from: id) }
+        if let accepted {
+            // iOS told the keyboard side first. This is the link in use.
+            acceptedOverLink(to: id, as: accepted)
+        } else if attempt.device != id {
+            waitForAnswer(from: id)
+        }
     }
 
     private func ended(_ id: UUID) {
@@ -290,24 +299,31 @@ final class HostLink: HostLinking {
 
     /// The other device is using Drift. Remembers which, so the next time needs no tap.
     private func settle(on device: UUID) {
-        if let target, linkOpen, target != device, central?.knows(device) != true {
-            // Apple doesn't say a device has one identifier in both roles. Where it doesn't, this is most likely the
-            // device Drift linked to, and closing that link could end a connection that works.
-            record.acceptedUnderAnotherIdentifier = true
-            remembered = target
+        remembered = device
+        if let target, target == device || central?.knows(device) != true {
+            // Closing or cancelling this link could end the connection that was just accepted. If it isn't up yet,
+            // iOS may be about to say so.
+            if linkOpen { acceptedOverLink(to: target, as: device) }
         } else {
-            if target == device, linkOpen {
-                record.acceptedOnOurLink = true
-            } else {
-                record.acceptedByItself = true
-                letGoOfTarget()
-            }
-            remembered = device
+            record.acceptedByItself = true
+            letGoOfTarget()
         }
         retries = 0
         nearby = []
         endAttempt()
         onChange?()
+    }
+
+    /// Apple doesn't say a device has one identifier in both roles. Where the two differ and iOS can't connect to the
+    /// accepting one, it's most likely the device Drift linked to, and that identifier is the one to reach for.
+    private func acceptedOverLink(to id: UUID, as device: UUID) {
+        if id == device {
+            record.acceptedOnOurLink = true
+        } else {
+            record.acceptedUnderAnotherIdentifier = true
+            remembered = id
+            onChange?()
+        }
     }
 
     private func dropUnopenedTarget() { if !linkOpen { letGoOfTarget() } }
@@ -338,6 +354,7 @@ final class HostLink: HostLinking {
     private func giveUpWaiting(for id: UUID) {
         guard attempt == .trying(id) else { return }
         attempt = .noAnswer(id)
+        retryTask?.cancel()
         onChange?()
     }
 
@@ -369,7 +386,11 @@ final class SystemCentral: NSObject, CentralLinking, @preconcurrency CBCentralMa
     }
 
     /// Unfiltered, because an iPad with no app of ours advertises no service to look for.
-    func scan() { manager?.scanForPeripherals(withServices: nil) }
+    func scan() {
+        // Starting afresh is what makes iOS report a device again.
+        manager?.stopScan()
+        manager?.scanForPeripherals(withServices: nil)
+    }
 
     func stopScanning() {
         guard manager?.state == .poweredOn else { return }

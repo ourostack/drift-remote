@@ -33,9 +33,17 @@ In Help, "Send details to support" has a `link` part:
 | `devicesSeen` above 0, `devicesNamed` 0 | iOS gave no names, so there was nothing to tap |
 | `taps` above 0, `linksOpened` 0 | The iPad never let the phone connect |
 | `linksOpened` above 0, nothing accepted | The link opened, but iPadOS didn't start the keyboard on it |
-| `acceptedOnOurLink` | Starting from the phone works |
-| `acceptedByItself` | The iPad connected its own way |
-| `acceptedUnderAnotherIdentifier` | Probably the first case; iOS calls the same device two things |
+| `acceptedOnOurLink` | Drift had asked for a link, it was up, and the iPad started using Drift |
+| `acceptedUnderAnotherIdentifier` | Probably the same; iOS calls the one device two things |
+| `acceptedByItself` | The iPad connected while Drift was asking for no link to it |
+| None of the three, but it connected | The iPad connected while Drift's own request was still waiting |
+
+None of these proves that the tap was the cause, because the iPad could have connected at that moment anyway. To find out:
+
+1. On the iPad, choose Forget This Device beside Drift Remote if it's listed.
+2. Open Drift and leave it alone for a minute. It shouldn't connect.
+3. Tap the iPad's name in Drift, and time how long it takes to say Connected.
+4. Do it all once more.
 
 ## To undo it
 

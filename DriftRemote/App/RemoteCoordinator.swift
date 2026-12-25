@@ -471,9 +471,12 @@ final class RemoteCoordinator: ObservableObject {
         !nearby.isEmpty && [.readyToPair, .looking, .lookingLonger].contains(session.kind)
     }
 
+    /// What came of the last tap, while the device tapped is one of those on screen.
+    var shownAttempt: HostAttempt { nearby.contains { $0.id == attempt.device } ? attempt : .none }
+
     var setupTitle: String {
         guard offersDevices else { return session.title(for: selectedTarget) }
-        return switch attempt {
+        return switch shownAttempt {
         case .none: "Tap your \(selectedTarget.label)"
         case .trying: "Connecting"
         case .noAnswer: "No answer yet"
@@ -482,7 +485,7 @@ final class RemoteCoordinator: ObservableObject {
 
     var setupDetail: String {
         guard offersDevices else { return session.detail(for: selectedTarget) }
-        return switch attempt {
+        return switch shownAttempt {
         case .none: "Wake and unlock it first."
         case .trying: "Keep both awake."
         case .noAnswer: "Tap it to try again."

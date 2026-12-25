@@ -189,6 +189,48 @@ final class HostLinkTests: XCTestCase {
         link.update(present: false, ready: true, acceptedBy: nil)
     }
 
+    func testAnIPadThatAcceptsBeforeTheLinkIsReportedKeepsIt() {
+        let (link, central) = searching(remembered: ipad)
+        link.update(present: true, ready: true, acceptedBy: ipad)
+        XCTAssertEqual(central.closed, [], "cancelling would end the connection just accepted")
+        XCTAssertFalse(link.record.acceptedByItself)
+        central.onOpened?(ipad)
+        XCTAssertEqual(central.closed, [])
+        XCTAssertTrue(link.record.acceptedOnOurLink)
+    }
+
+    func testAnUnusedLinkIsStillClosedAfterLeavingAndComingBack() async throws {
+        let (link, central) = searching(remembered: ipad, patience: .milliseconds(150), retry: .seconds(60))
+        central.onOpened?(ipad)
+        link.update(present: false, ready: true, acceptedBy: nil)
+        XCTAssertEqual(central.closed, [], "a link that's up stays while Drift is away")
+        link.update(present: true, ready: true, acceptedBy: nil)
+        try await Task.sleep(for: .milliseconds(600))
+        XCTAssertEqual(central.closed, [ipad])
+    }
+
+    func testNoRetryFollowsNoAnswer() async throws {
+        let (link, central) = searching(patience: .milliseconds(50), retry: .milliseconds(200))
+        link.choose(ipad)
+        central.onOpened?(ipad)
+        central.onEnded?(ipad)
+        try await Task.sleep(for: .milliseconds(600))
+        XCTAssertEqual(link.attempt, .noAnswer(ipad))
+        XCTAssertEqual(central.opened, [ipad])
+    }
+
+    func testALateEndingAfterReopeningIsRecoveredFrom() async throws {
+        let (link, central) = searching()
+        link.choose(ipad)
+        link.choose(ipad)
+        central.onEnded?(ipad)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(central.opened, [ipad, ipad, ipad])
+        central.onOpened?(ipad)
+        link.update(present: true, ready: true, acceptedBy: ipad)
+        XCTAssertTrue(link.record.acceptedOnOurLink)
+    }
+
     func testADeviceIOSNoLongerKnowsSaysSoAtOnce() {
         let (link, central) = searching()
         central.known = false
