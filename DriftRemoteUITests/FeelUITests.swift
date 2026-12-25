@@ -30,6 +30,7 @@ final class FeelUITests: XCTestCase {
         guard sign(app).waitForExistence(timeout: 60) else {
             return XCTFail("\(screen) never came up, so it was not checked", file: file, line: line)
         }
+        if screen == "typing" { app.putKeyboardTipAway() }
         for (turned, at) in [(UIDeviceOrientation.portrait, "upright"), (.landscapeLeft, "on its side")] {
             XCUIDevice.shared.orientation = turned
             RunLoop.current.run(until: Date().addingTimeInterval(2.5))

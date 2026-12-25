@@ -110,6 +110,7 @@ final class DuoTourUITests: XCTestCase {
     /// The keyboard is up, and the line, Done and the trackpad are all clear of it.
     private func assertTyping(_ pose: String, trackpad: Bool = true) {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: patience), "\(pose): the keyboard should be up")
+        app.putKeyboardTipAway()
         waitUntil("\(pose): the line should sit above the keyboard") {
             let line = self.element("type.line").frame
             return !line.isEmpty && line.maxY <= self.app.keyboards.firstMatch.frame.minY + 1
@@ -211,6 +212,9 @@ final class DuoTourUITests: XCTestCase {
         try keep("10-open-tall")
         element("remote.control.type").tap()
         assertTyping("open tall, typing")
+        app.typeText("moon")
+        XCTAssertEqual(element("type.line").value as? String, "moon")
+        assertTyping("open tall, typed")
         try keep("11-open-tall-typing")
         element("type.done").tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: patience))

@@ -27,7 +27,7 @@ final class StoreScenesUITests: XCTestCase {
         Scene(name: "first", fixture: "firstConnection") { $0.descendants(matching: .any)["remote.trackpad"].firstMatch },
         Scene(name: "setup", fixture: "readyToPair") { $0.staticTexts["setup.title"] },
         // With the keyboard up. No listing uses it until someone has typed on a real iPad with it.
-        Scene(name: "type", fixture: "typing") { $0.keyboards.firstMatch },
+        Scene(name: "type", fixture: "typing", ready: { $0.keyboards.firstMatch }, prepare: { $0.putKeyboardTipAway() }),
         Scene(name: "private", fixture: "help", ready: { $0.descendants(matching: .any)["help.content"].firstMatch }, prepare: { app in
             // Down to what Drift keeps, which is nothing.
             for _ in 0..<4 { app.swipeUp() }
