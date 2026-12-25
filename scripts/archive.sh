@@ -46,13 +46,19 @@ redact_xcodebuild_output() {
 rm -rf "$archive_path" "$export_path"
 mkdir -p "$(dirname "$archive_path")" "$export_path"
 
-xcodebuild "${auth_args[@]}" \
+# The archive is not signed. Signing it here makes Xcode create a development certificate on an empty runner, and
+# revoking that one emails the account holder. The export below signs the app with Apple's cloud-managed distribution
+# certificate, so nothing is created. An unsigned archive carries no entitlements, so Drift must have none.
+entitlements="$(plutil -convert json -o - "$repo_root/DriftRemote/Resources/DriftRemote.entitlements")"
+[[ "$entitlements" == "{}" ]] || { print -u2 "Drift has entitlements now, and an unsigned archive drops them. Sign the archive with a kept certificate."; exit 1; }
+
+xcodebuild \
   -project "$repo_root/DriftRemote.xcodeproj" \
   -scheme "DriftRemote iPhone" \
   -configuration Release \
   -destination "generic/platform=iOS" \
   -archivePath "$archive_path" \
-  archive -allowProvisioningUpdates \
+  archive CODE_SIGNING_ALLOWED=NO \
   DEVELOPMENT_TEAM=743GT2AJ24 CURRENT_PROJECT_VERSION="$build_number" \
   SDK_STAT_CACHE_ENABLE=NO 2>&1 | redact_xcodebuild_output
 
@@ -74,3 +80,20 @@ xcodebuild "${auth_args[@]}" \
 ipas=("$export_path"/*.ipa(N))
 (( ${#ipas[@]} == 1 )) || { print -u2 "Expected exactly one IPA"; exit 1; }
 mv -f "$ipas[1]" "$export_path/DriftRemote.ipa"
+
+# What goes to Apple is signed for the App Store, whole, and as Drift.
+signed="$(mktemp -d)"
+trap 'rm -rf "$signed"' EXIT
+unzip -q "$export_path/DriftRemote.ipa" -d "$signed"
+app=("$signed"/Payload/*.app(N))
+(( ${#app[@]} == 1 )) || { print -u2 "Expected exactly one app in the IPA"; exit 1; }
+codesign --verify --deep --strict "$app[1]"
+signature="$(codesign -dvv "$app[1]" 2>&1)"
+print -r -- "$signature" | grep -E '^(Authority|Identifier|TeamIdentifier)='
+[[ "$signature" == *"Authority=Apple Distribution: "* && "$signature" == *"TeamIdentifier=743GT2AJ24"* ]] \
+  || { print -u2 "The IPA is not signed with the team's Apple Distribution certificate"; exit 1; }
+granted="$(codesign -d --entitlements - --xml "$app[1]" 2>/dev/null)"
+[[ "$(plutil -extract application-identifier raw -o - - <<< "$granted")" == "743GT2AJ24.app.driftremote" ]] \
+  || { print -u2 "The IPA's application identifier is wrong"; exit 1; }
+[[ "$(plutil -extract get-task-allow raw -o - - <<< "$granted" 2>/dev/null || true)" != "true" ]] \
+  || { print -u2 "The IPA is signed for debugging"; exit 1; }

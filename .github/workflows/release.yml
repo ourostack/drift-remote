@@ -5,9 +5,10 @@ name: Release
 # It never uploads a build number App Store Connect already has. Staging the listing and sending the version to App
 # Review use distribution/app-store/listing.json afterwards; README.md, "Releasing".
 #
-# Signing: this repository has only the App Store Connect key, so Xcode signs automatically with it. That makes one
-# "Created via API" development certificate per run on an empty runner, which the last steps revoke; the two
-# snapshots mean a certificate that was there before the run is never touched.
+# Signing: this repository has only the App Store Connect key. scripts/archive.sh leaves the archive unsigned and the
+# export signs it with Apple's cloud-managed distribution certificate, so a run creates no certificate. The two
+# snapshots are a safety net: the revoke step says "Nothing to revoke", and could only touch one this run made.
+# The Signing check workflow proves that on a pull request that changes any of it.
 on:
   workflow_dispatch:
 
@@ -115,7 +116,7 @@ jobs:
           build="$(jq -r .buildNumber "$RUNNER_TEMP/ci-release/release-summary.json")"
           # Through the API: GitHub refuses a pushed tag when the commit changes a workflow file.
           gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/testflight/$build" -f sha="$GITHUB_SHA" --silent
-      - name: Revoke the development certificate this run made
+      - name: Revoke any development certificate this run made (safety net)
         if: always() && steps.asc_credentials.outcome == 'success'
         continue-on-error: true
         run: node "$APPLE_DISTRIBUTION_KIT_BIN" signing revoke-api-certificates --why "$KIT_WHY" --best-effort --baseline "$RUNNER_TEMP/adk-signing/certificates-before.json"
