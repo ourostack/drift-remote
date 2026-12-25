@@ -160,6 +160,8 @@ struct RemoteSession: Equatable {
             connected(keyboard: false, consumer: true, mode: .report, fixtureName: name)
         case "connectedBoot":
             connected(keyboard: true, consumer: true, mode: .boot, fixtureName: name)
+        case "found", "noAnswer": RemoteSession(kind: .readyToPair, fixtureName: name)
+        case "foundAgain": RemoteSession(kind: .looking, fixtureName: name)
         default:
             SessionKind(rawValue: name).map { RemoteSession(kind: $0) }
         }

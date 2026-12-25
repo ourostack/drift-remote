@@ -13,6 +13,9 @@ final class FeelUITests: XCTestCase {
 
     func testAskingForBluetooth() { check("permissionPrimer") { $0.buttons["permission.continue"] } }
     func testConnecting() { check("readyToPair") { $0.staticTexts["setup.title"] } }
+    func testChoosingTheDevice() { check("found") { $0.buttons["nearby.device"] } }
+    func testNoAnswer() { check("noAnswer") { $0.buttons["nearby.device"] } }
+    func testChoosingItAgain() { check("foundAgain") { $0.buttons["nearby.device"] } }
     func testTheRemote() { check("connected") { $0.descendants(matching: .any)["remote.trackpad"].firstMatch } }
     func testTheFirstConnection() { check("firstConnection") { $0.descendants(matching: .any)["remote.trackpad"].firstMatch } }
     func testLookingAgain() { check("lookingLonger") { $0.buttons["pad.steps"] } }

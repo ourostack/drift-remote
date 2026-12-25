@@ -9,13 +9,16 @@ A SwiftUI app with one place where everything meets: `RemoteCoordinator`. Screen
 | `Model/NightWatch.swift` | When the phone goes dark and when it may lock. |
 | `Model/RemoteSession.swift` | What the connection is doing, and the words for it. |
 | `Bluetooth/HIDPeripheralController.swift` | The Bluetooth keyboard and mouse: what's published, who's connected, and every press followed by its release. |
+| `Bluetooth/HostLink.swift` | Starting a connection to a nearby device from here: what's offered, what's opened, and what's remembered. |
 | `UI/RemoteLayout.swift` | How the remote uses each screen's shape. |
 
 ## Bluetooth
 
 Drift offers Battery and HID services through CoreBluetooth. HID reads, writes and notifications ask for the system's own Bluetooth encryption. A button is offered only when the other device has subscribed to the report it goes on.
 
-Pairing belongs to iOS. Drift sees an anonymous token for routing and never a name, an Apple Account or what's on the other screen, and it can't tell why iOS connected.
+Pairing belongs to iOS. Drift sees an identifier made up for this app, never an Apple Account or what's on the other screen, and it can't tell why iOS connected.
+
+While it waits, and only while it's on screen, Drift also looks for nearby devices whose names iOS already knows, and opens a link to one someone taps or one that accepted Drift before. It never opens one to a device it merely found. Names stay in memory, and only the last device's identifier is saved. [connecting.md](connecting.md) says why, and what isn't proven.
 
 Drift accepts input only while it's on screen. Leaving it stops everything held, drops anything still to be typed and lets go of every key; if iOS refuses a release at that moment, it goes at the next chance. Coming back starts a new connection epoch and sends every key up before taking input. The Bluetooth background mode is for that housekeeping, not for control while Drift is away.
 

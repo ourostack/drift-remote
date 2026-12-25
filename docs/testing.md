@@ -4,7 +4,7 @@ Simulators have no Bluetooth. Everything below needs a phone running Drift and a
 
 ## Two minutes
 
-1. Open Drift on the phone and wait for Connected. Slide and tap.
+1. Open Drift on the phone. If the iPad's name shows up, tap it. Wait for Connected, then slide and tap.
 2. Tap Home. Did the iPad go Home?
 3. Open a search box, tap Type, write "Moon 2". Did the capital and the number arrive?
 4. Play something. Try Play/Pause, then Volume +.
@@ -17,7 +17,10 @@ Connect, Home, Type and Play/Pause must each be tried once before 1.2 goes to th
 
 | # | Check | What we know |
 | --- | --- | --- |
-| 1 | Connects on the same Apple Account, and on different ones | Same account: connected on build 1, August 2026. Different: untried. |
+| 1 | Same Apple Account: does the iPad's name show up in Drift, and does tapping it connect? How long does it take? | Untried. Without it, build 1 connected by itself in August 2026. In December the iPad didn't list Drift Remote and connected by itself minutes later; the build wasn't confirmed. |
+| 1a | The same, with the iPad's Settings, Bluetooth open, if 1 gets no answer | Untried |
+| 1b | Different Apple Accounts: choose Drift Remote in the iPad's Bluetooth list | Untried |
+| 1c | Close Drift and open it again: does it connect with no tap? | Untried |
 | 2 | Two-finger scroll; hold, then slide, to drag | Untried |
 | 3 | Back in a video app | Untried |
 | 4 | Home with Apple's documented code | Untried. An older code failed on build 2. |
@@ -34,4 +37,4 @@ For an iPhone on the other end, turn on Settings, Accessibility, Touch, Assistiv
 
 ## If one fails
 
-Each button is its own press and release, so the others keep working. Its code and whether it's offered are one row in `DriftRemote/Model/RemoteKey.swift`. In Help, "Send details to support" says what the connection was doing. The App Store can't go back a version, so a fix is a small update.
+Each button is its own press and release, so the others keep working. Its code and whether it's offered are one row in `DriftRemote/Model/RemoteKey.swift`. In Help, "Send details to support" says what the connection was doing. Its `link` part counts devices seen, named and offered, taps, and links opened, and says whether the iPad accepted Drift on a link Drift opened or by itself ([connecting.md](connecting.md)). The App Store can't go back a version, so a fix is a small update.

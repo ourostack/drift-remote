@@ -52,6 +52,13 @@ struct DriftPreferences {
         nonmutating set { backend.set(newValue, forKey: "drift.hadConnectedBefore") }
     }
 
+    /// The device that last accepted Drift, by the identifier CoreBluetooth made up for this app. It means nothing
+    /// anywhere else.
+    var lastDevice: UUID? {
+        get { (backend.object(forKey: "drift.lastDevice") as? String).flatMap(UUID.init) }
+        nonmutating set { backend.set(newValue?.uuidString, forKey: "drift.lastDevice") }
+    }
+
     /// The person has moved the pointer or opened something, so the trackpad no longer needs to say how.
     var gesturesLearned: Bool {
         get { backend.object(forKey: "drift.gesturesLearned") as? Bool ?? false }

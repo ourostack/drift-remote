@@ -26,7 +26,7 @@ struct HelpView: View {
     private var connect: some View {
         section("Connect") {
             ConnectSteps(coordinator: coordinator)
-            words("Connected before, and it won’t come back? On the \(target), open Settings, Bluetooth, tap the ⓘ beside Drift Remote, and Forget This Device. Then do the steps again.")
+            words("Connected before, and it won’t come back? On the \(target), open Settings, Bluetooth. If Drift Remote is there, tap the ⓘ beside it, and Forget This Device. Then connect again.")
         }
     }
 

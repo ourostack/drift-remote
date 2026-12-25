@@ -333,18 +333,19 @@ private struct PadMessage: View {
                 }
             } else {
                 VStack(spacing: 14) {
-                    if room.height > 280 { Moon(lit: false, size: 72).padding(.bottom, 6) }
-                    Text(session.title(for: coordinator.selectedTarget))
+                    if room.height > 280, !coordinator.offersDevices { Moon(lit: false, size: 72).padding(.bottom, 6) }
+                    Text(coordinator.setupTitle)
                         .font(.driftRounded(.title2, weight: .semibold))
                         .foregroundStyle(DriftStyle.words)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("pad.title")
-                    Text(session.detail(for: coordinator.selectedTarget))
+                    Text(coordinator.setupDetail)
                         .font(.driftRounded(.body))
                         .foregroundStyle(DriftStyle.quietWords)
+                    if coordinator.offersDevices { NearbyDevices(coordinator: coordinator, most: room.height > 340 ? 2 : 1).frame(maxWidth: 360) }
                     if session.kind == .looking || session.kind == .lookingLonger {
                         Button("Show the steps", action: showSteps)
-                            .buttonStyle(.ouro(session.kind == .lookingLonger ? .solid : .outline, shape: .pill))
+                            .buttonStyle(.ouro(session.kind == .lookingLonger && !coordinator.offersDevices ? .solid : .outline, shape: .pill))
                             .padding(.top, 6)
                             .accessibilityIdentifier("pad.steps")
                     }

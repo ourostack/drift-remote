@@ -51,16 +51,23 @@ final class RemoteCoordinator: ObservableObject {
     @Published private(set) var notice: RemoteNotice?
     @Published private(set) var isDark = false
     @Published private(set) var gesturesLearned: Bool
+    /// Devices to tap, the kind being controlled first, and what came of the last tap.
+    @Published private(set) var nearby: [NearbyDevice] = []
+    @Published private(set) var attempt: HostAttempt = .none
     @Published var buttonsOnLeft: Bool {
         didSet { preferences.buttonsOnLeft = buttonsOnLeft }
     }
     @Published var selectedTarget: TargetKind {
-        didSet { preferences.selectedTarget = selectedTarget }
+        didSet {
+            preferences.selectedTarget = selectedTarget
+            nearby = ordered(nearby)
+        }
     }
 
     private let preferences: DriftPreferences
     private var peripheral: (any HIDPeripheralControlling)?
     private let peripheralFactory: @MainActor () -> any HIDPeripheralControlling
+    private let hostLink: (any HostLinking)?
     private let haptic: (RemoteHapticEvent) -> Void
     private let idleTimerOwner: IdleTimerPolicyOwner
     private let now: () -> Date
@@ -85,6 +92,7 @@ final class RemoteCoordinator: ObservableObject {
         preferences: DriftPreferences = DriftPreferences(),
         fixtureName: String? = RemoteCoordinator.launchFixture,
         peripheralFactory: @escaping @MainActor () -> any HIDPeripheralControlling = { HIDPeripheralController() },
+        hostLink: (any HostLinking)? = nil,
         haptic: ((RemoteHapticEvent) -> Void)? = nil,
         idleTimerOwner: IdleTimerPolicyOwner = IdleTimerPolicyOwner(),
         now: @escaping () -> Date = { Date() },
@@ -92,6 +100,7 @@ final class RemoteCoordinator: ObservableObject {
     ) {
         self.preferences = preferences
         self.peripheralFactory = peripheralFactory
+        self.hostLink = hostLink
         self.haptic = haptic ?? Haptics.play
         self.idleTimerOwner = idleTimerOwner
         self.now = now
@@ -109,12 +118,19 @@ final class RemoteCoordinator: ObservableObject {
             gesturesLearned = fixtureName != "firstConnection"
             if fixtureName == "typing" { typing = Typing(line: "the grand budapest hotel") }
             if fixtureName == "night" { isDark = true }
+            if ["found", "foundAgain", "noAnswer"].contains(fixtureName) {
+                let device = NearbyDevice(id: UUID(), name: "Sam’s \(selectedTarget.label)")
+                nearby = [device]
+                if fixtureName == "noAnswer" { attempt = .noAnswer(device.id) }
+            }
         } else {
             fixtureMode = false
             gesturesLearned = preferences.gesturesLearned
             latestSnapshot = Self.fixtureSnapshot(for: RemoteSession(kind: .preparing))
             session = RemoteSession(kind: !preferences.onboardingCompleted ? .permissionPrimer
                 : preferences.hadConnectedBefore ? .looking : .preparing)
+            hostLink?.remembered = preferences.lastDevice
+            hostLink?.onChange = { [weak self] in self?.hostLinkChanged() }
             if preferences.onboardingCompleted { beginBluetooth() }
         }
     }
@@ -138,6 +154,7 @@ final class RemoteCoordinator: ObservableObject {
         updateNight()
         lookupTask?.cancel()
         lookupTask = nil
+        hostLink?.stop()
         peripheral?.delegate = nil
         peripheral?.stop()
         peripheral = nil
@@ -387,6 +404,7 @@ final class RemoteCoordinator: ObservableObject {
             controllerOS: .current,
             snapshot: latestSnapshot,
             typeUsed: typeUsed,
+            link: hostLink?.record ?? HostLinkRecord(),
             history: peripheral?.diagnosticJournal ?? []
         )
     }
@@ -434,6 +452,53 @@ final class RemoteCoordinator: ObservableObject {
         @unknown default:
             assertionFailure("Unhandled scene phase")
         }
+        updateHostLink()
+    }
+
+    /// Someone tapped a device: open the connection from here.
+    func connect(to device: NearbyDevice) {
+        touched()
+        haptic(.accepted(.click))
+        if fixtureMode { attempt = .trying(device.id) } else { hostLink?.choose(device.id) }
+    }
+
+    /// Nearby devices are worth showing only while Drift waits for one.
+    var offersDevices: Bool {
+        !nearby.isEmpty && [.readyToPair, .looking, .lookingLonger].contains(session.kind)
+    }
+
+    var setupTitle: String { offersDevices ? "Tap your \(selectedTarget.label)" : session.title(for: selectedTarget) }
+
+    var setupDetail: String {
+        guard offersDevices else { return session.detail(for: selectedTarget) }
+        return switch attempt {
+        case .none: "Wake and unlock it first."
+        case .trying: "Connecting. Keep both awake."
+        case .noAnswer: "No answer yet."
+        }
+    }
+
+    private func hostLinkChanged() {
+        guard let hostLink else { return }
+        nearby = ordered(hostLink.nearby)
+        if hostLink.attempt != attempt {
+            attempt = hostLink.attempt
+            if case .noAnswer = attempt { haptic(.warning) }
+            if offersDevices { AccessibilityNotification.Announcement(setupDetail).post() }
+        }
+        if preferences.lastDevice != hostLink.remembered { preferences.lastDevice = hostLink.remembered }
+    }
+
+    private func ordered(_ devices: [NearbyDevice]) -> [NearbyDevice] {
+        let matches = { (device: NearbyDevice) in device.name.localizedCaseInsensitiveContains(self.selectedTarget.label) }
+        return devices.filter(matches) + devices.filter { !matches($0) }
+    }
+
+    /// Drift reaches out only while it's on screen, its keyboard is published and nothing is using it.
+    private func updateHostLink() {
+        guard !fixtureMode else { return }
+        let ready = latestSnapshot.managerState == .poweredOn && latestSnapshot.databasePhase == .ready
+        hostLink?.update(active: applicationActive, ready: ready, acceptedBy: latestSnapshot.hasActiveCentral ? peripheral?.activeCentral : nil)
     }
 
     private func stopEverythingHeld() {
@@ -519,6 +584,7 @@ extension RemoteCoordinator: HIDPeripheralControllerDelegate {
         } else if session.kind == .looking {
             waitForAnAnswer()
         }
+        updateHostLink()
         updateNight()
     }
 

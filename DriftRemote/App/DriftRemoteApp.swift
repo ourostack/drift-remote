@@ -5,7 +5,7 @@ import UIKit
 struct DriftRemoteApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var coordinator = RemoteCoordinator()
+    @StateObject private var coordinator = RemoteCoordinator(hostLink: HostLink())
 
     var body: some Scene {
         WindowGroup {

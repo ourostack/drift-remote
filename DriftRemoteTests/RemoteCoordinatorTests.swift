@@ -194,6 +194,37 @@ final class RemoteCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.session.kind, .readyToPair)
     }
 
+    func testTheDeviceThatAcceptedDriftIsSavedAndReachedForNextTime() {
+        let device = UUID(), sam = NearbyDevice(id: UUID(), name: "Sam’s iPad"), phone = NearbyDevice(id: UUID(), name: "Alex’s iPhone")
+        let backend = MemoryPreferenceBackend(storage: ["drift.onboardingCompleted": true])
+        let fake = FakePeripheralController(), link = FakeHostLink()
+        let coordinator = RemoteCoordinator(preferences: DriftPreferences(backend: backend), fixtureName: nil,
+                                            peripheralFactory: { fake }, hostLink: link, haptic: { _ in })
+        coordinator.scenePhaseChanged(.active)
+        fake.emit(.testSnapshot())
+        XCTAssertEqual(link.updates.last, .init(active: true, ready: true, central: nil))
+
+        link.nearby = [phone, sam]
+        link.onChange?()
+        XCTAssertEqual(coordinator.nearby, [sam, phone], "the kind being controlled comes first")
+        XCTAssertEqual(coordinator.setupTitle, "Tap your iPad")
+        coordinator.connect(to: sam)
+        XCTAssertEqual(link.chosen, [sam.id])
+
+        fake.activeCentral = device
+        fake.emitConnected(capabilities: RemoteCapability.allCases)
+        XCTAssertEqual(link.updates.last?.central, device)
+        XCTAssertFalse(coordinator.offersDevices)
+        link.remembered = device
+        link.onChange?()
+        XCTAssertEqual(DriftPreferences(backend: backend).lastDevice, device)
+
+        let next = FakeHostLink()
+        _ = RemoteCoordinator(preferences: DriftPreferences(backend: backend), fixtureName: nil,
+                              peripheralFactory: { FakePeripheralController() }, hostLink: next, haptic: { _ in })
+        XCTAssertEqual(next.remembered, device)
+    }
+
     func testFixtureDragIsDeterministicAndCancellationResetsMotion() {
         var haptics: [RemoteHapticEvent] = []
         let coordinator = RemoteCoordinator(
@@ -439,7 +470,22 @@ final class RemoteCoordinatorTests: XCTestCase {
 }
 
 @MainActor
+private final class FakeHostLink: HostLinking {
+    struct Update: Equatable { let active: Bool, ready: Bool, central: UUID? }
+    var onChange: (() -> Void)?
+    var nearby: [NearbyDevice] = []
+    var attempt: HostAttempt = .none
+    var record = HostLinkRecord()
+    var remembered: UUID?
+    var updates: [Update] = [], chosen: [UUID] = []
+    func update(active: Bool, ready: Bool, acceptedBy central: UUID?) { updates.append(.init(active: active, ready: ready, central: central)) }
+    func choose(_ id: UUID) { chosen.append(id) }
+    func stop() {}
+}
+
+@MainActor
 private final class FakePeripheralController: HIDPeripheralControlling {
+    var activeCentral: UUID?
     weak var delegate: HIDPeripheralControllerDelegate?
     var latestSnapshot = HIDConnectionSnapshotV1.testSnapshot(databasePhase: .absent)
     var diagnosticJournal: [HIDDiagnosticEntry] = []
