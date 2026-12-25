@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Which Mac checks a commit still needs. A check that passed on an app is not run again on the same app: its key is a
-// hash of everything that can change its answer, and a pass leaves an artifact named for that key. No artifact, an
-// expired one (two weeks) or GitHub not answering all mean the check runs.
+// hash of what can change its answer, and a pass leaves an artifact named for that key. No artifact, an
+// expired one (two weeks) or GitHub not answering all mean the check runs. CI's key also holds the runner's image, so a
+// new Xcode or iOS tests the app again. The phones' and the Duo's don't: this runs on Linux and can't see that Mac, nor
+// a change to Ouro UI's shared workflows, so there an old pass can count for up to those two weeks.
 //
 //   node scripts/checks/needed.mjs plan           what a pull request needs of phones, duo and scenes (HEAD is its merge)
 //   node scripts/checks/needed.mjs tests          whether CI must run the app's tests on HEAD
@@ -78,13 +80,13 @@ function say(outputs, line) {
 async function main(command) {
   if (command === "tests") {
     // Main counts only its own passes, so every app a release takes from main has passed on main.
-    const hash = key("tests", newestKit());
+    const hash = key("tests", `${newestKit()} ${process.env.ImageVersion ?? ""}`);
     const names = [`passed-tests-main-${hash}`, `passed-tests-${hash}`];
     const onMain = process.env.GITHUB_REF === "refs/heads/main";
     const before = (await passed(names[0])) || (!onMain && (await passed(names[1])));
     say({ run: !before, marker: onMain ? names[0] : names[1] }, before ? "These tests already passed on this same app, so they don't run again." : "The app's tests run.");
   } else if (command === "plan") {
-    const changed = git(".", "diff", "--name-only", "HEAD^1", "HEAD").split("\n").filter(Boolean);
+    const changed = git(".", "diff", "--name-only", "--no-renames", "HEAD^1", "HEAD").split("\n").filter(Boolean);
     const kit = newestKit();
     const outputs = { scenes: asked("scenes", changed) };
     for (const check of ["phones", "duo"]) {
