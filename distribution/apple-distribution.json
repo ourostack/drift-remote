@@ -89,7 +89,7 @@
         ],
         "build": {
           "number": "9",
-          "whatsNew": "Build 9 stops the crashes in build 8. iOS was starting Drift by itself in the background, and Drift crashed each time. Now Drift uses Bluetooth only once you've opened it.\n\nDrift can start the connection itself, so you shouldn't need the iPad's Bluetooth list. Nobody has tried this on a real iPad yet.\n\n1. Unlock the iPad, then open Drift. Does the iPad's name show up? Tap it. Does it say Connected?\n2. No answer? Open Settings, Bluetooth on the iPad, leave it open, and tap the name again.\n3. Close Drift and open it again. Does it connect with no tap?\n4. Slide and tap, then Home, then Play/Pause.\n5. Open a search box, tap Type, write \"Moon 2\". Did the capital and the number arrive?\n\nIf anything fails, Help, Send details to support.",
+          "whatsNew": "Build 9 stops the crashes in build 8. iOS was starting Drift by itself in the background, and Drift crashed each time. Now Drift uses Bluetooth only once you've opened it.\n\nDrift can start the connection itself, so you shouldn't need the iPad's Bluetooth list.\n\n1. Unlock the iPad, then open Drift. Does the iPad's name show up? Tap it. Does it say Connected?\n2. No answer? Open Settings, Bluetooth on the iPad, leave it open, and tap the name again.\n3. Close Drift and open it again. Does it connect with no tap?\n4. Slide and tap, then Home, then Play/Pause.\n5. Open a search box, tap Type, write \"Moon 2\". Did the capital and the number arrive?\n\nIf anything fails, Help, Send details to support.",
           "autoNotifyEnabled": true,
           "notifyTesters": false
         },
