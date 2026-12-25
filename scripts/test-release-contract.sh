@@ -12,7 +12,7 @@ jq -e '[.channels[0].testflight.groups[].name] == ["Drift Remote Internal"]' "$m
 jq -e '.releasePolicy.appStore.releaseType == "AFTER_APPROVAL"' "$manifest" >/dev/null || fail "Releases go out once approved"
 jq -e '.channels[0].store.exportCompliance == {"usesEncryption":false,"exempt":false}' "$manifest" >/dev/null || fail "The encryption answer changed"
 
-public=("$listing" distribution/app-store/frames/spec.json README.md docs PrivacySite)
+public=("$listing" distribution/app-store/frames/spec.json README.md docs)
 says() { grep -rniE "$1" $public; }
 if says '(home|drag|scroll|type|typing|volume|lock).{0,40}(worked on hardware|physically passed|confirmed working)'; then fail "Nobody has shown that"; fi
 if says 'Bluetooth.{0,3} (certified|qualified)|certified (by|for) Bluetooth'; then fail "Drift is not Bluetooth qualified"; fi

@@ -71,7 +71,7 @@
         "category": "ENTERTAINMENT",
         "screenshots": [],
         "privacy": {
-          "policyUrl": "https://arimendelow.github.io/drift-remote-privacy/",
+          "policyUrl": "https://ouroboros.bot/drift/privacy/",
           "collectsData": false
         },
         "exportCompliance": {
@@ -96,7 +96,7 @@
         "betaApp": {
           "description": "Drift turns your iPhone into a remote for the iPad on the TV. Keep Drift open, then choose Drift Remote in the iPad's Settings, Bluetooth. Nothing to install on the iPad, and no Wi-Fi needed.",
           "feedbackEmail": "ari@mendelow.me",
-          "privacyPolicyUrl": "https://arimendelow.github.io/drift-remote-privacy/"
+          "privacyPolicyUrl": "https://ouroboros.bot/drift/privacy/"
         }
       }
     }
