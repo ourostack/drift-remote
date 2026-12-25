@@ -48,6 +48,7 @@ struct RemoteView: View {
                 .accessibilityIdentifier("remote.root")
                 .accessibilityValue(coordinator.session.fixtureName)
         }
+        .onChange(of: coordinator.typing == nil) { _, ended in if ended { keyboardTop = nil } }
         .onChange(of: helpShown) { _, shown in coordinator.helpShown = shown }
         .onAppear {
             coordinator.viewAppeared()
@@ -71,11 +72,12 @@ struct RemoteView: View {
                 buttonsPage.padding(20)
             }
             pane(shortened(left ? split.second : split.first, by: covered)) {
-                TrackpadView(coordinator: coordinator, showSteps: showHelp).padding(20)
+                TrackpadView(coordinator: coordinator, showSteps: showHelp, gesturesElsewhere: true).padding(20)
             }
         case let .tabletop(split):
-            if covered > 0 {
-                // The keyboard has the half that lies flat, so typing and the trackpad go to the half that stands.
+            if coordinator.typing != nil {
+                // The keyboard gets the half that lies flat, so typing and the trackpad go to the half that stands.
+                // Decided by typing, not by the keyboard: moving the line once the keyboard is up would drop both.
                 pane(split.first) { oneRemote(split.first.size, covered: 0) }
             } else {
                 pane(split.first) {
@@ -85,15 +87,15 @@ struct RemoteView: View {
                     }
                     .padding(20)
                 }
-                pane(split.second) { oneRemote(split.second.size, covered: 0) }
+                pane(split.second) { oneRemote(split.second.size, covered: 0, gesturesElsewhere: true) }
             }
         default:
             oneRemote(size, covered: covered).frame(width: size.width, height: size.height)
         }
     }
 
-    private func oneRemote(_ size: CGSize, covered: CGFloat) -> some View {
-        OneRemote(coordinator: coordinator, size: CGSize(width: size.width, height: size.height - covered), keyboardTop: $keyboardTop, showHelp: showHelp)
+    private func oneRemote(_ size: CGSize, covered: CGFloat, gesturesElsewhere: Bool = false) -> some View {
+        OneRemote(coordinator: coordinator, size: CGSize(width: size.width, height: size.height - covered), keyboardTop: $keyboardTop, showHelp: showHelp, gesturesElsewhere: gesturesElsewhere)
             .padding(.bottom, covered)
             .modifier(HelpSheet(shown: $helpShown, coordinator: coordinator))
     }
@@ -148,6 +150,7 @@ struct OneRemote: View {
     let size: CGSize
     @Binding var keyboardTop: CGFloat?
     let showHelp: () -> Void
+    let gesturesElsewhere: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -156,7 +159,7 @@ struct OneRemote: View {
         let arrangement = layout.beside ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 12))
         arrangement {
             if layout.showsTrackpad {
-                TrackpadView(coordinator: coordinator, showSteps: showHelp)
+                TrackpadView(coordinator: coordinator, showSteps: showHelp, gesturesElsewhere: gesturesElsewhere)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .layoutPriority(typeSize.isAccessibilitySize ? 0 : 1)
                     .environment(\.layoutDirection, .leftToRight)

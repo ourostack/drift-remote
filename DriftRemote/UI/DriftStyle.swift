@@ -17,6 +17,9 @@ enum DriftStyle {
     static let theme = OuroTokens.pearl
         .withPrimary(light: moonlight, dark: moonlight, lightLabel: night, darkLabel: night)
         .withBackground(light: night, dark: night)
+        .withDarkSurfaces(raised: Color(red: 0x1B / 255, green: 0x19 / 255, blue: 0x38 / 255),
+                          quiet: Color(red: 0x2D / 255, green: 0x27 / 255, blue: 0x4C / 255),
+                          line: Color(red: 0x4A / 255, green: 0x42 / 255, blue: 0x6B / 255))
 
     static let padCorner: CGFloat = 36
     static let buttonCorner: CGFloat = 22
@@ -34,19 +37,20 @@ extension Font {
     }
 }
 
-/// The remote's round pad, which is also the moon: lit when connected, a dim disc while it isn't.
+/// The remote's round pad, which is also the moon: lit when connected, a new moon's thin ring while it isn't.
 struct Moon: View {
     var lit: Bool
     var size: CGFloat
 
     var body: some View {
         Circle()
-            .fill(DriftStyle.moonlight.opacity(lit ? 0.92 : 0.14))
+            .fill(DriftStyle.moonlight.opacity(lit ? 0.92 : 0.07))
             .overlay {
                 Circle()
                     .fill(RadialGradient(colors: [.clear, DriftStyle.plum.opacity(lit ? 0.28 : 0.2)], center: .init(x: 0.36, y: 0.32),
                                          startRadius: size * 0.2, endRadius: size * 0.75))
             }
+            .overlay { Circle().strokeBorder(DriftStyle.moonlight.opacity(lit ? 0 : 0.45), lineWidth: 1.5) }
             .frame(width: size, height: size)
             .shadow(color: DriftStyle.moonlight.opacity(lit ? 0.45 : 0), radius: size * 0.35)
             .accessibilityHidden(true)

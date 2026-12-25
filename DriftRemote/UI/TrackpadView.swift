@@ -46,11 +46,12 @@ struct TrackpadView: View {
         let point: CGPoint
     }
 
-
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: DriftStyle.padCorner, style: .continuous) }
 
     /// `showSteps` opens Help, for when the other device can't be found.
     let showSteps: () -> Void
+    /// True on an open Duo, whose other half already lists what each touch does.
+    var gesturesElsewhere = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -70,7 +71,7 @@ struct TrackpadView: View {
                 }
                 shape.stroke(DriftStyle.edge, lineWidth: 1)
 
-                PadMessage(coordinator: coordinator, room: proxy.size, showSteps: showSteps)
+                PadMessage(coordinator: coordinator, room: proxy.size, gesturesElsewhere: gesturesElsewhere, showSteps: showSteps)
 
                 #if DEBUG
                 Color.clear
@@ -313,19 +314,18 @@ private struct TapRipple: View {
 }
 
 /// What the trackpad says when there is something to say: how to use it, the first time, and what to do while the
-/// other device can't be reached. Otherwise it's an empty pad with the moon resting on it.
+/// other device can't be reached. Otherwise it's an empty pad: anything drawn on it would look like a button.
 private struct PadMessage: View {
     @ObservedObject var coordinator: RemoteCoordinator
     let room: CGSize
+    let gesturesElsewhere: Bool
     let showSteps: () -> Void
 
     var body: some View {
         let session = coordinator.session
         Group {
             if session.isConnected {
-                if coordinator.gesturesLearned {
-                    if room.height > 200 { Moon(lit: false, size: 72) }
-                } else {
+                if !coordinator.gesturesLearned, !gesturesElsewhere {
                     VStack(spacing: 24) {
                         if room.height > 300 { Moon(lit: true, size: 72) }
                         GestureList(centred: true)

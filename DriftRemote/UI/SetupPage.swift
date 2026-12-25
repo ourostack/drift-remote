@@ -2,7 +2,7 @@ import OuroHX
 import SwiftUI
 import UIKit
 
-/// Everything before the remote is ready: asking for Bluetooth, the three steps on the other device, and what's
+/// Everything before the remote is ready: asking for Bluetooth, the steps on the other device, and what's
 /// wrong when something is.
 struct SetupPage: View {
     @ObservedObject var coordinator: RemoteCoordinator

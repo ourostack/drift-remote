@@ -32,7 +32,7 @@ struct TypeBar: View {
                 .background(DriftStyle.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(DriftStyle.moonlight.opacity(0.6), lineWidth: 1) }
                 .accessibilityHidden(true)
-                .overlay { KeyCatcher(coordinator: coordinator, keyboardTop: $keyboardTop) }
+                .overlay { KeyCatcher(coordinator: coordinator, line: typing.line, keyboardTop: $keyboardTop) }
 
                 Button("Done", action: coordinator.endTyping)
                     .buttonStyle(.ouro(.solid, shape: .pill))
@@ -41,7 +41,6 @@ struct TypeBar: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .onDisappear { keyboardTop = nil }
     }
 
     private func hint(_ typing: RemoteCoordinator.Typing) -> String {
@@ -54,6 +53,8 @@ struct TypeBar: View {
 /// predictions, which would change words already sent.
 private struct KeyCatcher: UIViewRepresentable {
     let coordinator: RemoteCoordinator
+    /// What was sent, for VoiceOver. Passed in so a new letter refreshes this view.
+    let line: String
     @Binding var keyboardTop: CGFloat?
 
     func makeUIView(context: Context) -> CatcherView {
@@ -69,7 +70,7 @@ private struct KeyCatcher: UIViewRepresentable {
     }
 
     func updateUIView(_ view: CatcherView, context: Context) {
-        view.accessibilityValue = coordinator.typing?.line
+        view.accessibilityValue = line
     }
 
     static func dismantleUIView(_ view: CatcherView, coordinator: ()) { view.resignFirstResponder() }

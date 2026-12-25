@@ -64,9 +64,8 @@ final class IdleTimerPolicyOwnerTests: XCTestCase {
     }
 
     func testDefaultOwnersUseTheProcessGlobalProductionLease() {
+        // The app these tests run inside may be keeping the phone awake itself.
         let original = UIApplication.shared.isIdleTimerDisabled
-        UIApplication.shared.isIdleTimerDisabled = false
-        defer { UIApplication.shared.isIdleTimerDisabled = original }
         let first = IdleTimerPolicyOwner()
         let second = IdleTimerPolicyOwner()
 
@@ -77,7 +76,7 @@ final class IdleTimerPolicyOwnerTests: XCTestCase {
         first.setDemand(false)
         XCTAssertTrue(UIApplication.shared.isIdleTimerDisabled)
         second.setDemand(false)
-        XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled)
+        XCTAssertEqual(UIApplication.shared.isIdleTimerDisabled, original)
     }
 
     func testThePhoneStaysReadyWhileLookingAndAllThroughAFilmThenLetsGo() {
