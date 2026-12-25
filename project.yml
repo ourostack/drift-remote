@@ -20,7 +20,7 @@ packages:
   # simulator for the Duo tour. Ari's own kit, used for the fold only: no networking, analytics or accounts.
   OuroUIApple:
     url: https://github.com/ourostack/ouro-ui-apple
-    revision: a04433788283d0b7adc2c4d3f38855d189ebd55f # until the next release, for its sideways reading and dark surfaces
+    from: 1.19.0
 targets:
   DriftRemote:
     type: application
