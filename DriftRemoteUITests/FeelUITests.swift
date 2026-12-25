@@ -11,6 +11,15 @@ final class FeelUITests: XCTestCase {
 
     override func tearDown() { XCUIDevice.shared.orientation = .portrait }
 
+    func testTrees() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-drift-fixture", "connected", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["remote.trackpad"].firstMatch.waitForExistence(timeout: 60))
+        Thread.sleep(forTimeInterval: 3)
+        saveTrees("remote", app, in: self)
+    }
+
     func testAskingForBluetooth() { check("permissionPrimer") { $0.buttons["permission.continue"] } }
     func testConnecting() { check("readyToPair") { $0.staticTexts["setup.title"] } }
     func testChoosingTheDevice() { check("found") { $0.buttons["nearby.device"] } }
@@ -52,5 +61,23 @@ final class FeelUITests: XCTestCase {
                 print("FEEL: \(screen), \(at), \(what) \(result.passed ? "passed" : "FAILED")")
             }
         }
+    }
+}
+
+/// Throwaway: what accessibility reads on one calm screen, for counting how much it asks of somebody.
+@MainActor private func saveTrees(_ name: String, _ app: XCUIApplication, in test: XCTestCase) {
+    print("[ouro-feel] probe only: saving trees")
+    var last = ""
+    for look in 0...8 {
+        let now = app.debugDescription
+        if now == last { return }
+        last = now
+        print("<<<TREE \(name)-\(look)\n\(now)\nTREE>>>")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "tree-\(name)-\(look)"
+        shot.lifetime = .keepAlways
+        test.add(shot)
+        app.swipeUp(velocity: .slow)
+        Thread.sleep(forTimeInterval: 1)
     }
 }
