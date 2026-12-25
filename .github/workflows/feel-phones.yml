@@ -4,35 +4,28 @@ name: Ouro Feel on every iPhone
 # clock, a bar or a floating button, and no words cut off. Ouro UI for Apple's feel-phones.yml builds the app once and
 # runs the phones. CI only compiles the app, and the Duo tour looks at one phone.
 #
-# This repository is private, so its Mac minutes count against the plan. A pull request runs this only when it changes
-# what a person sees.
+# screens.yml calls it for a pull request that changes what a person sees, two phones first. Started by hand, it runs all six.
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - .github/workflows/feel-phones.yml
-      - DriftRemote/UI/**
-      - DriftRemote/Resources/**
-      - DriftRemoteUITests/FeelUITests.swift
-      - project.yml
+  workflow_call:
+    inputs:
+      phones: { description: "JSON list of the phones to run, as Ouro UI's feel-phones.yml takes it.", type: string, required: true }
+      name: { description: "The name on the jobs and artifacts. Two calls in one run need two, or a phone one call hands to a fresh runner is run by the other too.", type: string, required: true }
 
 permissions:
   contents: read
-
-concurrency:
-  group: feel-phones-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   feel:
     name: Ouro Feel
     uses: ourostack/ouro-ui-apple/.github/workflows/feel-phones.yml@main
     with:
-      name: Drift Remote
+      name: ${{ inputs.name || 'Drift Remote' }}
       project: DriftRemote.xcodeproj
       scheme: DriftRemote iPhone
       only-testing: DriftRemoteUITests/FeelUITests
+      phones: ${{ inputs.phones || '["iPhone 18 Pro Max|iPhone 17 Pro Max", "iPhone Air", "iPhone 17", "iPhone 17e|iPhone 16e", "iPhone 13 mini", "iPhone SE (3rd generation)"]' }}
       prepare: |
         command -v xcodegen >/dev/null || brew install xcodegen
         ./scripts/bootstrap.sh

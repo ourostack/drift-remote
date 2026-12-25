@@ -1,0 +1,147 @@
+name: Screens
+
+# What a person sees, on every phone a pull request could break: Ouro Feel on six iPhones, the iPhone Duo tour and the
+# App Store's scenes. This repository is private, so its Mac minutes count against the plan, and nothing here runs twice
+# for one answer (drift-remote#44):
+#
+# 1. The largest and the smallest iPhone go first. Most layout faults show there, and one found there stops the rest.
+# 2. The other four iPhones, the Duo tour and the scenes follow. All six phones must pass, whatever went first.
+# 3. A check that already passed on this same app doesn't run again (scripts/checks/needed.mjs says what "same" is), so a
+#    push that changes only words, or a CI file, costs no Mac.
+#
+# A stage that has not started has no check for `gh ouro-pr merge` to wait on, so the commit status "Every screen" stays
+# pending until the last one has finished. To run a check again whatever passed before, start its own workflow by hand.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/screens.yml
+      - .github/workflows/feel-phones.yml
+      - .github/workflows/duo-tour.yml
+      - .github/workflows/store-scenes.yml
+      - .github/scripts/export-store-scenes.py
+      - .github/scripts/create-store-simulator.py
+      - distribution/app-store/**
+      - DriftRemote/Resources/**
+      - DriftRemote/UI/**
+      - DriftRemoteTests/RemoteLayoutTests.swift
+      - DriftRemoteUITests/DuoTourUITests.swift
+      - DriftRemoteUITests/FeelUITests.swift
+      - DriftRemoteUITests/StoreScenesUITests.swift
+      - project.yml
+      - scripts/checks/**
+      - scripts/duo/**
+      - scripts/store-frames/**
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: screens-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: What this change needs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      statuses: write
+    outputs:
+      phones: ${{ steps.plan.outputs.phones }}
+      phones-marker: ${{ steps.plan.outputs.phones-marker }}
+      duo: ${{ steps.plan.outputs.duo }}
+      duo-marker: ${{ steps.plan.outputs.duo-marker }}
+      scenes: ${{ steps.plan.outputs.scenes }}
+    steps:
+      - name: Every screen is pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api "repos/$GITHUB_REPOSITORY/statuses/${{ github.event.pull_request.head.sha }}" --silent -f state=pending -f context="Every screen"
+          -f description="Waiting for every stage" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Test the plan
+        run: node --test scripts/checks/needed.test.mjs
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/checks/needed.mjs plan
+
+  phones-first:
+    name: Ouro Feel, first
+    needs: plan
+    if: needs.plan.outputs.phones == 'true'
+    uses: ./.github/workflows/feel-phones.yml
+    with:
+      name: Drift Remote
+      phones: '["iPhone 18 Pro Max|iPhone 17 Pro Max", "iPhone SE (3rd generation)"]'
+
+  phones-rest:
+    name: Ouro Feel, the rest
+    needs: phones-first
+    uses: ./.github/workflows/feel-phones.yml
+    with:
+      name: Drift Remote (the rest)
+      phones: '["iPhone Air", "iPhone 17", "iPhone 17e|iPhone 16e", "iPhone 13 mini"]'
+
+  # These two wait for the first phones, and run when the phones had nothing to do.
+  duo:
+    name: Duo tour
+    needs: [plan, phones-first]
+    if: ${{ !cancelled() && needs.plan.outputs.duo == 'true' && (needs.phones-first.result == 'success' || needs.phones-first.result == 'skipped') }}
+    uses: ./.github/workflows/duo-tour.yml
+
+  scenes:
+    name: Store scenes
+    needs: [plan, phones-first]
+    if: ${{ !cancelled() && needs.plan.outputs.scenes == 'true' && (needs.phones-first.result == 'success' || needs.phones-first.result == 'skipped') }}
+    uses: ./.github/workflows/store-scenes.yml
+
+  done:
+    name: Every stage
+    needs: [plan, phones-first, phones-rest, duo, scenes]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+      - run: date -u +%FT%TZ > passed.txt
+      - name: Six iPhones passed on this app
+        if: needs.phones-first.result == 'success' && needs.phones-rest.result == 'success'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ needs.plan.outputs.phones-marker }}
+          path: passed.txt
+          retention-days: 14
+      - name: The Duo tour passed on this app
+        if: needs.duo.result == 'success'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ needs.plan.outputs.duo-marker }}
+          path: passed.txt
+          retention-days: 14
+      - name: Every check this change needs passed
+        id: verdict
+        env:
+          WANTED: '{"phones": "${{ needs.plan.outputs.phones }}", "duo": "${{ needs.plan.outputs.duo }}", "scenes": "${{ needs.plan.outputs.scenes }}"}'
+          RESULTS: '{"phones": "${{ needs.phones-rest.result }}", "duo": "${{ needs.duo.result }}", "scenes": "${{ needs.scenes.result }}"}'
+        run: node scripts/checks/needed.mjs verdict
+      - name: Every screen has its answer
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ steps.verdict.outcome == 'success' && 'success' || 'failure' }}
+        run: >
+          gh api "repos/$GITHUB_REPOSITORY/statuses/${{ github.event.pull_request.head.sha }}" --silent -f state="$STATE" -f context="Every screen"
+          -f description="Six iPhones, the Duo tour and the store scenes, as needed" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

@@ -7,16 +7,9 @@ name: Store scenes
 # Then render.mjs frames the shots spec.json picks, twice, and they must match byte for byte. Adapted from
 # spoonjoy/spoonjoy-apple's Store scenes. macOS minutes are scarce in this private repository: the Mac job runs only
 # when the scene key has no photographs yet, or when dispatched with force.
+# screens.yml calls it for a pull request that changes a screen, a scene or a frame.
 on:
-  pull_request:
-    paths:
-      - distribution/app-store/**
-      - scripts/store-frames/**
-      - DriftRemoteUITests/StoreScenesUITests.swift
-      - DriftRemote/UI/**
-      - .github/workflows/store-scenes.yml
-      - .github/scripts/export-store-scenes.py
-      - .github/scripts/create-store-simulator.py
+  workflow_call:
   workflow_dispatch:
     inputs:
       force:
