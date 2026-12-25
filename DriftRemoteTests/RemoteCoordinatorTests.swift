@@ -202,11 +202,17 @@ final class RemoteCoordinatorTests: XCTestCase {
                                             peripheralFactory: { fake }, hostLink: link, haptic: { _ in })
         coordinator.scenePhaseChanged(.active)
         fake.emit(.testSnapshot())
-        XCTAssertEqual(link.updates.last, .init(active: true, ready: true, central: nil))
+        XCTAssertEqual(link.updates.last, .init(present: true, ready: true, central: nil))
+        coordinator.scenePhaseChanged(.inactive)
+        XCTAssertEqual(link.updates.last?.present, true, "a pairing alert must not end the pairing")
+        coordinator.scenePhaseChanged(.background)
+        XCTAssertEqual(link.updates.last?.present, false)
+        coordinator.scenePhaseChanged(.active)
+        fake.emit(.testSnapshot())
 
         link.nearby = [phone, sam]
         link.onChange?()
-        XCTAssertEqual(coordinator.nearby, [sam, phone], "the kind being controlled comes first")
+        XCTAssertEqual(coordinator.nearby, [sam], "a phone is no iPad to tap")
         XCTAssertEqual(coordinator.setupTitle, "Tap your iPad")
         coordinator.connect(to: sam)
         XCTAssertEqual(link.chosen, [sam.id])
@@ -471,14 +477,14 @@ final class RemoteCoordinatorTests: XCTestCase {
 
 @MainActor
 private final class FakeHostLink: HostLinking {
-    struct Update: Equatable { let active: Bool, ready: Bool, central: UUID? }
+    struct Update: Equatable { let present: Bool, ready: Bool, central: UUID? }
     var onChange: (() -> Void)?
     var nearby: [NearbyDevice] = []
     var attempt: HostAttempt = .none
     var record = HostLinkRecord()
     var remembered: UUID?
     var updates: [Update] = [], chosen: [UUID] = []
-    func update(active: Bool, ready: Bool, acceptedBy central: UUID?) { updates.append(.init(active: active, ready: ready, central: central)) }
+    func update(present: Bool, ready: Bool, acceptedBy device: UUID?) { updates.append(.init(present: present, ready: ready, central: device)) }
     func choose(_ id: UUID) { chosen.append(id) }
     func stop() {}
 }

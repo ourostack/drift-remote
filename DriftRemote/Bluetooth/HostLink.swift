@@ -33,6 +33,8 @@ struct HostLinkRecord: Equatable, Codable, Sendable {
     var acceptedOnOurLink = false
     /// It did so without one.
     var acceptedByItself = false
+    /// It did so while that link was up, but under an identifier iOS can't connect to.
+    var acceptedUnderAnotherIdentifier = false
 }
 
 /// One advertisement, without the parts of CoreBluetooth a test can't make.
@@ -67,6 +69,8 @@ protocol CentralLinking: AnyObject {
     /// False when iOS no longer knows the device.
     func open(_ id: UUID) -> Bool
     func close(_ id: UUID)
+    /// Whether iOS has a device by this identifier that Drift could connect to.
+    func knows(_ id: UUID) -> Bool
 }
 
 @MainActor
@@ -77,7 +81,7 @@ protocol HostLinking: AnyObject {
     var record: HostLinkRecord { get }
     /// The device to reach for by itself, and the one to save for next time.
     var remembered: UUID? { get set }
-    func update(active: Bool, ready: Bool, acceptedBy central: UUID?)
+    func update(present: Bool, ready: Bool, acceptedBy device: UUID?)
     func choose(_ id: UUID)
     func stop()
 }
@@ -100,17 +104,19 @@ final class HostLink: HostLinking {
 
     private let makeCentral: @MainActor () -> any CentralLinking
     private let patience: Duration
+    private let rescanEvery: Duration
     private let retryDelay: (Int) -> Duration
     private var central: (any CentralLinking)?
     private var powered = false
     private var searching = false
-    private var accepted = false
+    private var accepted: UUID?
     /// The one device Drift wants a link to, and whether it has it.
     private var target: UUID?
     private var linkOpen = false
     private var retries = 0
     private var retryTask: Task<Void, Never>?
-    private var patienceTask: Task<Void, Never>?
+    private var rescanTask: Task<Void, Never>?
+    private var answerTask: Task<Void, Never>?
     private var seen: Set<UUID> = []
     private var named: Set<UUID> = []
     private var offered: Set<UUID> = []
@@ -118,33 +124,34 @@ final class HostLink: HostLinking {
     init(
         makeCentral: @escaping @MainActor () -> any CentralLinking = { SystemCentral() },
         patience: Duration = .seconds(20),
-        retryDelay: @escaping (Int) -> Duration = { .seconds(min(30, 1 << min($0, 5))) }
+        rescanEvery: Duration = .seconds(5),
+        retryDelay: @escaping (Int) -> Duration = { .seconds(min(60, 5 << min($0 - 1, 4))) }
     ) {
         self.makeCentral = makeCentral
         self.patience = patience
+        self.rescanEvery = rescanEvery
         self.retryDelay = retryDelay
     }
 
+    /// `present` stays true through a moment's interruption, such as a pairing alert or a glance at a notification.
     /// `ready` means Drift's own services are published: a link opened before that would find no keyboard.
-    func update(active: Bool, ready: Bool, acceptedBy central: UUID?) {
-        if let central {
-            settle(on: central)
-        } else {
-            accepted = false
-        }
-        let search = active && ready && central == nil
+    func update(present: Bool, ready: Bool, acceptedBy device: UUID?) {
+        if let device, accepted != device { settle(on: device) }
+        accepted = device
+        let search = present && ready && device == nil
         if search, !searching {
             searching = true
             startCentralIfNeeded()
             begin()
         } else if !search, searching {
             searching = false
-            self.central?.stopScanning()
+            central?.stopScanning()
+            rescanTask?.cancel()
             retryTask?.cancel()
-            // An attempt nobody is watching stops. A link that's up stays: the iPad may be using it.
-            if !active || central != nil { dropUnopenedTarget() }
+            // A link that's up stays: the iPad may be using it.
+            if !present || device != nil { dropUnopenedTarget() }
         }
-        if !active, !nearby.isEmpty || attempt != .none {
+        if !present, !nearby.isEmpty || attempt != .none {
             nearby = []
             endAttempt()
             onChange?()
@@ -154,28 +161,21 @@ final class HostLink: HostLinking {
     func choose(_ id: UUID) {
         guard searching, powered else { return }
         count(\.taps)
-        if let target { central?.close(target) }
-        target = id
-        linkOpen = false
-        retries = 0
-        retryTask?.cancel()
+        // Its link may be up already, with the iPad about to answer. Only a tap after "No answer" starts over.
+        let keepsLink = target == id && linkOpen && attempt != .noAnswer(id)
         attempt = .trying(id)
         onChange?()
-        patienceTask?.cancel()
-        patienceTask = Task { [weak self, patience] in
-            do { try await Task.sleep(for: patience) } catch { return }
-            self?.giveUpWaiting(for: id)
-        }
-        open(id)
+        waitForAnswer(from: id)
+        guard !keepsLink else { return }
+        reach(for: id)
     }
 
     func stop() {
         searching = false
         retryTask?.cancel()
+        rescanTask?.cancel()
         central?.stopScanning()
-        if let target { central?.close(target) }
-        target = nil
-        linkOpen = false
+        letGoOfTarget()
         endAttempt()
         nearby = []
         central = nil
@@ -197,13 +197,30 @@ final class HostLink: HostLinking {
 
     private func begin() {
         guard searching, powered else { return }
-        central?.scan()
-        guard attempt == .none, let remembered, !(target == remembered && linkOpen) else { return }
-        if let target, target != remembered { central?.close(target) }
-        target = remembered
-        linkOpen = false
+        keepScanning()
+        // Whatever is being tried, or already linked, comes before the device from last time.
+        guard attempt == .none, !linkOpen, let remembered else { return }
+        reach(for: remembered)
+    }
+
+    /// iOS reports each device once per scan, and a sleeping iPad may have had no name yet, so it asks again.
+    private func keepScanning() {
+        rescanTask?.cancel()
+        rescanTask = Task { [weak self, rescanEvery] in
+            while !Task.isCancelled {
+                guard let self, self.searching, self.powered else { return }
+                self.central?.scan()
+                do { try await Task.sleep(for: rescanEvery) } catch { return }
+            }
+        }
+    }
+
+    private func reach(for id: UUID) {
+        letGoOfTarget()
+        target = id
         retries = 0
-        open(remembered)
+        retryTask?.cancel()
+        open(id)
     }
 
     private func open(_ id: UUID) {
@@ -221,6 +238,7 @@ final class HostLink: HostLinking {
             linkOpen = false
             target = nil
             retryTask?.cancel()
+            rescanTask?.cancel()
             nearby = []
             endAttempt()
             onChange?()
@@ -250,15 +268,16 @@ final class HostLink: HostLinking {
             return
         }
         linkOpen = true
-        retries = 0
         count(\.linksOpened)
+        if attempt.device != id { waitForAnswer(from: id) }
     }
 
     private func ended(_ id: UUID) {
         guard id == target else { return }
         if linkOpen { count(\.linksEnded) }
         linkOpen = false
-        guard searching else { return }
+        // After "No answer" the next try is the person's: retrying could keep asking someone to pair.
+        guard searching, attempt != .noAnswer(id) else { return }
         retries += 1
         let delay = retryDelay(retries)
         retryTask?.cancel()
@@ -270,24 +289,50 @@ final class HostLink: HostLinking {
     }
 
     /// The other device is using Drift. Remembers which, so the next time needs no tap.
-    private func settle(on central: UUID) {
-        guard !accepted else { return }
-        accepted = true
-        if let target, linkOpen {
-            record.acceptedOnOurLink = true
+    private func settle(on device: UUID) {
+        if let target, linkOpen, target != device, central?.knows(device) != true {
+            // Apple doesn't say a device has one identifier in both roles. Where it doesn't, this is most likely the
+            // device Drift linked to, and closing that link could end a connection that works.
+            record.acceptedUnderAnotherIdentifier = true
             remembered = target
         } else {
-            record.acceptedByItself = true
-            remembered = central
+            if target == device, linkOpen {
+                record.acceptedOnOurLink = true
+            } else {
+                record.acceptedByItself = true
+                letGoOfTarget()
+            }
+            remembered = device
         }
+        retries = 0
+        nearby = []
         endAttempt()
         onChange?()
     }
 
-    private func dropUnopenedTarget() {
-        guard let target, !linkOpen else { return }
-        central?.close(target)
-        self.target = nil
+    private func dropUnopenedTarget() { if !linkOpen { letGoOfTarget() } }
+
+    /// Forgets it first, so its ending isn't taken for a dropped link.
+    private func letGoOfTarget() {
+        guard let old = target else { return }
+        target = nil
+        linkOpen = false
+        central?.close(old)
+    }
+
+    /// A tapped device that doesn't answer is said to have not answered. A link Drift opened by itself is closed, so
+    /// it can't stand in the way of the iPad connecting its own way, and tried again after a pause.
+    private func waitForAnswer(from id: UUID) {
+        answerTask?.cancel()
+        answerTask = Task { [weak self, patience] in
+            do { try await Task.sleep(for: patience) } catch { return }
+            guard let self else { return }
+            if self.attempt == .trying(id) {
+                self.giveUpWaiting(for: id)
+            } else if self.searching, self.attempt == .none, self.target == id, self.linkOpen {
+                self.central?.close(id)
+            }
+        }
     }
 
     private func giveUpWaiting(for id: UUID) {
@@ -297,7 +342,7 @@ final class HostLink: HostLinking {
     }
 
     private func endAttempt() {
-        patienceTask?.cancel()
+        answerTask?.cancel()
         attempt = .none
     }
 
@@ -344,7 +389,16 @@ final class SystemCentral: NSObject, CentralLinking, @preconcurrency CBCentralMa
         manager.cancelPeripheralConnection(peripheral)
     }
 
-    func centralManagerDidUpdateState(_ central: CBCentralManager) { onPower?(central.state == .poweredOn) }
+    func knows(_ id: UUID) -> Bool {
+        guard let manager, manager.state == .poweredOn else { return false }
+        return !manager.retrievePeripherals(withIdentifiers: [id]).isEmpty
+    }
+
+    func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        // Turning off or restarting Bluetooth makes every peripheral from before invalid.
+        if central.state != .poweredOn { held.removeAll() }
+        onPower?(central.state == .poweredOn)
+    }
 
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String: Any], rssi RSSI: NSNumber) {
         let sighting = HostSighting(

@@ -45,7 +45,7 @@ final class RemoteUITests: XCTestCase {
             let app = launch(screen)
             XCTAssertTrue(app.staticTexts["Tap your iPad"].waitForExistence(timeout: 5), screen)
             app.buttons["nearby.device"].firstMatch.tap()
-            XCTAssertTrue(app.staticTexts["Connecting. Keep both awake."].waitForExistence(timeout: 5), screen)
+            XCTAssertTrue(app.staticTexts["Keep both awake."].waitForExistence(timeout: 5), screen)
         }
     }
 

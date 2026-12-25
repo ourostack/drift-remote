@@ -51,7 +51,7 @@ final class RemoteCoordinator: ObservableObject {
     @Published private(set) var notice: RemoteNotice?
     @Published private(set) var isDark = false
     @Published private(set) var gesturesLearned: Bool
-    /// Devices to tap, the kind being controlled first, and what came of the last tap.
+    /// Devices to tap, and what came of the last tap.
     @Published private(set) var nearby: [NearbyDevice] = []
     @Published private(set) var attempt: HostAttempt = .none
     @Published var buttonsOnLeft: Bool {
@@ -60,7 +60,7 @@ final class RemoteCoordinator: ObservableObject {
     @Published var selectedTarget: TargetKind {
         didSet {
             preferences.selectedTarget = selectedTarget
-            nearby = ordered(nearby)
+            nearby = ofTheRightKind(found)
         }
     }
 
@@ -83,6 +83,8 @@ final class RemoteCoordinator: ObservableObject {
     private var night: NightWatch
     private var dragActive = false
     private var applicationActive = false
+    private var inForeground = false
+    private var found: [NearbyDevice] = []
     private var viewVisible = false
     private var inputAccepted = false
     private var latestSnapshot: HIDConnectionSnapshotV1
@@ -120,7 +122,8 @@ final class RemoteCoordinator: ObservableObject {
             if fixtureName == "night" { isDark = true }
             if ["found", "foundAgain", "noAnswer"].contains(fixtureName) {
                 let device = NearbyDevice(id: UUID(), name: "Sam’s \(selectedTarget.label)")
-                nearby = [device]
+                found = [device]
+                nearby = found
                 if fixtureName == "noAnswer" { attempt = .noAnswer(device.id) }
             }
         } else {
@@ -426,6 +429,7 @@ final class RemoteCoordinator: ObservableObject {
 
     func scenePhaseChanged(_ phase: ScenePhase) {
         applicationActive = phase == .active
+        inForeground = phase == .active || (phase == .inactive && inForeground)
         if phase == .active {
             touched()
         } else {
@@ -467,38 +471,48 @@ final class RemoteCoordinator: ObservableObject {
         !nearby.isEmpty && [.readyToPair, .looking, .lookingLonger].contains(session.kind)
     }
 
-    var setupTitle: String { offersDevices ? "Tap your \(selectedTarget.label)" : session.title(for: selectedTarget) }
+    var setupTitle: String {
+        guard offersDevices else { return session.title(for: selectedTarget) }
+        return switch attempt {
+        case .none: "Tap your \(selectedTarget.label)"
+        case .trying: "Connecting"
+        case .noAnswer: "No answer yet"
+        }
+    }
 
     var setupDetail: String {
         guard offersDevices else { return session.detail(for: selectedTarget) }
         return switch attempt {
         case .none: "Wake and unlock it first."
-        case .trying: "Connecting. Keep both awake."
-        case .noAnswer: "No answer yet."
+        case .trying: "Keep both awake."
+        case .noAnswer: "Tap it to try again."
         }
     }
 
     private func hostLinkChanged() {
         guard let hostLink else { return }
-        nearby = ordered(hostLink.nearby)
+        found = hostLink.nearby
+        nearby = ofTheRightKind(found)
         if hostLink.attempt != attempt {
             attempt = hostLink.attempt
             if case .noAnswer = attempt { haptic(.warning) }
-            if offersDevices { AccessibilityNotification.Announcement(setupDetail).post() }
+            if offersDevices { AccessibilityNotification.Announcement("\(setupTitle). \(setupDetail)").post() }
         }
         if preferences.lastDevice != hostLink.remembered { preferences.lastDevice = hostLink.remembered }
     }
 
-    private func ordered(_ devices: [NearbyDevice]) -> [NearbyDevice] {
-        let matches = { (device: NearbyDevice) in device.name.localizedCaseInsensitiveContains(self.selectedTarget.label) }
-        return devices.filter(matches) + devices.filter { !matches($0) }
+    /// Leaves out an iPhone when an iPad is being controlled, and the other way round. A name that says neither stays.
+    private func ofTheRightKind(_ devices: [NearbyDevice]) -> [NearbyDevice] {
+        let saysSo = { (device: NearbyDevice) in device.name.localizedCaseInsensitiveContains(self.selectedTarget.label) }
+        let saysAnother = { (device: NearbyDevice) in TargetKind.allCases.contains { device.name.localizedCaseInsensitiveContains($0.label) } }
+        return devices.filter(saysSo) + devices.filter { !saysSo($0) && !saysAnother($0) }
     }
 
     /// Drift reaches out only while it's on screen, its keyboard is published and nothing is using it.
     private func updateHostLink() {
         guard !fixtureMode else { return }
         let ready = latestSnapshot.managerState == .poweredOn && latestSnapshot.databasePhase == .ready
-        hostLink?.update(active: applicationActive, ready: ready, acceptedBy: latestSnapshot.hasActiveCentral ? peripheral?.activeCentral : nil)
+        hostLink?.update(present: inForeground, ready: ready, acceptedBy: latestSnapshot.hasActiveCentral ? peripheral?.activeCentral : nil)
     }
 
     private func stopEverythingHeld() {

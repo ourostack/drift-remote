@@ -9,11 +9,11 @@ final class HostLinkTests: XCTestCase {
         HostSighting(id: id, name: name, connectable: connectable, manufacturer: apple ? Data([0x4C, 0x00, 0x10]) : nil)
     }
 
-    private func searching(remembered: UUID? = nil, patience: Duration = .seconds(60)) -> (HostLink, FakeCentral) {
+    private func searching(remembered: UUID? = nil, patience: Duration = .seconds(60), retry: Duration = .milliseconds(5)) -> (HostLink, FakeCentral) {
         let central = FakeCentral()
-        let link = HostLink(makeCentral: { central }, patience: patience, retryDelay: { _ in .milliseconds(5) })
+        let link = HostLink(makeCentral: { central }, patience: patience, rescanEvery: .milliseconds(20), retryDelay: { _ in retry })
         link.remembered = remembered
-        link.update(active: true, ready: true, acceptedBy: nil)
+        link.update(present: true, ready: true, acceptedBy: nil)
         central.onPower?(true)
         return (link, central)
     }
@@ -42,9 +42,9 @@ final class HostLinkTests: XCTestCase {
         let central = FakeCentral()
         let link = HostLink(makeCentral: { central })
         link.remembered = ipad
-        link.update(active: true, ready: false, acceptedBy: nil)
+        link.update(present: true, ready: false, acceptedBy: nil)
         XCTAssertFalse(central.started)
-        link.update(active: true, ready: true, acceptedBy: nil)
+        link.update(present: true, ready: true, acceptedBy: nil)
         central.onPower?(true)
         XCTAssertEqual(central.opened, [ipad])
     }
@@ -66,7 +66,7 @@ final class HostLinkTests: XCTestCase {
         central.onSighting?(sighting(ipad, "Sam’s iPad"))
         link.choose(ipad)
         central.onOpened?(ipad)
-        link.update(active: true, ready: true, acceptedBy: ipad)
+        link.update(present: true, ready: true, acceptedBy: ipad)
         XCTAssertEqual(link.remembered, ipad)
         XCTAssertEqual(link.attempt, .none)
         XCTAssertFalse(central.scanning)
@@ -78,11 +78,11 @@ final class HostLinkTests: XCTestCase {
     func testADeviceThatConnectedByItselfIsReachedForNextTime() {
         let (link, central) = searching(remembered: other)
         XCTAssertEqual(central.opened, [other])
-        link.update(active: true, ready: true, acceptedBy: ipad)
+        link.update(present: true, ready: true, acceptedBy: ipad)
         XCTAssertEqual(link.remembered, ipad)
         XCTAssertEqual(central.closed, [other], "the pending attempt can't take over later")
         XCTAssertTrue(link.record.acceptedByItself)
-        link.update(active: true, ready: true, acceptedBy: nil)
+        link.update(present: true, ready: true, acceptedBy: nil)
         XCTAssertEqual(central.opened, [other, ipad])
     }
 
@@ -92,9 +92,8 @@ final class HostLinkTests: XCTestCase {
         central.onEnded?(ipad)
         try await Task.sleep(for: .milliseconds(150))
         XCTAssertEqual(central.opened, [ipad, ipad])
-        link.update(active: false, ready: true, acceptedBy: nil)
+        link.update(present: false, ready: true, acceptedBy: nil)
         XCTAssertEqual(central.closed, [ipad])
-        central.onEnded?(ipad)
         try await Task.sleep(for: .milliseconds(150))
         XCTAssertEqual(central.opened, [ipad, ipad])
     }
@@ -103,10 +102,91 @@ final class HostLinkTests: XCTestCase {
         let (link, central) = searching()
         central.onSighting?(sighting(ipad, "Sam’s iPad"))
         link.choose(ipad)
-        link.update(active: false, ready: true, acceptedBy: nil)
+        link.update(present: false, ready: true, acceptedBy: nil)
         XCTAssertEqual(link.nearby, [])
         XCTAssertEqual(link.attempt, .none)
         XCTAssertFalse(central.scanning)
+    }
+
+    func testAnotherDeviceConnectingIsNotTakenForTheOneTapped() {
+        let (link, central) = searching()
+        link.choose(ipad)
+        central.onOpened?(ipad)
+        link.update(present: true, ready: true, acceptedBy: other)
+        XCTAssertEqual(link.remembered, other)
+        XCTAssertEqual(central.closed, [ipad], "or it could take over later")
+        XCTAssertFalse(link.record.acceptedOnOurLink)
+        XCTAssertTrue(link.record.acceptedByItself)
+    }
+
+    func testAnUnknownIdentifierNeverCostsAWorkingLink() {
+        let (link, central) = searching()
+        central.strangers = [other]
+        link.choose(ipad)
+        central.onOpened?(ipad)
+        link.update(present: true, ready: true, acceptedBy: other)
+        XCTAssertEqual(link.remembered, ipad)
+        XCTAssertEqual(central.closed, [])
+        XCTAssertTrue(link.record.acceptedUnderAnotherIdentifier)
+    }
+
+    func testTheDeviceThatTakesOverIsTheOneRemembered() {
+        let (link, _) = searching()
+        link.update(present: true, ready: true, acceptedBy: ipad)
+        link.update(present: true, ready: true, acceptedBy: other)
+        XCTAssertEqual(link.remembered, other)
+    }
+
+    func testTheRememberedDeviceNeverReplacesOneBeingPaired() {
+        let (link, central) = searching(remembered: other)
+        link.choose(ipad)
+        central.onOpened?(ipad)
+        link.update(present: true, ready: false, acceptedBy: nil)
+        link.update(present: true, ready: true, acceptedBy: nil)
+        XCTAssertEqual(central.opened, [other, ipad])
+        XCTAssertEqual(link.attempt, .trying(ipad))
+    }
+
+    func testADeviceThatDidNotAnswerIsLeftAloneUntilTappedAgain() async throws {
+        let (link, central) = searching(patience: .milliseconds(20))
+        link.choose(ipad)
+        central.onOpened?(ipad)
+        try await Task.sleep(for: .milliseconds(200))
+        central.onEnded?(ipad)
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(central.opened, [ipad])
+        link.choose(ipad)
+        XCTAssertEqual(central.opened, [ipad, ipad])
+    }
+
+    func testRetriesWaitLongerEachTimeEvenWhenTheLinkOpensInBetween() async throws {
+        let central = FakeCentral()
+        var asked: [Int] = []
+        let link = HostLink(makeCentral: { central }, retryDelay: { asked.append($0); return .milliseconds(5) })
+        link.remembered = ipad
+        link.update(present: true, ready: true, acceptedBy: nil)
+        central.onPower?(true)
+        for _ in 0..<3 {
+            central.onOpened?(ipad)
+            central.onEnded?(ipad)
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertEqual(asked, [1, 2, 3])
+    }
+
+    func testALinkNobodyAskedForIsClosedWhenTheIPadDoesNotUseIt() async throws {
+        let (link, central) = searching(remembered: ipad, patience: .milliseconds(20), retry: .seconds(60))
+        central.onOpened?(ipad)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(central.closed, [ipad])
+        XCTAssertEqual(link.attempt, .none, "nobody tapped, so there is nothing to say")
+    }
+
+    func testItKeepsLookingSoAnIPadThatWakesUpIsFound() async throws {
+        let (link, central) = searching()
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertGreaterThan(central.scans, 2)
+        link.update(present: false, ready: true, acceptedBy: nil)
     }
 
     func testADeviceIOSNoLongerKnowsSaysSoAtOnce() {
@@ -123,12 +203,14 @@ private final class FakeCentral: CentralLinking {
     var onSighting: ((HostSighting) -> Void)?
     var onOpened: ((UUID) -> Void)?
     var onEnded: ((UUID) -> Void)?
-    var started = false, scanning = false, known = true
+    var started = false, scanning = false, known = true, scans = 0
+    var strangers: Set<UUID> = []
     var opened: [UUID] = [], closed: [UUID] = []
 
     func start() { started = true }
-    func scan() { scanning = true }
+    func scan() { scanning = true; scans += 1 }
     func stopScanning() { scanning = false }
     func open(_ id: UUID) -> Bool { if known { opened.append(id) }; return known }
-    func close(_ id: UUID) { closed.append(id) }
+    func close(_ id: UUID) { closed.append(id); onEnded?(id) }
+    func knows(_ id: UUID) -> Bool { !strangers.contains(id) }
 }
