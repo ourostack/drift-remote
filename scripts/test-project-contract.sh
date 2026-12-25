@@ -26,6 +26,11 @@ build="$(sed -n 's/^ *CURRENT_PROJECT_VERSION: "\(.*\)"/\1/p' project.yml)"
 jq -e --arg v "$version" --arg b "$build" '.channels[0].store.version == $v and .channels[0].testflight.build.number == $b' distribution/apple-distribution.json >/dev/null || fail "distribution/apple-distribution.json isn't $version ($build)"
 jq -e --arg v "$version" '.version.versionString == $v' distribution/app-store/listing.json >/dev/null || fail "The listing isn't $version"
 
+# iOS hands saved services back before Drift's own code runs, and a failure there crashes Drift each time it starts.
+if grep -rn 'RestoreIdentifierKey' DriftRemote --include='*.swift'; then
+  fail "Don't ask iOS to save Bluetooth state: Drift crashed in the background while it was handed back"
+fi
+
 # No networking, analytics or tracking in the app (AGENTS.md).
 if grep -rnE 'URLSession|import Network|WKWebView|ATTrackingManager|FirebaseApp' DriftRemote --include='*.swift'; then
   fail "Drift never connects to the internet"
