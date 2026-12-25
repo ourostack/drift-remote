@@ -89,7 +89,7 @@
         ],
         "build": {
           "number": "7",
-          "whatsNew": "Version 1.2 has a new look, Type, Volume, Turn off iPad screen, and a phone that goes dark while you watch. Nobody has tried these on a real iPad yet, so this is what to check:\n\n1. Open Drift on the phone and wait for Connected. Slide and tap.\n2. Tap Home. Did the iPad go Home?\n3. Open a search box, tap Type, write \"Moon 2\". Did the capital and the number arrive?\n4. Play something. Try Play/Pause, then Volume +.\n5. Lock the phone, unlock it, press Play/Pause. Does it still work?\n6. More, Turn off iPad screen. Did it go dark?\n\nIf anything fails, More, Help, Send details to support.",
+          "whatsNew": "Version 1.2 has a new look, Type, Volume, Turn off iPad screen, and a phone that goes dark while you watch. Nobody has tried these on a real iPad yet, so this is what to check:\n\n1. Open Drift on the phone and wait for Connected. Slide and tap.\n2. Tap Home. Did the iPad go Home?\n3. Open a search box, tap Type, write \"Moon 2\". Did the capital and the number arrive?\n4. Play something. Try Play/Pause, then Volume +.\n5. Lock the phone, unlock it, press Play/Pause. Does it still work?\n6. Tap Sleep, then Turn off iPad screen. Did it go dark?\n\nIf anything fails, More, Help, Send details to support.",
           "autoNotifyEnabled": true,
           "notifyTesters": false
         },
