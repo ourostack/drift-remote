@@ -1,25 +1,37 @@
-# TestFlight testing
+# What only two real devices can show
 
-Use two physical Apple devices. Keep Drift open on the controller, then wake and unlock the target. It may connect automatically. If it does not connect, open Settings › Bluetooth on the target and choose `Drift Remote`. Connect that target to the hotel TV with its normal USB-C-to-HDMI adapter.
+Simulators have no Bluetooth. Everything below needs a phone running Drift and a second iPhone or iPad. Write down the date, both devices, their iOS versions and the build. No names, accounts or addresses.
 
-Drift does not use either device’s Apple Account, and iOS does not tell Drift why a target connected. When comparing automatic connection behavior, record whether the devices share an Apple Account without treating that correlation as the mechanism.
+## Two minutes
 
-## Connection and lifecycle
+1. Open Drift on the phone and wait for Connected. Slide and tap.
+2. Tap Home. Did the iPad go Home?
+3. Open a search box, tap Type, write "Moon 2". Did the capital and the number arrive?
+4. Play something. Try Play/Pause, then Volume +.
+5. Lock the phone, unlock it, press Play/Pause. Does it still work?
+6. Sleep, Turn off iPad screen. Did it go dark?
 
-Test fresh association after forgetting Drift Remote and returning association without forgetting it. For each, record time to Connected and whether Settings was required. Then exercise Foreground → background → foreground and require three consecutive reconnects within 10 seconds without visiting Settings. Leave the target idle for three seconds before the first intentional movement and reject any replayed or stuck input.
+Connect, Home, Type and Play/Pause must each be tried once before 1.2 goes to the App Store.
 
-Also test target Bluetooth off/on, controller Bluetooth off/on, same-target disconnect/resubscribe, controller relaunch, and observable restoration. Drift is foreground-controlled: input is not expected while inactive, but returning to the foreground must recover automatically. If the older build 2 loses its connection and does not return, record that separately; build 3 is the candidate containing the lifecycle repair.
+## Everything
 
-## Controls and hotel workflow
+| # | Check | What we know |
+| --- | --- | --- |
+| 1 | Connects on the same Apple Account, and on different ones | Same account: connected on build 1, August 2026. Different: untried. |
+| 2 | Two-finger scroll; hold, then slide, to drag | Untried |
+| 3 | Back in a video app | Untried |
+| 4 | Home with Apple's documented code | Untried. An older code failed on build 2. |
+| 5 | Play/Pause | Untried |
+| 6 | Volume on the iPad's speaker, then through the TV cable | Untried |
+| 7 | Type: lower case, capitals, symbols, Delete, Return | Untried |
+| 8 | Does the iPad hide its keyboard while Drift is connected? Does Help's "Bring it back" show it? | Untried |
+| 9 | Turn off iPad screen, then wake it | Untried |
+| 10 | Lock the phone, unlock it, press Play/Pause | Failed on build 2. The repair since is untried. |
+| 11 | Reconnects the next morning | Untried |
+| 12 | Type into an iPad set to a French or German keyboard | Untried |
 
-For an iPhone target, first enable Settings → Accessibility → Touch → AssistiveTouch. Pointer and Click remain the core experiment. Press and hold the trackpad, then move to test Drag. Use two fingers in a real scrolling list or video app to test two-finger Scroll direction, responsiveness, accidental activation, and one-touch-to-two-touch takeover. Back sends Escape, Home sends the standard Consumer AC Home command, and Play/Pause sends the standard consumer command; all remain hardware compatibility candidates because app and OS behavior varies.
+For an iPhone on the other end, turn on Settings, Accessibility, Touch, AssistiveTouch there first.
 
-Run the HDMI workflow end to end: launch video, play/pause, leave and return, then sleep and wake. On both iPhone and iPad controllers, verify the screen stays awake only while Drift is foreground-visible and a target accepts input, then restores the prior idle-timer value on disconnect, background, and teardown.
+## If one fails
 
-## Local evidence and privacy
-
-In Connection Help → Compatibility, mark each control Worked or Didn’t work. Open Test Report to record controller/target class and numeric OS, fresh/returning association, Apple Account observation, connect/reconnect/interruption recovery, video launch/playback/sleep-wake, and optional app/adapter/TV context. Use `worked`, `failed`, `unknown`, or `not-observable` for the separately transcribed physical matrix; the in-app report offers Worked, Failed, and Unknown. Never put a device name, account identifier, central identifier, contact detail, or credential in durable evidence.
-
-Diagnostics are generated locally from bounded transport state. Share Test Report or Share Diagnostics only after reviewing the preview; the system share sheet is a deliberate user action. Do not commit a raw user-authored report. Durable evidence may contain scrubbed automatic diagnostics plus a separately reviewed matrix.
-
-This developer-only internal build is ready to install from TestFlight only when its exact server build is `VALID` and attached to the existing `Drift Remote Internal` group. Physical HID behavior cannot be established by the simulator and must be recorded through this matrix. No physical Drag, Scroll, Home, playback, reconnect, restoration, or HDMI result is inferred from green simulator tests.
+Each button is its own press and release, so the others keep working. Its code and whether it's offered are one row in `DriftRemote/Model/RemoteKey.swift`. In Help, "Send details to support" says what the connection was doing. The App Store can't go back a version, so a fix is a small update.

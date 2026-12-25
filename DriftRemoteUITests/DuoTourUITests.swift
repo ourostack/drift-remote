@@ -1,9 +1,11 @@
+import OuroFeel
+import OuroFeelCore
 import OuroHXTesting
 import XCTest
 
 /// Drift on a real iPhone Duo simulator, folded by Xcode's Device Hub: open wide, the book held half open, shut on
-/// the cover screen, stood half open on a table, open tall, and shut sideways. In every pose nothing to touch or read
-/// sits on the fold, and the remote uses the whole screen.
+/// the cover screen, stood half open on a table, open tall, and shut sideways, with Help and the keyboard up. In
+/// every pose nothing to touch or read sits on the fold, and the remote uses the whole screen.
 ///
 /// Only the Duo tour workflow runs it (.github/workflows/duo-tour.yml): it needs Xcode 27.1, an iPhone Duo and
 /// `ouro-devicehub serve`, which moves the hinge when `OuroDuoHinge` asks. Everywhere else it skips. Each pose is
@@ -13,18 +15,39 @@ import XCTest
 final class DuoTourUITests: XCTestCase {
     private let patience: TimeInterval = 20
     private var shots: URL?
+    private var app: XCUIApplication!
+    private var hinge: OuroDuoHinge!
+
+    private let buttons = ["back", "type", "home", "volumeDown", "playPause", "volumeUp"].map { "remote.control.\($0)" }
+    private var remote: [String] { buttons + ["remote.trackpad", "remote.status", "remote.sleep", "remote.more"] }
 
     override func setUpWithError() throws {
         continueAfterFailure = true
         executionTimeAllowance = 900
     }
 
-    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+    private func element(_ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
+    private var fold: XCUIElement { element("ouro.fold") }
+    private var window: CGRect { app.windows.firstMatch.frame }
+
+    private func launch(_ fixture: String) {
+        app.terminate()
+        app.launchArguments = ["-drift-fixture", fixture, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+    }
+
+    private func waitUntil(_ what: String, _ holds: @escaping () -> Bool) {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in holds() }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation], timeout: patience), .completed, what)
+    }
+
     /// The app's own screen, saved beside the Mac's picture of the same pose. The simulator shares the Mac's disk.
-    private func keep(_ app: XCUIApplication, _ name: String, hinge: OuroDuoHinge) throws {
+    /// `clockMisread`: skip the check that nothing is under the clock, where the kit finds the clock in the wrong place
+    /// (https://github.com/ourostack/ouro-ui-apple/issues/467). The Mac's picture shows where it really is.
+    private func keep(_ name: String, clockMisread: Bool = false) throws {
         try hinge.shot(name)
         let screenshot = app.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
@@ -35,83 +58,84 @@ final class DuoTourUITests: XCTestCase {
             try FileManager.default.createDirectory(at: shots, withIntermediateDirectories: true)
             try screenshot.pngRepresentation.write(to: shots.appendingPathComponent("app-\(name).png"))
         }
+        let feel = OuroFeel(app)
+        var results = clockMisread ? [] : [feel.clearOfChrome()]
+        // XCUITest's pictures of the inner screen are black (ourostack/ouro-ui-apple#178), so words can be read only on
+        // the cover. The Mac's pictures of the inner screen are looked at by eye.
+        if min(window.width, window.height) < 600 { results.append(feel.wordsAreWhole()) }
+        for result in results where !result.passed {
+            XCTFail("\(name): \(result.text)")
+        }
     }
 
-    private var controls: [String] { ["remote.control.back", "remote.control.home", "remote.control.playPause"] }
-
-    /// Everything named is on screen, whole, and clear of the fold.
-    private func assertClearOfTheFold(_ app: XCUIApplication, _ identifiers: [String], pose: String, file: StaticString = #filePath, line: UInt = #line) {
-        let fold = element(app, "ouro.fold").frame
-        let window = app.windows.firstMatch.frame
+    /// Everything named is on screen, whole, and clear of the fold when there is one.
+    private func assertWhole(_ identifiers: [String], pose: String) {
+        let crease = fold.exists ? fold.frame : .null
         for identifier in identifiers {
-            let frame = element(app, identifier).frame
-            XCTAssertFalse(frame.isEmpty, "\(pose): \(identifier) is missing", file: file, line: line)
-            XCTAssertFalse(frame.intersects(fold), "\(pose): \(identifier) at \(frame) crosses the fold at \(fold)", file: file, line: line)
-            XCTAssertTrue(window.insetBy(dx: -0.5, dy: -0.5).contains(frame), "\(pose): \(identifier) at \(frame) runs off the screen \(window)", file: file, line: line)
+            let frame = element(identifier).frame
+            XCTAssertFalse(frame.isEmpty, "\(pose): \(identifier) is missing")
+            XCTAssertFalse(frame.intersects(crease), "\(pose): \(identifier) at \(frame) crosses the fold at \(crease)")
+            XCTAssertTrue(window.insetBy(dx: -0.5, dy: -0.5).contains(frame), "\(pose): \(identifier) at \(frame) runs off \(window)")
+        }
+        for button in buttons where identifiers.contains(button) {
+            XCTAssertGreaterThanOrEqual(min(element(button).frame.width, element(button).frame.height), 59.5, "\(pose): \(button) is small")
         }
     }
 
-    /// Open wide: status and buttons on the left page, the trackpad on the right.
-    private func assertBook(_ app: XCUIApplication, pose: String) {
-        let fold = element(app, "ouro.fold")
+    /// Open wide: the trackpad on one page, the buttons on the other.
+    private func assertBook(_ pose: String, buttonsOnLeft: Bool = false) {
         XCTAssertTrue(fold.waitForExistence(timeout: patience), "\(pose): the Duo should be a book")
-        XCTAssertGreaterThan(fold.frame.height, fold.frame.width, "\(pose): the fold stands upright: \(fold.frame)")
-        let trackpad = element(app, "remote.trackpad")
-        XCTAssertTrue(trackpad.waitForExistence(timeout: patience))
-        assertClearOfTheFold(app, controls + ["remote.trackpad", "remote.status.title", "remote.legend", "remote.help"], pose: pose)
-        XCTAssertGreaterThanOrEqual(trackpad.frame.minX, fold.frame.maxX, "\(pose): the trackpad belongs on the right page")
-        for identifier in controls + ["remote.status.title", "remote.legend", "remote.help"] {
-            XCTAssertLessThanOrEqual(element(app, identifier).frame.maxX, fold.frame.minX, "\(pose): \(identifier) belongs on the left page")
+        waitUntil("\(pose): the fold stands upright") { self.fold.frame.height > self.fold.frame.width }
+        waitUntil("\(pose): the trackpad has its own page") {
+            let pad = self.element("remote.trackpad").frame, button = self.element("remote.control.playPause").frame
+            return buttonsOnLeft ? button.maxX <= self.fold.frame.minX && pad.minX >= self.fold.frame.maxX
+                : pad.maxX <= self.fold.frame.minX && button.minX >= self.fold.frame.maxX
         }
-        // The trackpad has its page: it starts beside the fold and runs to the safe edge.
-        // (The Duo keeps the clock in a strip down its camera side, so a page is narrower than half the glass.)
-        let window = app.windows.firstMatch.frame
-        XCTAssertLessThanOrEqual(trackpad.frame.minX, fold.frame.maxX + 48, "\(pose): the trackpad should start beside the fold")
-        XCTAssertGreaterThanOrEqual(trackpad.frame.width, 300, "\(pose): the trackpad should fill its page's width")
-        XCTAssertGreaterThanOrEqual(trackpad.frame.height, window.height * 0.7, "\(pose): the trackpad should fill its page's height")
+        assertWhole(remote, pose: pose)
+        let pad = element("remote.trackpad").frame
+        XCTAssertGreaterThanOrEqual(pad.width, 300, "\(pose): the trackpad should fill its page's width")
+        XCTAssertGreaterThanOrEqual(pad.height, window.height * 0.7, "\(pose): the trackpad should fill its page's height")
     }
 
-    /// Open tall: status on the upper half, the trackpad and buttons on the lower.
-    private func assertTabletop(_ app: XCUIApplication, pose: String) {
-        let fold = element(app, "ouro.fold")
+    /// Open tall: the whole remote on the lower half, which lies flat.
+    private func assertTabletop(_ pose: String) {
         XCTAssertTrue(fold.waitForExistence(timeout: patience), "\(pose): the Duo should be two halves")
-        let trackpad = element(app, "remote.trackpad")
-        XCTAssertTrue(trackpad.waitForExistence(timeout: patience))
-        let turned = NSPredicate { _, _ in fold.frame.width > fold.frame.height }
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: turned, object: nil)], timeout: patience), .completed,
-                       "\(pose): the fold lies across: \(fold.frame)")
-        assertClearOfTheFold(app, controls + ["remote.trackpad", "remote.status.title", "remote.legend", "remote.help"], pose: pose)
-        for identifier in controls + ["remote.trackpad"] {
-            XCTAssertGreaterThanOrEqual(element(app, identifier).frame.minY, fold.frame.maxY, "\(pose): \(identifier) belongs on the lower half, which lies flat")
-        }
-        for identifier in ["remote.status.title", "remote.legend", "remote.help"] {
-            XCTAssertLessThanOrEqual(element(app, identifier).frame.maxY, fold.frame.minY, "\(pose): \(identifier) belongs on the upper half")
-        }
-        let window = app.windows.firstMatch.frame
-        XCTAssertGreaterThanOrEqual(trackpad.frame.width, window.width - 80, "\(pose): the trackpad should fill the half's width")
-        XCTAssertGreaterThanOrEqual(trackpad.frame.height, 240, "\(pose): the trackpad should keep most of the lower half")
+        waitUntil("\(pose): the fold lies across") { self.fold.frame.width > self.fold.frame.height }
+        waitUntil("\(pose): the remote is on the lower half") { self.element("remote.trackpad").frame.minY >= self.fold.frame.maxY }
+        assertWhole(remote, pose: pose)
+        XCTAssertGreaterThanOrEqual(element("remote.trackpad").frame.height, 120, "\(pose): the trackpad should keep its share")
     }
 
     /// Shut: one remote that fills the cover screen, and no fold to lay out around.
-    private func assertCover(_ app: XCUIApplication, pose: String) {
-        let trackpad = element(app, "remote.trackpad")
-        XCTAssertTrue(trackpad.waitForExistence(timeout: patience))
-        let fold = element(app, "ouro.fold")
-        let gone = NSPredicate { _, _ in !fold.exists }
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: nil)], timeout: patience), .completed,
-                       "\(pose): the cover screen has no fold")
-        let window = app.windows.firstMatch.frame
-        // The cover keeps the clock in a strip down its camera side; the remote fills the rest.
-        XCTAssertLessThanOrEqual(trackpad.frame.minX, 24, "\(pose): the trackpad should start at the cover's edge")
-        XCTAssertGreaterThanOrEqual(trackpad.frame.width, 320, "\(pose): the trackpad should fill the cover's width")
-        for identifier in controls + ["remote.status.title", "remote.help"] {
-            let frame = element(app, identifier).frame
-            XCTAssertFalse(frame.isEmpty, "\(pose): \(identifier) is missing")
-            XCTAssertTrue(window.insetBy(dx: -0.5, dy: -0.5).contains(frame), "\(pose): \(identifier) at \(frame) runs off the cover \(window)")
+    private func assertCover(_ pose: String) {
+        waitUntil("\(pose): the cover screen has no fold") { !self.fold.exists }
+        XCTAssertTrue(element("remote.trackpad").waitForExistence(timeout: patience))
+        assertWhole(remote, pose: pose)
+    }
+
+    /// The keyboard is up, and the line, Done and the trackpad are all clear of it.
+    private func assertTyping(_ pose: String, trackpad: Bool = true) {
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: patience), "\(pose): the keyboard should be up")
+        app.putKeyboardTipAway()
+        waitUntil("\(pose): the line should sit above the keyboard") {
+            let line = self.element("type.line").frame
+            return !line.isEmpty && line.maxY <= self.app.keyboards.firstMatch.frame.minY + 1
         }
-        for identifier in controls {
-            XCTAssertGreaterThanOrEqual(element(app, identifier).frame.minY, trackpad.frame.maxY, "\(pose): \(identifier) belongs under the trackpad")
+        assertWhole(["type.line", "type.done", "type.hint"] + (trackpad ? ["remote.trackpad"] : []), pose: pose)
+        if trackpad {
+            XCTAssertGreaterThanOrEqual(element("remote.trackpad").frame.height, 100, "\(pose): the trackpad has to be usable")
         }
+    }
+
+    private func openHelp() {
+        element("remote.more").tap()
+        app.buttons["Help"].firstMatch.tap()
+        XCTAssertTrue(element("help.content").waitForExistence(timeout: patience), "Help should open")
+    }
+
+    private func closeHelp() {
+        app.buttons["Close Help"].firstMatch.tap()
+        XCTAssertTrue(element("help.content").waitForNonExistence(timeout: patience), "Help should close")
     }
 
     func testARealDuoThroughEveryPose() throws {
@@ -119,110 +143,114 @@ final class DuoTourUITests: XCTestCase {
             throw XCTSkip("Needs an iPhone Duo and ouro-devicehub serve; the Duo tour workflow runs it.")
         }
         shots = URL(fileURLWithPath: directory, isDirectory: true).appendingPathComponent("shots", isDirectory: true)
-        let hinge = try OuroDuoHinge()
+        hinge = try OuroDuoHinge()
+        app = XCUIApplication()
         try hinge.set(.open)
+        launch("connected")
 
-        let app = XCUIApplication()
-        app.launchArguments = ["-drift-fixture", "connected", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
-
-        // Open wide: a book.
-        assertBook(app, pose: "open wide")
-        try keep(app, "1-open-wide", hinge: hinge)
-
-        // A glide on the right page still moves the pointer.
-        let trackpad = element(app, "remote.trackpad")
+        // Open wide: a book, and a slide still moves the pointer.
+        assertBook("open wide")
+        try keep("01-open-wide")
+        let trackpad = element("remote.trackpad")
         trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
             .press(forDuration: 0.05, thenDragTo: trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.4)))
-        let trace = element(app, "remote.trackpad.trace")
-        XCTAssertTrue((trace.value as? String ?? "").contains("motion"), "open wide: a glide should move the pointer; trace \(String(describing: trace.value))")
+        XCTAssertTrue((element("remote.trackpad.trace").value as? String ?? "").contains("motion"), "open wide: a slide should move the pointer")
 
-        // Help opens on the left page; the whole remote moves to the right page and stays live.
-        element(app, "remote.help").tap()
-        let help = app.navigationBars["Connection Help"]
-        XCTAssertTrue(help.waitForExistence(timeout: patience), "open wide: Help should open")
-        let fold = element(app, "ouro.fold")
-        XCTAssertLessThanOrEqual(help.frame.maxX, fold.frame.minX, "open wide: Help belongs on the left page, not across the fold")
-        XCTAssertLessThanOrEqual(element(app, "pairing.sheet").frame.maxX, fold.frame.minX, "open wide: all of Help stays on the left page")
-        for identifier in controls + ["remote.trackpad", "remote.status.title"] {
-            XCTAssertGreaterThanOrEqual(element(app, identifier).frame.minX, fold.frame.maxX, "open wide with Help: \(identifier) belongs on the right page")
-        }
-        try keep(app, "2-open-wide-help", hinge: hinge)
-        help.buttons["Done"].tap()
-        assertBook(app, pose: "open wide after Help")
+        // Issue 19: the buttons move to the other page, and back.
+        element("remote.more").tap()
+        app.buttons["Move buttons to the left"].firstMatch.tap()
+        assertBook("buttons on the left", buttonsOnLeft: true)
+        try keep("02-buttons-on-the-left")
+        element("remote.more").tap()
+        app.buttons["Move buttons to the right"].firstMatch.tap()
+        assertBook("buttons back on the right")
+
+        openHelp()
+        XCTAssertFalse(app.buttons["Close Help"].firstMatch.frame.intersects(fold.frame), "open wide: Help stays off the fold")
+        try keep("03-open-wide-help")
+        closeHelp()
 
         // The book held half open is still a book.
         try hinge.set(.partiallyOpen)
-        assertBook(app, pose: "half open")
-        try keep(app, "3-half-open", hinge: hinge)
+        assertBook("half open")
+        try keep("04-half-open")
 
         // Shut: the cover screen is a whole remote.
         try hinge.set(.closed)
-        assertCover(app, pose: "closed")
-        try keep(app, "4-closed", hinge: hinge)
+        assertCover("closed")
+        try keep("05-closed")
 
-        // Help opened on the cover is still open when the Duo is: it moves to the left page instead of closing.
-        element(app, "remote.help").tap()
-        XCTAssertTrue(help.waitForExistence(timeout: patience), "closed: Help should open over the cover's remote")
-        try hinge.set(.open)
-        XCTAssertTrue(fold.waitForExistence(timeout: patience), "opened with Help up: the Duo should be a book")
-        XCTAssertTrue(help.waitForExistence(timeout: patience), "opened with Help up: Help should still be open")
-        XCTAssertLessThanOrEqual(element(app, "pairing.sheet").frame.maxX, fold.frame.minX, "opened with Help up: Help belongs on the left page")
-        XCTAssertGreaterThanOrEqual(element(app, "remote.trackpad").frame.minX, fold.frame.maxX, "opened with Help up: the remote stays live on the right page")
-        // And shut again with Help up, it is a sheet over the cover again.
-        try hinge.set(.closed)
-        XCTAssertTrue(help.waitForExistence(timeout: patience), "shut with Help up: Help should still be open")
-        help.buttons["Done"].tap()
-        assertCover(app, pose: "closed after Help")
+        // Typing on the cover, where the room is shortest: a line too long to fit, then the keyboard put away.
+        element("remote.control.type").tap()
+        assertTyping("closed, typing")
+        app.typeText("the grand budapest hotel and other films about hotels")
+        XCTAssertEqual(element("type.line").value as? String, "the grand budapest hotel and other films about hotels")
+        assertTyping("closed, a long line")
+        try keep("06-closed-typing")
+        element("type.done").tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: patience), "closed: Done should put the keyboard away")
+        assertCover("closed after typing")
+        try keep("07-closed-after-typing")
 
-        // Opened again, turned a quarter and bent: stood on a table like a small laptop.
+        // Help opened on the cover is still open when the Duo is.
+        openHelp()
         try hinge.set(.open)
+        XCTAssertTrue(fold.waitForExistence(timeout: patience))
+        XCTAssertTrue(element("help.content").waitForExistence(timeout: patience), "opened with Help up: Help should still be open")
+        closeHelp()
+
+        // Typing on the open book.
+        element("remote.control.type").tap()
+        assertTyping("open wide, typing")
+        try keep("08-open-wide-typing")
+        element("type.done").tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: patience))
+
+        // Turned a quarter and bent: stood on a table like a small laptop.
         try hinge.rotateRight()
         try hinge.set(.partiallyOpen)
-        assertTabletop(app, pose: "standing")
-        try keep(app, "5-standing", hinge: hinge)
+        assertTabletop("standing")
+        try keep("09-standing")
 
-        // Flat again, still tall: the same two halves, so nothing lies on the crease.
+        // Issue 20: flat again, still tall, the same two halves, so nothing lies on the crease.
         try hinge.set(.open)
-        assertTabletop(app, pose: "open tall")
-        try keep(app, "6-open-tall", hinge: hinge)
-
-        // Help opens on the upper half; the remote keeps the lower half.
-        element(app, "remote.help").tap()
-        XCTAssertTrue(help.waitForExistence(timeout: patience), "open tall: Help should open")
-        XCTAssertLessThanOrEqual(element(app, "pairing.sheet").frame.maxY, fold.frame.minY, "open tall: Help belongs on the upper half")
-        for identifier in controls + ["remote.trackpad", "remote.status.title"] {
-            XCTAssertGreaterThanOrEqual(element(app, identifier).frame.minY, fold.frame.maxY, "open tall with Help: \(identifier) belongs on the lower half")
-        }
-        try keep(app, "7-open-tall-help", hinge: hinge)
-        help.buttons["Done"].tap()
+        assertTabletop("open tall")
+        try keep("10-open-tall")
+        element("remote.control.type").tap()
+        assertTyping("open tall, typing")
+        app.typeText("moon")
+        XCTAssertEqual(element("type.line").value as? String, "moon")
+        assertTyping("open tall, typed")
+        try keep("11-open-tall-typing")
+        element("type.done").tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: patience))
+        openHelp()
+        try keep("12-open-tall-help", clockMisread: true)
+        closeHelp()
 
         // Shut while turned: the cover screen sideways is still a whole remote.
         try hinge.set(.closed)
-        let sideways = element(app, "remote.trackpad")
-        XCTAssertTrue(sideways.waitForExistence(timeout: patience))
-        XCTAssertFalse(element(app, "ouro.fold").exists, "closed sideways: the cover screen has no fold")
-        for identifier in controls + ["remote.help"] {
-            XCTAssertTrue(element(app, identifier).isHittable, "closed sideways: \(identifier) should be on screen")
-        }
-        try keep(app, "8-closed-sideways", hinge: hinge)
+        assertCover("closed sideways")
+        try keep("13-closed-sideways")
+        element("remote.control.type").tap()
+        assertTyping("closed sideways, typing", trackpad: false)
+        try keep("14-closed-sideways-typing")
+        element("type.done").tap()
 
-        // Leave the Duo open wide and upright, as it started.
+        // Back to open wide and upright, as it started.
         try hinge.set(.open)
-        try hinge.rotateRight()
-        try hinge.rotateRight()
-        try hinge.rotateRight()
+        for _ in 0..<3 { try hinge.rotateRight() }
 
-        // Launched straight into Help on the open Duo (as the App Store's picture is taken), Help is on the left page.
-        app.terminate()
-        app.launchArguments = ["-drift-fixture", "pairingHelp", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
-        XCTAssertTrue(fold.waitForExistence(timeout: patience), "launched into Help: the Duo should be a book")
-        XCTAssertTrue(help.waitForExistence(timeout: patience), "launched into Help: Help should be open")
-        let sheet = element(app, "pairing.sheet")
-        let settled = NSPredicate { _, _ in sheet.exists && sheet.frame.maxX <= fold.frame.minX }
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: settled, object: nil)], timeout: patience), .completed,
-                       "launched into Help: Help belongs on the left page")
-        try keep(app, "9-launched-into-help", hinge: hinge)
+        // The first screens, and the dark one.
+        for (fixture, name, sign) in [("readyToPair", "15-connect", "setup.title"), ("night", "16-night", "night.cover")] {
+            launch(fixture)
+            XCTAssertTrue(element(sign).waitForExistence(timeout: patience), name)
+            try keep(name)
+        }
+        try hinge.set(.closed)
+        launch("readyToPair")
+        XCTAssertTrue(element("setup.title").waitForExistence(timeout: patience))
+        try keep("17-closed-connect")
+        try hinge.set(.open)
     }
 }

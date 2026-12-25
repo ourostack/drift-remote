@@ -64,9 +64,8 @@ final class IdleTimerPolicyOwnerTests: XCTestCase {
     }
 
     func testDefaultOwnersUseTheProcessGlobalProductionLease() {
+        // The app these tests run inside may be keeping the phone awake itself.
         let original = UIApplication.shared.isIdleTimerDisabled
-        UIApplication.shared.isIdleTimerDisabled = false
-        defer { UIApplication.shared.isIdleTimerDisabled = original }
         let first = IdleTimerPolicyOwner()
         let second = IdleTimerPolicyOwner()
 
@@ -77,50 +76,45 @@ final class IdleTimerPolicyOwnerTests: XCTestCase {
         first.setDemand(false)
         XCTAssertTrue(UIApplication.shared.isIdleTimerDisabled)
         second.setDemand(false)
-        XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled)
+        XCTAssertEqual(UIApplication.shared.isIdleTimerDisabled, original)
     }
 
-    func testPeripheralDiagnosticDefaultsAreEmptyAndSafelyClearable() {
-        let fake = IdleTimerFakePeripheralController()
-
-        XCTAssertTrue(fake.diagnosticJournal.isEmpty)
-        fake.clearDiagnosticJournal()
-        XCTAssertTrue(fake.diagnosticJournal.isEmpty)
-    }
-
-    func testCoordinatorDemandsOnlyWhileVisibleActiveAndInputAccepted() {
+    func testThePhoneStaysReadyWhileLookingAndAllThroughAFilmThenLetsGo() {
         let endpoint = FakeIdleTimerEndpoint(initial: false)
-        let owner = IdleTimerPolicyOwner(endpoint: endpoint)
         let fake = IdleTimerFakePeripheralController()
-        let backend = MemoryPreferenceBackend(storage: ["drift.onboardingCompleted": true])
+        var time = Date(timeIntervalSince1970: 0)
         let coordinator = RemoteCoordinator(
-            preferences: DriftPreferences(backend: backend),
+            preferences: DriftPreferences(backend: MemoryPreferenceBackend(storage: ["drift.onboardingCompleted": true])),
             fixtureName: nil,
             peripheralFactory: { fake },
             haptic: { _ in },
-            idleTimerOwner: owner
+            idleTimerOwner: IdleTimerPolicyOwner(endpoint: endpoint),
+            now: { time },
+            screenReaderRunning: { false }
         )
-
         coordinator.viewAppeared()
-        coordinator.scenePhaseChanged(.active)
         XCTAssertTrue(endpoint.assignments.isEmpty)
-
-        fake.emit(acceptedSnapshot(epoch: 1))
-        XCTAssertEqual(endpoint.assignments, [true])
-
-        fake.emit(acceptedSnapshot(epoch: 1, sequence: 2))
-        coordinator.viewAppeared()
-        XCTAssertEqual(endpoint.assignments, [true])
-
-        coordinator.scenePhaseChanged(.inactive)
-        XCTAssertEqual(endpoint.assignments, [true, false])
-
         coordinator.scenePhaseChanged(.active)
-        fake.emit(acceptedSnapshot(epoch: 2, sequence: 3))
-        XCTAssertEqual(endpoint.assignments, [true, false, true])
+        XCTAssertTrue(endpoint.isIdleTimerDisabled, "awake while someone sets up the iPad")
 
-        fake.emit(.testSnapshot(managerState: .poweredOff, databasePhase: .absent))
-        XCTAssertEqual(endpoint.assignments, [true, false, true, false])
+        time += 9 * 60
+        fake.emit(acceptedSnapshot(epoch: 1))
+        time += 2 * 60 * 60 + 45 * 60
+        coordinator.updateNight()
+        XCTAssertTrue(endpoint.isIdleTimerDisabled, "still ready at the end of a long film")
+        XCTAssertTrue(coordinator.isDark)
+
+        time += 10 * 60
+        coordinator.updateNight()
+        XCTAssertFalse(endpoint.isIdleTimerDisabled, "three hours after the last touch, the phone may lock")
+        fake.emit(acceptedSnapshot(epoch: 2, sequence: 2))
+        XCTAssertFalse(endpoint.isIdleTimerDisabled, "a new connection in the night doesn't wake it")
+
+        coordinator.touched()
+        XCTAssertTrue(endpoint.isIdleTimerDisabled)
+        XCTAssertFalse(coordinator.isDark)
+        coordinator.scenePhaseChanged(.inactive)
+        XCTAssertFalse(endpoint.isIdleTimerDisabled)
     }
 
     func testViewTeardownAndControllerStopRestorePriorState() {
@@ -255,9 +249,8 @@ private final class IdleTimerFakePeripheralController: HIDPeripheralControlling 
     func sendMotion(x: Int8, y: Int8) -> Bool { true }
     func sendScroll(detents: Int8) -> Bool { true }
     func sendClick() -> Bool { true }
-    func sendBack() -> Bool { true }
-    func sendHome() -> Bool { true }
-    func sendPlayPause() -> Bool { true }
+    func send(_ press: HIDPress) -> Bool { true }
+    var isIdle: Bool { true }
     func beginDrag() -> Bool { true }
     func sendDragMotion(x: Int8, y: Int8) -> Bool { true }
     func endDrag() -> Bool { true }

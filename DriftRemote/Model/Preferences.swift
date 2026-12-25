@@ -27,35 +27,8 @@ enum TargetKind: String, CaseIterable, Codable, Sendable {
     var label: String { self == .ipad ? "iPad" : "iPhone" }
 }
 
-enum CompatibilityResult: String, CaseIterable, Codable, Sendable {
-    case unverified
-    case passed
-    case failed
-
-    var label: String {
-        switch self {
-        case .unverified: "Not tested yet"
-        case .passed: "Worked on this device"
-        case .failed: "Didn’t work on this device"
-        }
-    }
-}
-
-enum CompatibilityCheck: String, CaseIterable, Hashable, Codable, Sendable {
-    case pointer
-    case click
-    case drag
-    case scroll
-    case back
-    case home
-    case playPause
-}
-
 struct DriftPreferences {
     private let backend: PreferenceBackend
-
-    private static let compatibilitySchemaKey = "drift.compatibility.schemaVersion"
-    private static let compatibilitySchemaVersion = 3
 
     init(backend: PreferenceBackend = UserDefaults.standard) {
         self.backend = backend
@@ -79,44 +52,24 @@ struct DriftPreferences {
         nonmutating set { backend.set(newValue, forKey: "drift.hadConnectedBefore") }
     }
 
-    var compatibility: [CompatibilityCheck: CompatibilityResult] {
-        guard migrateCompatibilityIfNeeded() else {
-            return Dictionary(uniqueKeysWithValues: CompatibilityCheck.allCases.map { ($0, .unverified) })
+    /// The person has moved the pointer or opened something, so the trackpad no longer needs to say how.
+    var gesturesLearned: Bool {
+        get { backend.object(forKey: "drift.gesturesLearned") as? Bool ?? false }
+        nonmutating set { backend.set(newValue, forKey: "drift.gesturesLearned") }
+    }
+
+    /// Where the buttons stand beside the trackpad: true puts them on the left.
+    var buttonsOnLeft: Bool {
+        get { backend.object(forKey: "drift.buttonsOnLeft") as? Bool ?? false }
+        nonmutating set { backend.set(newValue, forKey: "drift.buttonsOnLeft") }
+    }
+
+    /// Clears what the What Works and Test Report screens kept, which Drift had until 1.2.
+    func removeRetired() {
+        let checks = ["pointer", "click", "drag", "scroll", "back", "home", "playPause", "schemaVersion"]
+        for key in checks.map({ "drift.compatibility.\($0)" }) + ["drift.physicalTestReport.v1"]
+        where backend.object(forKey: key) != nil {
+            backend.removeObject(forKey: key)
         }
-        return Dictionary(uniqueKeysWithValues: CompatibilityCheck.allCases.map { check in
-            let key = Self.compatibilityKey(for: check)
-            let value = (backend.object(forKey: key) as? String).flatMap(CompatibilityResult.init(rawValue:)) ?? .unverified
-            return (check, value)
-        })
-    }
-
-    func setCompatibility(_ result: CompatibilityResult, for check: CompatibilityCheck) {
-        guard migrateCompatibilityIfNeeded() else { return }
-        backend.set(result.rawValue, forKey: Self.compatibilityKey(for: check))
-    }
-
-    func resetCompatibility() {
-        _ = migrateCompatibilityIfNeeded()
-        CompatibilityCheck.allCases.forEach { backend.removeObject(forKey: Self.compatibilityKey(for: $0)) }
-    }
-
-    static func compatibilityKey(for check: CompatibilityCheck) -> String {
-        "drift.compatibility.\(check.rawValue)"
-    }
-
-    @discardableResult
-    private func migrateCompatibilityIfNeeded() -> Bool {
-        let version = backend.object(forKey: Self.compatibilitySchemaKey) as? Int
-        if let version, version > Self.compatibilitySchemaVersion { return false }
-        guard version != Self.compatibilitySchemaVersion else { return true }
-        if version == 2 {
-            backend.removeObject(forKey: Self.compatibilityKey(for: .scroll))
-        } else {
-            backend.removeObject(forKey: Self.compatibilityKey(for: .home))
-            backend.removeObject(forKey: Self.compatibilityKey(for: .drag))
-            backend.removeObject(forKey: Self.compatibilityKey(for: .scroll))
-        }
-        backend.set(Self.compatibilitySchemaVersion, forKey: Self.compatibilitySchemaKey)
-        return true
     }
 }

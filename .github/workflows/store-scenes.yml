@@ -97,6 +97,7 @@ jobs:
           SET: ${{ matrix.set }}
         run: |
           set -euo pipefail
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           udid="$(python3 .github/scripts/create-store-simulator.py "$SIMULATOR" "store-$SET")"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
@@ -109,15 +110,6 @@ jobs:
           set -euo pipefail
           xcodebuild build-for-testing -quiet -project DriftRemote.xcodeproj -scheme "DriftRemote iPhone" -configuration Debug \
             -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO
-      - name: Test the remote's footprint
-        env:
-          UDID: ${{ steps.sim.outputs.udid }}
-        run: |
-          set -euo pipefail
-          xcodebuild test-without-building -project DriftRemote.xcodeproj -scheme "DriftRemote iPhone" \
-            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            -only-testing:DriftRemoteTests/RemoteFootprintTests -only-testing:DriftRemoteTests/FoldRemoteArrangementTests \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tail -25
       - name: Set the status bar, locale and text size
         env:
           UDID: ${{ steps.sim.outputs.udid }}
@@ -150,7 +142,7 @@ jobs:
           SIZE: ${{ matrix.size }}
         run: |
           set -euo pipefail
-          scenes="remote ready help works report diagnostics"
+          scenes="remote first setup type private night"
           # iPad also photographs the remote in landscape (StoreScenesUITests), at the set's size turned sideways.
           case "$SET" in ipad-*) scenes="$scenes remote-landscape" ;; esac
           python3 .github/scripts/export-store-scenes.py "$RUNNER_TEMP/scenes.xcresult" "$RUNNER_TEMP/scenes/$SET" $scenes

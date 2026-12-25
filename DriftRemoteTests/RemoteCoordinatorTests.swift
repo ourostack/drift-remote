@@ -17,7 +17,7 @@ final class RemoteCoordinatorTests: XCTestCase {
         XCTAssertEqual(fake.beginDragCount, 1)
         XCTAssertEqual(fake.dragMotion, [PointerPacket(x: 1, y: -1)])
         XCTAssertEqual(fake.endDragCount, 1)
-        XCTAssertEqual(haptics, [.dragBegan])
+        XCTAssertEqual(haptics, [.connected, .dragBegan])
     }
 
     func testRejectedDragWarnsAndNeverEndsUnacceptedButton() {
@@ -30,7 +30,7 @@ final class RemoteCoordinatorTests: XCTestCase {
         XCTAssertFalse(coordinator.beginDrag())
         coordinator.endDrag()
         XCTAssertEqual(fake.endDragCount, 0)
-        XCTAssertEqual(haptics, [.warning])
+        XCTAssertEqual(haptics, [.connected, .warning])
     }
 
     func testInactiveBackgroundAndConnectionLossEndDrag() {
@@ -153,7 +153,7 @@ final class RemoteCoordinatorTests: XCTestCase {
 
         coordinator.scenePhaseChanged(.active)
         coordinator.scenePhaseChanged(.background)
-        XCTAssertEqual(coordinator.session.kind, .controllerSuspended)
+        XCTAssertEqual(coordinator.session.kind, .permissionPrimer)
         coordinator.scenePhaseChanged(.active)
 
         XCTAssertEqual(coordinator.session.kind, .permissionPrimer)
@@ -214,9 +214,9 @@ final class RemoteCoordinatorTests: XCTestCase {
         let coordinator = makeCoordinator(fake: fake, haptics: { haptics.append($0) })
         fake.emitConnected(capabilities: RemoteCapability.allCases)
 
-        for action in [RemoteAction.click, .back, .home, .playPause] { coordinator.perform(action) }
-        XCTAssertEqual(fake.actions, [.click, .back, .home, .playPause])
-        XCTAssertEqual(haptics, [.accepted(.click), .accepted(.back), .accepted(.home), .accepted(.playPause)])
+        for action in [RemoteAction.click, .key(.back), .key(.home), .key(.playPause)] { coordinator.perform(action) }
+        XCTAssertEqual(fake.actions, [.click, .key(.back), .key(.home), .key(.playPause)])
+        XCTAssertEqual(haptics, [.connected, .accepted(.click), .accepted(.key(.back)), .accepted(.key(.home)), .accepted(.key(.playPause))])
 
         fake.acceptsActions = false
         coordinator.perform(.click)
@@ -225,7 +225,7 @@ final class RemoteCoordinatorTests: XCTestCase {
         fake.stop()
     }
 
-    func testUnavailableInputAndCompatibilityMutationWarnAndPersist() {
+    func testUnavailableInputWarns() {
         var haptics: [RemoteHapticEvent] = []
         let unavailable = RemoteCoordinator(
             preferences: DriftPreferences(backend: MemoryPreferenceBackend()),
@@ -235,20 +235,6 @@ final class RemoteCoordinatorTests: XCTestCase {
         unavailable.perform(.click)
         unavailable.unavailableTrackpadTap()
         XCTAssertEqual(haptics, [.warning, .warning])
-
-        let backend = MemoryPreferenceBackend(storage: ["drift.onboardingCompleted": true])
-        let coordinator = RemoteCoordinator(
-            preferences: DriftPreferences(backend: backend),
-            fixtureName: nil,
-            peripheralFactory: { FakePeripheralController() },
-            haptic: { _ in }
-        )
-        coordinator.perform(.click)
-        coordinator.setCompatibility(.passed, for: .drag)
-        XCTAssertEqual(coordinator.compatibility[.drag], .passed)
-        XCTAssertEqual(backend.object(forKey: "drift.compatibility.drag") as? String, CompatibilityResult.passed.rawValue)
-        coordinator.resetCompatibility()
-        XCTAssertTrue(coordinator.compatibility.values.allSatisfy { $0 == .unverified })
     }
 
     func testDefaultWarningHapticPathIsSafe() {
@@ -259,118 +245,178 @@ final class RemoteCoordinatorTests: XCTestCase {
         coordinator.perform(.click)
     }
 
-    func testPhysicalReportSaveResetAndExactShareBundleUseCanonicalState() throws {
-        let backend = MemoryPreferenceBackend(storage: ["drift.onboardingCompleted": true])
-        let store = PhysicalTestReportStore(
-            backend: backend,
-            controllerContext: {
-                .init(controllerClass: .iphone, controllerOS: .init(major: 26, minor: 4, patch: 1))
+    func testSupportDetailsSayTypeWasUsedAndNeverWhatWasTyped() throws {
+        let fake = FakePeripheralController()
+        let coordinator = makeCoordinator(fake: fake)
+        fake.emitConnected(capabilities: RemoteCapability.allCases, connectionEpoch: 7)
+        XCTAssertFalse(coordinator.supportDetails().typeUsed)
+        coordinator.beginTyping()
+        coordinator.type("moonstruck")
+        let details = coordinator.supportDetails()
+        XCTAssertTrue(details.typeUsed)
+        XCTAssertEqual(details.snapshot.connectionEpoch, 7)
+        let sent = String(decoding: try details.canonicalJSONData(), as: UTF8.self)
+        XCTAssertFalse(sent.contains("moonstruck"))
+    }
+
+    // MARK: Typing
+
+    private func typed(_ text: String) -> [HIDPress] { text.compactMap(KeyStroke.press) }
+
+    func testTypingSendsOneKeyAtATimeInOrder() {
+        let fake = FakePeripheralController()
+        fake.finishesAtOnce = false
+        let coordinator = makeCoordinator(fake: fake)
+        fake.emitConnected(capabilities: RemoteCapability.allCases)
+        coordinator.beginTyping()
+        coordinator.type("Moon")
+        XCTAssertEqual(fake.presses, typed("M"), "the rest wait")
+        fake.finish()
+        XCTAssertEqual(fake.presses, typed("Mo"))
+        fake.acceptsActions = false
+        fake.finish()
+        fake.acceptsActions = true
+        fake.finish()
+        fake.finish()
+        XCTAssertEqual(fake.presses, typed("Moon"), "a refused key goes again, once")
+        XCTAssertEqual(coordinator.typing?.line, "Moon")
+    }
+
+    func testReturnSendsAndClosesAndWhatWasTypedStillArrives() {
+        let fake = FakePeripheralController()
+        fake.finishesAtOnce = false
+        let coordinator = makeCoordinator(fake: fake)
+        fake.emitConnected(capabilities: RemoteCapability.allCases)
+        coordinator.beginTyping()
+        coordinator.type("ab\ncd")
+        XCTAssertNil(coordinator.typing)
+        for _ in 0..<6 { fake.finish() }
+        XCTAssertEqual(fake.presses, typed("ab") + [KeyStroke.returnKey])
+        XCTAssertNil(coordinator.notice)
+    }
+
+    func testDeleteGoesEvenWhenTheLineIsEmptyAndUnsendableCharactersAreRefused() {
+        let fake = FakePeripheralController()
+        let coordinator = makeCoordinator(fake: fake)
+        fake.emitConnected(capabilities: RemoteCapability.allCases)
+        coordinator.beginTyping()
+        coordinator.deleteBackward()
+        coordinator.type("caf\u{e9}")
+        XCTAssertEqual(fake.presses, [KeyStroke.deleteBackward] + typed("caf"))
+        XCTAssertEqual(coordinator.typing, .init(line: "caf", refused: "\u{e9}"))
+        coordinator.type("e")
+        XCTAssertNil(coordinator.typing?.refused)
+        coordinator.deleteBackward()
+        XCTAssertEqual(coordinator.typing?.line, "caf")
+    }
+
+    func testAnotherConnectionNeverGetsKeysMeantForTheLast() {
+        for change in ["reconnected", "lost", "left"] {
+            let fake = FakePeripheralController()
+            fake.finishesAtOnce = false
+            let coordinator = makeCoordinator(fake: fake)
+            fake.emitConnected(capabilities: RemoteCapability.allCases, connectionEpoch: 1)
+            coordinator.beginTyping()
+            coordinator.type("secret")
+            switch change {
+            case "reconnected": fake.emitConnected(capabilities: RemoteCapability.allCases, connectionEpoch: 2)
+            case "lost": fake.emit(.testSnapshot())
+            default: coordinator.scenePhaseChanged(.inactive)
             }
-        )
+            XCTAssertNil(coordinator.typing, change)
+            XCTAssertEqual(coordinator.notice, .typingStopped, change)
+            fake.emitConnected(capabilities: RemoteCapability.allCases, connectionEpoch: 3)
+            for _ in 0..<8 { fake.finish() }
+            XCTAssertEqual(fake.presses, typed("s"), change)
+        }
+    }
+
+    // MARK: Volume
+
+    func testHeldVolumeWaitsForEachPressAndStopsWithTheConnection() {
+        let fake = FakePeripheralController()
+        fake.finishesAtOnce = false
+        let coordinator = makeCoordinator(fake: fake)
+        fake.emitConnected(capabilities: RemoteCapability.allCases)
+        coordinator.beginVolume(.volumeUp)
+        coordinator.repeatVolume(.volumeUp)
+        XCTAssertEqual(fake.presses, [RemoteKey.volumeUp.press], "the first is still down")
+        fake.finish()
+        coordinator.repeatVolume(.volumeUp)
+        XCTAssertEqual(fake.presses.count, 2)
+        coordinator.endVolume()
+        fake.finish()
+        fake.emit(.testSnapshot())
+        coordinator.repeatVolume(.volumeUp)
+        XCTAssertEqual(fake.presses.count, 2)
+    }
+
+    func testTheTVVolumeNoteShowsOncePerConnection() {
+        let fake = FakePeripheralController()
+        let coordinator = makeCoordinator(fake: fake)
+        fake.emitConnected(capabilities: RemoteCapability.allCases, connectionEpoch: 1)
+        coordinator.beginVolume(.volumeDown)
+        coordinator.endVolume()
+        XCTAssertEqual(coordinator.notice, .volumeMayBelongToTheTV)
+        coordinator.beginTyping()
+        coordinator.type("a")
+        coordinator.scenePhaseChanged(.inactive)
+        XCTAssertEqual(coordinator.notice, .typingStopped)
+        coordinator.scenePhaseChanged(.active)
+        fake.emitConnected(capabilities: RemoteCapability.allCases, connectionEpoch: 1)
+        coordinator.beginVolume(.volumeDown)
+        coordinator.endVolume()
+        XCTAssertEqual(coordinator.notice, .typingStopped, "said once already on this connection")
+    }
+
+    // MARK: Night
+
+    func testThePhoneGoesDarkWhenLeftAloneButNotWhileTypingReadingHelpOrWithVoiceOver() {
+        var time = Date(timeIntervalSince1970: 0)
+        var voiceOver = false
         let fake = FakePeripheralController()
         let coordinator = RemoteCoordinator(
-            preferences: DriftPreferences(backend: backend),
-            fixtureName: nil,
-            peripheralFactory: { fake },
-            haptic: { _ in },
-            physicalReportStore: store
+            preferences: DriftPreferences(backend: MemoryPreferenceBackend(storage: ["drift.onboardingCompleted": true])),
+            fixtureName: nil, peripheralFactory: { fake }, haptic: { _ in }, now: { time }, screenReaderRunning: { voiceOver }
         )
-        var report = coordinator.physicalReport
-        report.targetClass = .ipad
-        report.association = .returning
-        report.videoApp = "Safari"
-
-        coordinator.savePhysicalReport(report)
-        XCTAssertEqual(coordinator.physicalReport.targetClass, .ipad)
-        XCTAssertNotNil(backend.storage[PhysicalTestReportStore.storageKey])
-
+        coordinator.viewAppeared()
         coordinator.scenePhaseChanged(.active)
-        fake.emitConnected(capabilities: RemoteCapability.allCases, connectionEpoch: 7)
-        let bundle = try XCTUnwrap(coordinator.localTestReportBundle())
-        XCTAssertEqual(bundle.userProvidedObservations.physical.targetClass, .ipad)
-        XCTAssertEqual(bundle.automaticDiagnostics.snapshot.connectionEpoch, 7)
-        XCTAssertEqual(try bundle.shareItem(format: .json).data, try bundle.jsonData())
+        func waitAMinute() -> Bool {
+            time += 60
+            coordinator.updateNight()
+            return coordinator.isDark
+        }
+        XCTAssertFalse(waitAMinute(), "the setup steps stay lit")
+        fake.emitConnected(capabilities: RemoteCapability.allCases)
+        XCTAssertTrue(waitAMinute())
+        fake.emit(.testSnapshot())
+        XCTAssertTrue(coordinator.isDark, "losing the iPad at night doesn't light the room")
+        fake.emitConnected(capabilities: RemoteCapability.allCases)
+        coordinator.touched()
+        XCTAssertFalse(coordinator.isDark)
 
-        coordinator.resetPhysicalReport()
-        XCTAssertEqual(coordinator.physicalReport.targetClass, .unknown)
-        XCTAssertNil(backend.storage[PhysicalTestReportStore.storageKey])
+        coordinator.beginTyping()
+        XCTAssertFalse(waitAMinute())
+        coordinator.endTyping()
+        coordinator.helpShown = true
+        XCTAssertFalse(waitAMinute())
+        coordinator.helpShown = false
+        voiceOver = true
+        XCTAssertFalse(waitAMinute())
+        voiceOver = false
+        XCTAssertTrue(waitAMinute())
     }
 
-    func testPhysicalReportSaveFailurePublishesErrorWithoutReplacingVisibleState() {
-        let backend = MemoryPreferenceBackend(storage: ["drift.onboardingCompleted": true])
-        let store = PhysicalTestReportStore(
-            backend: backend,
-            controllerContext: {
-                .init(controllerClass: .iphone, controllerOS: .init(major: 26, minor: 4, patch: 1))
-            },
-            encoder: { _ in throw CocoaError(.fileWriteUnknown) }
-        )
-        let coordinator = RemoteCoordinator(
-            preferences: DriftPreferences(backend: backend),
-            fixtureName: "readyToPair",
-            haptic: { _ in },
-            physicalReportStore: store
-        )
-        var report = coordinator.physicalReport
-        report.targetClass = .ipad
-
-        coordinator.savePhysicalReport(report)
-
-        XCTAssertEqual(coordinator.physicalReport.targetClass, .unknown)
-        XCTAssertEqual(coordinator.reportErrorMessage, "Couldn’t save this report.")
-        coordinator.resetPhysicalReport()
-        XCTAssertNil(coordinator.reportErrorMessage)
-    }
-
-    func testDiagnosticsShareIsAutomaticOnlyAndClearForwardsToController() throws {
+    func testGesturesAreShownUntilTheyAreUsedOnce() {
         let backend = MemoryPreferenceBackend(storage: ["drift.onboardingCompleted": true])
         let fake = FakePeripheralController()
-        fake.diagnosticJournal = [HIDDiagnosticEntry(
-            sequence: 1,
-            elapsedDeciseconds: 2,
-            connectionEpoch: 3,
-            databaseGeneration: 4,
-            label: .inputEnabled,
-            role: .reportMouse,
-            managerState: nil,
-            protocolMode: .report,
-            semantic: nil,
-            isActive: true,
-            count: nil
-        )]
-        let coordinator = RemoteCoordinator(
-            preferences: DriftPreferences(backend: backend),
-            fixtureName: nil,
-            peripheralFactory: { fake },
-            haptic: { _ in }
-        )
+        let coordinator = RemoteCoordinator(preferences: DriftPreferences(backend: backend), fixtureName: nil, peripheralFactory: { fake }, haptic: { _ in })
         coordinator.scenePhaseChanged(.active)
-        fake.emitConnected(capabilities: RemoteCapability.allCases, connectionEpoch: 7)
-
-        let report = coordinator.localDiagnosticsReport()
-        let share = try XCTUnwrap(coordinator.localDiagnosticsShareItem())
-        XCTAssertEqual(share.filename, "Drift-Remote-Diagnostics.json")
-        XCTAssertEqual(share.data, try report.canonicalJSONData())
-        XCTAssertEqual(report.history.map(\.label), [.inputEnabled])
-        XCTAssertFalse(String(decoding: share.data, as: UTF8.self).contains("userProvidedObservations"))
-
-        coordinator.clearDiagnostics()
-        XCTAssertEqual(fake.clearDiagnosticJournalCount, 1)
-        XCTAssertTrue(coordinator.localDiagnosticsReport().history.isEmpty)
-        XCTAssertEqual(coordinator.diagnosticsRevision, 1)
-    }
-
-    func testLocalReportTransferWritesExactBytesUnderExactFilename() throws {
-        let parent = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: parent) }
-        let expected = Data(#"{"local":true}"#.utf8)
-        let value = LocalReportTransferItem(item: .init(filename: "Drift-Remote-Test-Report.json", data: expected))
-
-        let file = try value.writeFile(in: parent)
-
-        XCTAssertEqual(file.lastPathComponent, "Drift-Remote-Test-Report.json")
-        XCTAssertEqual(try Data(contentsOf: file), expected)
+        fake.emitConnected(capabilities: RemoteCapability.allCases)
+        XCTAssertFalse(coordinator.gesturesLearned)
+        coordinator.sendMotion(CGVector(dx: 4, dy: 0))
+        XCTAssertTrue(coordinator.gesturesLearned)
+        XCTAssertTrue(DriftPreferences(backend: backend).gesturesLearned)
     }
 
     private func makeCoordinator(
@@ -397,7 +443,6 @@ private final class FakePeripheralController: HIDPeripheralControlling {
     weak var delegate: HIDPeripheralControllerDelegate?
     var latestSnapshot = HIDConnectionSnapshotV1.testSnapshot(databasePhase: .absent)
     var diagnosticJournal: [HIDDiagnosticEntry] = []
-    var clearDiagnosticJournalCount = 0
     var acceptsDrag = true
     var beginDragCount = 0
     var dragMotion: [PointerPacket] = []
@@ -410,19 +455,27 @@ private final class FakePeripheralController: HIDPeripheralControlling {
     var startCount = 0
     private var dragActive = false
 
-    func clearDiagnosticJournal() {
-        clearDiagnosticJournalCount += 1
-        diagnosticJournal.removeAll()
-    }
-
     func start() { startCount += 1 }
     func stop() { dragActive = false }
     func sendMotion(x: Int8, y: Int8) -> Bool { true }
     func sendScroll(detents: Int8) -> Bool { scrollDetents.append(detents); return true }
     func sendClick() -> Bool { actions.append(.click); return acceptsActions }
-    func sendBack() -> Bool { actions.append(.back); return acceptsActions }
-    func sendHome() -> Bool { actions.append(.home); return acceptsActions }
-    func sendPlayPause() -> Bool { actions.append(.playPause); return acceptsActions }
+    var presses: [HIDPress] = []
+    /// False leaves each key down until `finish`, as iOS does for a moment.
+    var finishesAtOnce = true
+    var isIdle = true
+    func send(_ press: HIDPress) -> Bool {
+        if let key = RemoteKey.allCases.first(where: { $0.press == press }) { actions.append(.key(key)) }
+        guard acceptsActions else { return false }
+        presses.append(press)
+        isIdle = false
+        if finishesAtOnce { finish() }
+        return true
+    }
+    func finish() {
+        isIdle = true
+        delegate?.peripheralControllerDidBecomeIdle(self)
+    }
     func beginDrag() -> Bool {
         beginDragCount += 1
         dragActive = acceptsDrag

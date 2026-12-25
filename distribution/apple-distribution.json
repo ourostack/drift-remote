@@ -66,12 +66,12 @@
       "buildCommand": "make test",
       "packageCommand": "scripts/archive.sh",
       "store": {
-        "version": "1.1.1",
+        "version": "1.2",
         "copyright": "Copyright (c) 2026 Ari Mendelow",
         "category": "ENTERTAINMENT",
         "screenshots": [],
         "privacy": {
-          "policyUrl": "https://arimendelow.github.io/drift-remote-privacy/",
+          "policyUrl": "https://ouroboros.bot/drift/privacy/",
           "collectsData": false
         },
         "exportCompliance": {
@@ -88,15 +88,15 @@
           }
         ],
         "build": {
-          "number": "6",
-          "whatsNew": "Build 6 is version 1.1.1: turning a large iPhone on its side no longer opens Connection Help by itself. To check it, turn an iPhone Pro Max, Plus or Air sideways with the remote open. Help should stay shut until you tap the question mark. Keep Drift foregrounded while controlling. These are compatibility tests, not claims that every control works on every device. Reports stay local unless you choose Share.",
+          "number": "7",
+          "whatsNew": "Version 1.2 has a new look, Type, Volume, Turn off iPad screen, and a phone that goes dark while you watch. Nobody has tried these on a real iPad yet, so this is what to check:\n\n1. Open Drift on the phone and wait for Connected. Slide and tap.\n2. Tap Home. Did the iPad go Home?\n3. Open a search box, tap Type, write \"Moon 2\". Did the capital and the number arrive?\n4. Play something. Try Play/Pause, then Volume +.\n5. Lock the phone, unlock it, press Play/Pause. Does it still work?\n6. More, Turn off iPad screen. Did it go dark?\n\nIf anything fails, More, Help, Send details to support.",
           "autoNotifyEnabled": true,
           "notifyTesters": false
         },
         "betaApp": {
-          "description": "Drift is a foreground-controlled Bluetooth remote for another Apple device connected to a TV. Keep Drift open; the target may connect automatically, or you can choose Drift Remote in Settings › Bluetooth. Drift does not identify the target, and there is no receiver app or Wi-Fi required.",
+          "description": "Drift turns your iPhone into a remote for the iPad on the TV. Keep Drift open, then choose Drift Remote in the iPad's Settings, Bluetooth. Nothing to install on the iPad, and no Wi-Fi needed.",
           "feedbackEmail": "ari@mendelow.me",
-          "privacyPolicyUrl": "https://arimendelow.github.io/drift-remote-privacy/"
+          "privacyPolicyUrl": "https://ouroboros.bot/drift/privacy/"
         }
       }
     }

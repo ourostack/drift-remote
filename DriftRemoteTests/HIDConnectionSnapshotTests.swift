@@ -54,7 +54,7 @@ final class HIDConnectionSnapshotTests: XCTestCase {
         XCTAssertEqual(HIDTargetControl.allCases.map(\.rawValue), ["active", "suspended"])
         XCTAssertEqual(HIDProtocolMode.allCases.map(\.rawValue), ["report", "boot"])
         XCTAssertEqual(HIDReportRole.allCases.map(\.rawValue), ["reportMouse", "bootMouse", "reportKeyboard", "bootKeyboard", "consumer", "battery"])
-        XCTAssertEqual(RemoteCapability.allCases.map(\.rawValue), ["pointer", "click", "drag", "scroll", "back", "home", "playPause"])
+        XCTAssertEqual(RemoteCapability.allCases.map(\.rawValue), ["pointer", "click", "drag", "scroll", "back", "type", "home", "playPause", "volume", "screenOff", "showKeyboard"])
     }
 
     func testEqualityIncludesPublicationSequence() {

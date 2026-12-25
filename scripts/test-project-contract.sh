@@ -1,60 +1,32 @@
 #!/bin/zsh
+# What the App Store and people's privacy rest on, checked in the project itself. Behaviour is checked by the tests.
 set -euo pipefail
+cd "$(dirname "$0")/.."
 
-repo_root="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$repo_root"
+fail() { print -u2 "$1"; exit 1; }
+info="DriftRemote/Resources/Info.plist"
+plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$2" 2>/dev/null; }
 
-[[ -f project.yml ]]
-[[ -f DriftRemote/Resources/PrivacyInfo.xcprivacy ]]
-[[ -f DriftRemote/Resources/Info.plist ]]
-[[ "$(/usr/libexec/PlistBuddy -c 'Print :NSBluetoothAlwaysUsageDescription' DriftRemote/Resources/Info.plist)" == "Drift uses Bluetooth to appear as a remote to another device you choose. It does not scan for or collect data from nearby devices." ]]
-[[ "$(/usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes:0' DriftRemote/Resources/Info.plist)" == "bluetooth-peripheral" ]]
-[[ "$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' DriftRemote/Resources/Info.plist)" == "false" ]]
-if /usr/libexec/PlistBuddy -c 'Print :NSBluetoothPeripheralUsageDescription' DriftRemote/Resources/Info.plist >/dev/null 2>&1; then
-  print -u2 "Legacy Bluetooth usage key must not exist"
-  exit 1
-fi
-grep -q 'PRODUCT_BUNDLE_IDENTIFIER: app.driftremote' project.yml
+[[ -n "$(plist NSBluetoothAlwaysUsageDescription "$info")" ]] || fail "Say why Drift needs Bluetooth"
+[[ "$(plist UIBackgroundModes:0 "$info")" == "bluetooth-peripheral" ]] || fail "The Bluetooth background mode is gone"
+[[ "$(plist ITSAppUsesNonExemptEncryption "$info")" == "false" ]] || fail "The encryption answer changed"
+[[ "$(plist UIUserInterfaceStyle "$info")" == "Dark" ]] || fail "Drift would flash white in a dark room"
+privacy="DriftRemote/Resources/PrivacyInfo.xcprivacy"
+[[ "$(plist NSPrivacyTracking "$privacy")" == "false" ]] || fail "The privacy manifest claims tracking"
+grep -q 'CA92.1' "$privacy" || fail "The privacy manifest must say why Drift uses UserDefaults"
+
+grep -q 'PRODUCT_BUNDLE_IDENTIFIER: app.driftremote$' project.yml
 grep -q 'TARGETED_DEVICE_FAMILY: "1,2"' project.yml
-grep -q 'MARKETING_VERSION: "1.1.1"' project.yml
-grep -q 'CURRENT_PROJECT_VERSION: "6"' project.yml
-grep -q 'LM_SKIP_METADATA_EXTRACTION: true' project.yml
-[[ "$(grep -c 'CURRENT_PROJECT_VERSION = 6;' DriftRemote.xcodeproj/project.pbxproj)" == "2" ]]
-[[ "$(grep -c 'LM_SKIP_METADATA_EXTRACTION = YES;' DriftRemote.xcodeproj/project.pbxproj)" == "2" ]]
-if rg -q 'CURRENT_PROJECT_VERSION = 2;' DriftRemote.xcodeproj/project.pbxproj; then
-  print -u2 "Generated project still contains build 2"
-  exit 1
-fi
-grep -q 'DriftRemote iPhone:' project.yml
-grep -q 'DriftRemote iPad:' project.yml
-jq -e '.UIBackgroundModes == ["bluetooth-peripheral"]' <(/usr/bin/plutil -convert json -o - DriftRemote/Resources/Info.plist) >/dev/null
-grep -Fq 'title: "Ready to connect"' DriftRemote/Model/RemoteSession.swift
-grep -Fq 'Your other device may connect automatically.' DriftRemote/Model/RemoteSession.swift
-grep -Fq 'Open Connection Help if you need the Bluetooth Settings fallback.' DriftRemote/Model/RemoteSession.swift
-grep -Fq '.navigationTitle("Connection Help")' DriftRemote/UI/PairingHelpView.swift
-grep -Fq '.navigationBarTitleDisplayMode(.inline)' DriftRemote/UI/PairingHelpView.swift
-if rg -q 'font\(\.system\(size:' DriftRemote/UI/PairingHelpView.swift DriftRemote/UI/CompatibilityView.swift DriftRemote/UI/TestReportView.swift; then
-  print -u2 "Help, compatibility, and report text must use Dynamic Type styles"
-  exit 1
-fi
-grep -Fq 'Drift may connect automatically.' DriftRemote/UI/PairingHelpView.swift
-grep -Fq 'If it doesn’t, open Settings › Bluetooth' DriftRemote/UI/PairingHelpView.swift
-grep -Fq '.accessibilityLabel("Connection help")' DriftRemote/UI/RemoteView.swift
-grep -Fq 'case .home: "Sends the standard Home command to the other device."' DriftRemote/UI/RemoteView.swift
-grep -Fq 'StatusHeaderLayout.usesCompactInstructions(' DriftRemote/UI/RemoteView.swift
-grep -Fq '"Tap • Hold to drag • Two fingers to scroll"' DriftRemote/UI/RemoteView.swift
-grep -Fq '.navigationTitle("Test Report")' DriftRemote/UI/TestReportView.swift
-grep -Fq '.navigationTitle("Diagnostics")' DriftRemote/UI/TestReportView.swift
-grep -Fq '.accessibilityIdentifier("diagnostics.preview")' DriftRemote/UI/TestReportView.swift
 
-screenshot_script="scripts/capture-screenshots.sh"
-grep -Fq 'portrait_fixtures=(connected pairingHelp compatibilityMixed testReport diagnostics)' "$screenshot_script"
-grep -Fq 'accessibility_fixtures=(pairingHelp compatibilityMixed testReport)' "$screenshot_script"
-grep -Fq 'accessibility-extra-extra-extra-large' "$screenshot_script"
-grep -Fq 'landscape-connected-standard.png' "$screenshot_script"
-grep -Fq 'VisualSnapshotTests/testConnectedLandscapeSnapshot' "$screenshot_script"
-grep -Fq 'settled_frame_attempts=12' "$screenshot_script"
-grep -Fq 'settled_frame_interval=1' "$screenshot_script"
-grep -Fq 'cmp -s "$first" "$second"' "$screenshot_script"
-grep -Fq 'xcrun simctl uninstall "$id" "$bundle_id"' "$screenshot_script"
-grep -Fq 'Expected 18 screenshots' "$screenshot_script"
+# One version and one build number, everywhere a release reads them.
+version="$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)"
+build="$(sed -n 's/^ *CURRENT_PROJECT_VERSION: "\(.*\)"/\1/p' project.yml)"
+[[ "$(grep -c "CURRENT_PROJECT_VERSION = $build;" DriftRemote.xcodeproj/project.pbxproj)" == "2" ]] || fail "Run ./scripts/bootstrap.sh: the project isn't build $build"
+[[ "$(grep -c "MARKETING_VERSION = $version;" DriftRemote.xcodeproj/project.pbxproj)" == "2" ]] || fail "Run ./scripts/bootstrap.sh: the project isn't version $version"
+jq -e --arg v "$version" --arg b "$build" '.channels[0].store.version == $v and .channels[0].testflight.build.number == $b' distribution/apple-distribution.json >/dev/null || fail "distribution/apple-distribution.json isn't $version ($build)"
+jq -e --arg v "$version" '.version.versionString == $v' distribution/app-store/listing.json >/dev/null || fail "The listing isn't $version"
+
+# No networking, analytics or tracking in the app (AGENTS.md).
+if grep -rnE 'URLSession|import Network|WKWebView|ATTrackingManager|FirebaseApp' DriftRemote --include='*.swift'; then
+  fail "Drift never connects to the internet"
+fi

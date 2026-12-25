@@ -55,8 +55,8 @@ final class HIDPeripheralControllerTests: XCTestCase {
         harness.manager.acceptsNotifications = false
 
         XCTAssertTrue(harness.controller.beginDrag())
-        XCTAssertTrue((0..<54).allSatisfy { _ in harness.controller.sendBack() })
-        XCTAssertFalse(harness.controller.sendBack())
+        XCTAssertTrue((0..<54).allSatisfy { _ in harness.controller.send(RemoteKey.back.press) })
+        XCTAssertFalse(harness.controller.send(RemoteKey.back.press))
         XCTAssertEqual(harness.controller.pendingReportCount, 55)
         XCTAssertTrue(harness.controller.endDrag())
         XCTAssertEqual(harness.controller.pendingReportCount, 56)
@@ -82,11 +82,11 @@ final class HIDPeripheralControllerTests: XCTestCase {
         let central = UUID()
         harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
         harness.controller.subscribe(centralID: central, characteristic: harness.keyboard)
-        XCTAssertTrue(harness.controller.sendBack())
+        XCTAssertTrue(harness.controller.send(RemoteKey.back.press))
         harness.manager.acceptsNotifications = false
 
         XCTAssertTrue(harness.controller.beginDrag())
-        XCTAssertTrue((0..<54).allSatisfy { _ in harness.controller.sendBack() })
+        XCTAssertTrue((0..<54).allSatisfy { _ in harness.controller.send(RemoteKey.back.press) })
         try await Task.sleep(for: .milliseconds(40))
         XCTAssertEqual(harness.controller.pendingReportCount, 56)
         XCTAssertTrue(harness.controller.endDrag())
@@ -104,9 +104,9 @@ final class HIDPeripheralControllerTests: XCTestCase {
         harness.manager.notifications.removeAll()
 
         XCTAssertTrue(harness.controller.beginDrag())
-        XCTAssertTrue(harness.controller.sendBack())
+        XCTAssertTrue(harness.controller.send(RemoteKey.back.press))
         harness.manager.acceptsNotifications = false
-        XCTAssertTrue((0..<55).allSatisfy { _ in harness.controller.sendBack() })
+        XCTAssertTrue((0..<55).allSatisfy { _ in harness.controller.send(RemoteKey.back.press) })
         harness.controller.batteryChanged(37)
         scheduler.runAll()
 
@@ -135,7 +135,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
 
         XCTAssertTrue(harness.controller.beginDrag())
         harness.manager.acceptsNotifications = false
-        XCTAssertTrue(harness.controller.sendBack())
+        XCTAssertTrue(harness.controller.send(RemoteKey.back.press))
         XCTAssertEqual(harness.controller.pendingReportCount, 1)
 
         XCTAssertTrue(harness.controller.endDrag())
@@ -157,7 +157,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
         harness.manager.notifications.removeAll()
 
         XCTAssertTrue(harness.controller.beginDrag())
-        XCTAssertTrue(harness.controller.sendBack())
+        XCTAssertTrue(harness.controller.send(RemoteKey.back.press))
         harness.manager.acceptsNotifications = false
         scheduler.runAll()
         XCTAssertEqual(harness.controller.pendingReportCount, 1)
@@ -184,7 +184,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
         harness.manager.acceptsNotifications = false
 
         XCTAssertTrue(harness.controller.beginDrag())
-        XCTAssertTrue(harness.controller.sendBack())
+        XCTAssertTrue(harness.controller.send(RemoteKey.back.press))
         XCTAssertTrue(harness.controller.endDrag())
         XCTAssertEqual(harness.controller.pendingReportCount, 3)
 
@@ -325,7 +325,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
         harness.controller.subscribe(centralID: first, characteristic: harness.reportMouse)
         harness.controller.subscribe(centralID: first, characteristic: harness.keyboard)
         harness.manager.notifications.removeAll()
-        XCTAssertTrue(harness.controller.sendBack())
+        XCTAssertTrue(harness.controller.send(RemoteKey.back.press))
         harness.controller.subscribe(centralID: second, characteristic: harness.reportMouse)
 
         harness.controller.unsubscribe(centralID: first, characteristic: harness.keyboard)
@@ -333,7 +333,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
 
         XCTAssertEqual(harness.manager.notifications.map(\.centralID), [first, second])
         XCTAssertEqual(harness.manager.notifications.map(\.data), [
-            HIDReport.escape.data, HIDReport.mouseNeutral.data
+            RemoteKey.back.press.data, HIDReport.mouseNeutral.data
         ])
         XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
     }
@@ -348,7 +348,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
         harness.manager.notifications.removeAll()
 
         XCTAssertTrue(harness.controller.beginDrag())
-        XCTAssertTrue(harness.controller.sendBack())
+        XCTAssertTrue(harness.controller.send(RemoteKey.back.press))
         harness.controller.subscribe(centralID: second, characteristic: harness.reportMouse)
 
         harness.controller.unsubscribe(centralID: first, characteristic: harness.keyboard)
@@ -357,7 +357,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(harness.manager.notifications.map(\.centralID), [first, first, first, second])
         XCTAssertEqual(harness.manager.notifications.map(\.data), [
             HIDReport.primaryClick.data,
-            HIDReport.escape.data,
+            RemoteKey.back.press.data,
             HIDReport.mouseNeutral.data,
             HIDReport.mouseNeutral.data
         ])
@@ -373,7 +373,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
         harness.controller.subscribe(centralID: first, characteristic: harness.reportMouse)
         harness.controller.subscribe(centralID: first, characteristic: harness.keyboard)
         harness.manager.notifications.removeAll()
-        XCTAssertTrue(harness.controller.sendBack())
+        XCTAssertTrue(harness.controller.send(RemoteKey.back.press))
         harness.manager.acceptsNotifications = false
         scheduler.runAll()
         harness.controller.subscribe(centralID: second, characteristic: harness.reportMouse)
@@ -383,7 +383,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
 
         XCTAssertEqual(harness.manager.notifications.map(\.centralID), [first, second])
         XCTAssertEqual(harness.manager.notifications.map(\.data), [
-            HIDReport.escape.data, HIDReport.mouseNeutral.data
+            RemoteKey.back.press.data, HIDReport.mouseNeutral.data
         ])
         XCTAssertEqual(harness.controller.pendingReportCount, 0)
         XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
@@ -409,7 +409,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
             HIDReport.keyboardNeutral.data
         ])
         XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
-        XCTAssertEqual(harness.controller.latestSnapshot.capabilities, [.pointer, .click, .drag, .scroll, .back])
+        XCTAssertEqual(harness.controller.latestSnapshot.capabilities, [.pointer, .click, .drag, .scroll, .back, .type])
     }
 
     func testActiveRoleRemovalWaitsForUnrelatedActionNeutralThenStartsFreshBaseline() throws {
@@ -442,7 +442,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
         harness.controller.subscribe(centralID: first, characteristic: harness.reportMouse)
         harness.controller.subscribe(centralID: first, characteristic: harness.keyboard)
         harness.manager.notifications.removeAll()
-        XCTAssertTrue(harness.controller.sendBack())
+        XCTAssertTrue(harness.controller.send(RemoteKey.back.press))
         harness.controller.subscribe(centralID: second, characteristic: harness.reportMouse)
 
         harness.controller.unsubscribe(centralID: first, characteristic: harness.reportMouse)
@@ -450,7 +450,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
 
         XCTAssertEqual(harness.manager.notifications.map(\.centralID), [first, first, second])
         XCTAssertEqual(harness.manager.notifications.map(\.data), [
-            HIDReport.escape.data, HIDReport.keyboardNeutral.data, HIDReport.mouseNeutral.data
+            RemoteKey.back.press.data, HIDReport.keyboardNeutral.data, HIDReport.mouseNeutral.data
         ])
         XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
     }
@@ -529,7 +529,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
         harness.controller.setApplicationActive(true)
 
         XCTAssertEqual(harness.controller.latestSnapshot.activeSubscribedRoles, [.reportMouse, .reportKeyboard])
-        XCTAssertEqual(harness.controller.latestSnapshot.capabilities, [.pointer, .click, .drag, .scroll, .back])
+        XCTAssertEqual(harness.controller.latestSnapshot.capabilities, [.pointer, .click, .drag, .scroll, .back, .type])
         XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
     }
 
@@ -780,13 +780,13 @@ final class HIDPeripheralControllerTests: XCTestCase {
             Data([0, 0, 0, 0]), Data(repeating: 0, count: 8), Data([0, 0])
         ])
         harness.manager.notifications.removeAll()
-        XCTAssertTrue(harness.controller.sendBack())
+        XCTAssertTrue(harness.controller.send(RemoteKey.back.press))
         try await Task.sleep(for: .milliseconds(40))
-        XCTAssertTrue(harness.controller.sendHome())
+        XCTAssertTrue(harness.controller.send(RemoteKey.home.press))
         try await Task.sleep(for: .milliseconds(40))
-        XCTAssertTrue(harness.controller.sendPlayPause())
-        XCTAssertTrue(harness.manager.notifications.contains { $0.characteristic === harness.keyboard && $0.data == HIDReport.escape.data })
-        XCTAssertTrue(harness.manager.notifications.contains { $0.characteristic === harness.consumer && $0.data == HIDReport.home.data })
+        XCTAssertTrue(harness.controller.send(RemoteKey.playPause.press))
+        XCTAssertTrue(harness.manager.notifications.contains { $0.characteristic === harness.keyboard && $0.data == RemoteKey.back.press.data })
+        XCTAssertTrue(harness.manager.notifications.contains { $0.characteristic === harness.consumer && $0.data == RemoteKey.home.press.data })
     }
 
     func testRestoredDatabaseSurvivesFollowingPoweredOnCallback() throws {
@@ -937,7 +937,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
         harness.controller.subscribe(centralID: central, characteristic: harness.keyboard)
         harness.manager.acceptsNotifications = false
 
-        XCTAssertTrue((0..<56).allSatisfy { _ in harness.controller.sendBack() })
+        XCTAssertTrue((0..<56).allSatisfy { _ in harness.controller.send(RemoteKey.back.press) })
         XCTAssertEqual(harness.controller.pendingReportCount, 56)
         XCTAssertFalse(harness.controller.beginDrag())
         XCTAssertFalse(harness.controller.endDrag())
@@ -1326,12 +1326,12 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(harness.controller.latestSnapshot.baselinePendingRoles, [.reportKeyboard])
         XCTAssertEqual(harness.controller.latestSnapshot.capabilities, [.pointer, .click, .drag, .scroll])
         XCTAssertFalse(harness.controller.latestSnapshot.acceptsUserInput)
-        XCTAssertFalse(harness.controller.sendBack())
+        XCTAssertFalse(harness.controller.send(RemoteKey.back.press))
 
         harness.manager.notificationResponses = [true]
         harness.controller.managerReady()
         XCTAssertEqual(harness.manager.notifications.map(\.data), [HIDReport.mouseNeutral.data, HIDReport.keyboardNeutral.data])
-        XCTAssertEqual(harness.controller.latestSnapshot.capabilities, [.pointer, .click, .drag, .scroll, .back])
+        XCTAssertEqual(harness.controller.latestSnapshot.capabilities, [.pointer, .click, .drag, .scroll, .back, .type])
         XCTAssertTrue(harness.controller.latestSnapshot.acceptsUserInput)
     }
 
@@ -1395,8 +1395,8 @@ final class HIDPeripheralControllerTests: XCTestCase {
         harness.controller.subscribe(centralID: central, characteristic: harness.keyboard)
         harness.manager.notifications.removeAll()
 
-        XCTAssertTrue(harness.controller.sendBack())
-        XCTAssertEqual(harness.manager.notifications.map(\.data), [HIDReport.escape.data])
+        XCTAssertTrue(harness.controller.send(RemoteKey.back.press))
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [RemoteKey.back.press.data])
         let reportEpoch = harness.controller.latestSnapshot.connectionEpoch
         harness.controller.writeProtocolMode(0)
         XCTAssertGreaterThan(harness.controller.latestSnapshot.connectionEpoch, reportEpoch)
@@ -1627,7 +1627,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
         let central = UUID()
         harness.controller.subscribe(centralID: central, characteristic: harness.reportMouse)
         harness.controller.subscribe(centralID: central, characteristic: harness.keyboard)
-        XCTAssertTrue(harness.controller.sendBack())
+        XCTAssertTrue(harness.controller.send(RemoteKey.back.press))
         harness.manager.onAcceptedNotification = { [weak manager = harness.manager] _ in
             manager?.onAcceptedNotification = nil
             harness.controller.unsubscribe(centralID: central, characteristic: harness.keyboard)
@@ -1650,7 +1650,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
         harness.controller.subscribe(centralID: fallback, characteristic: harness.reportMouse)
         harness.controller.subscribe(centralID: active, characteristic: harness.reportMouse)
         harness.controller.subscribe(centralID: active, characteristic: harness.keyboard)
-        XCTAssertTrue(harness.controller.sendBack())
+        XCTAssertTrue(harness.controller.send(RemoteKey.back.press))
         harness.manager.notifications.removeAll()
 
         harness.controller.unsubscribe(centralID: active, characteristic: harness.reportMouse)
@@ -1731,7 +1731,7 @@ final class HIDPeripheralControllerTests: XCTestCase {
         let second = UUID()
         harness.controller.subscribe(centralID: first, characteristic: harness.reportMouse)
         harness.controller.subscribe(centralID: first, characteristic: harness.keyboard)
-        XCTAssertTrue(harness.controller.sendBack())
+        XCTAssertTrue(harness.controller.send(RemoteKey.back.press))
         harness.controller.subscribe(centralID: second, characteristic: harness.reportMouse)
         harness.manager.onAcceptedNotification = { [weak manager = harness.manager] notification in
             guard notification.characteristic === harness.keyboard else { return }
@@ -1771,8 +1771,8 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(harness.controller.latestSnapshot.protocolMode, .boot)
         XCTAssertEqual(harness.controller.latestSnapshot.capabilities, [.pointer, .click, .drag])
         XCTAssertFalse(harness.controller.latestSnapshot.capabilities.contains(.scroll))
-        XCTAssertFalse(harness.controller.sendHome())
-        XCTAssertFalse(harness.controller.sendPlayPause())
+        XCTAssertFalse(harness.controller.send(RemoteKey.home.press))
+        XCTAssertFalse(harness.controller.send(RemoteKey.playPause.press))
     }
 
     func testStopResetAndJournalAreIdempotentBoundedAndAnonymous() throws {
@@ -1801,9 +1801,6 @@ final class HIDPeripheralControllerTests: XCTestCase {
             let labels = Mirror(reflecting: entry).children.compactMap(\.label)
             return !labels.contains(where: { $0.localizedCaseInsensitiveContains("identifier") || $0.localizedCaseInsensitiveContains("uuid") })
         })
-
-        controller.clearDiagnosticJournal()
-        XCTAssertTrue(controller.diagnosticJournal.isEmpty)
 
         let beforeStopEpoch = controller.latestSnapshot.connectionEpoch
         controller.stop()
@@ -1876,6 +1873,110 @@ final class HIDPeripheralControllerTests: XCTestCase {
         XCTAssertEqual(controller.latestSnapshot, before)
         XCTAssertEqual(controller.diagnosticJournal.last?.label, .controllerStarted)
         controller.stop()
+    }
+
+    // MARK: Keys
+
+    private func connectedHarness(scheduler: ManualActionScheduler) throws -> (Harness, UUID) {
+        let harness = try makeHarness(scheduler: scheduler)
+        let central = UUID()
+        for characteristic in [harness.reportMouse, harness.keyboard, harness.consumer] {
+            harness.controller.subscribe(centralID: central, characteristic: characteristic)
+        }
+        harness.manager.notifications.removeAll()
+        return (harness, central)
+    }
+
+    func testEveryKeyGoesDownAndComesUpOnItsOwnReport() throws {
+        let scheduler = ManualActionScheduler()
+        let (harness, _) = try connectedHarness(scheduler: scheduler)
+        for key in RemoteKey.allCases {
+            harness.manager.notifications.removeAll()
+            XCTAssertTrue(harness.controller.send(key.press), key.rawValue)
+            scheduler.runAll()
+            XCTAssertEqual(harness.manager.notifications.map(\.data), [key.press.data, key.press.neutral], key.rawValue)
+            let expected = key == .back ? harness.keyboard : harness.consumer
+            XCTAssertTrue(harness.manager.notifications.allSatisfy { $0.characteristic === expected }, key.rawValue)
+        }
+    }
+
+    func testTypedKeysArriveOnceInOrderWithEveryKeyUpBetweenThem() throws {
+        let scheduler = ManualActionScheduler()
+        let (harness, _) = try connectedHarness(scheduler: scheduler)
+        let recorder = PeripheralSnapshotRecorder()
+        harness.controller.delegate = recorder
+        var typed = TypingQueue()
+        let controller = harness.controller
+        func pump() {
+            guard controller.isIdle, let press = typed.takeNext() else { return }
+            if !controller.send(press) { typed.putBack(press) }
+        }
+        recorder.onIdle = pump
+
+        // "Aa" needs a release between the two, or the second is the same key still held.
+        let presses = "Aa b2!".compactMap(KeyStroke.press)
+        XCTAssertEqual(presses.count, 6)
+        for (index, press) in presses.enumerated() {
+            typed.add(press)
+            pump()
+            // iOS refuses some along the way.
+            harness.manager.acceptsNotifications = index % 2 == 0
+        }
+        harness.manager.acceptsNotifications = true
+        for _ in 0..<40 {
+            controller.managerReady()
+            scheduler.runAll()
+        }
+
+        XCTAssertTrue(typed.isEmpty)
+        XCTAssertTrue(controller.isIdle)
+        XCTAssertEqual(harness.manager.notifications.map(\.data), presses.flatMap { [$0.data, $0.neutral] })
+    }
+
+    func testAReleaseRefusedWhileLeavingIsSentAtTheNextChanceEvenInTheBackground() throws {
+        let scheduler = ManualActionScheduler()
+        let (harness, central) = try connectedHarness(scheduler: scheduler)
+        XCTAssertTrue(harness.controller.send(RemoteKey.volumeUp.press))
+        harness.manager.notifications.removeAll()
+
+        harness.manager.acceptsNotifications = false
+        harness.controller.setApplicationActive(false)
+        XCTAssertTrue(harness.manager.notifications.isEmpty)
+        harness.controller.managerReady()
+        XCTAssertTrue(harness.manager.notifications.isEmpty, "still refused, so still waiting")
+
+        harness.manager.acceptsNotifications = true
+        harness.controller.managerReady()
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [HIDReport.consumerNeutral.data])
+        XCTAssertEqual(harness.manager.notifications.first?.centralID, central)
+
+        harness.controller.managerReady()
+        XCTAssertEqual(harness.manager.notifications.count, 1, "sent once")
+    }
+
+    func testADragReleaseRefusedWhileLeavingIsSentAtTheNextChance() throws {
+        let scheduler = ManualActionScheduler()
+        let (harness, _) = try connectedHarness(scheduler: scheduler)
+        XCTAssertTrue(harness.controller.beginDrag())
+        harness.manager.notifications.removeAll()
+        harness.manager.acceptsNotifications = false
+        harness.controller.setApplicationActive(false)
+        harness.manager.acceptsNotifications = true
+        harness.controller.managerReady()
+        XCTAssertEqual(harness.manager.notifications.map(\.data), [HIDReport.mouseNeutral.data])
+    }
+
+    func testARefusedReleaseIsForgottenWhenItsDeviceIsGone() throws {
+        let scheduler = ManualActionScheduler()
+        let (harness, central) = try connectedHarness(scheduler: scheduler)
+        XCTAssertTrue(harness.controller.send(RemoteKey.volumeUp.press))
+        harness.manager.notifications.removeAll()
+        harness.manager.acceptsNotifications = false
+        harness.controller.setApplicationActive(false)
+        harness.controller.unsubscribe(centralID: central, characteristic: harness.consumer)
+        harness.manager.acceptsNotifications = true
+        harness.controller.managerReady()
+        XCTAssertTrue(harness.manager.notifications.isEmpty)
     }
 
     private func makeHarness(
@@ -1978,6 +2079,9 @@ private final class PeripheralSnapshotRecorder: HIDPeripheralControllerDelegate 
         snapshots.append(snapshot)
         onSnapshot?()
     }
+
+    var onIdle: (() -> Void)?
+    func peripheralControllerDidBecomeIdle(_ controller: any HIDPeripheralEventSource) { onIdle?() }
 }
 
 @MainActor

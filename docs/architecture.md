@@ -1,27 +1,38 @@
-# Architecture
+# How Drift fits together
 
-Drift Remote is a native SwiftUI application with one composition boundary, `RemoteCoordinator`. Views send intents to the coordinator; the coordinator owns local session state and delegates Bluetooth work to `HIDPeripheralController`.
+A SwiftUI app with one place where everything meets: `RemoteCoordinator`. Screens tell it what was touched. It decides what that means and hands Bluetooth to `HIDPeripheralController`, which knows nothing about screens.
 
-The peripheral controller uses public CoreBluetooth APIs to advertise a clean-room HID-over-GATT experiment. It installs Battery and HID services, routes mouse, keyboard, and consumer reports, serializes press/release pairs, and keeps candidate controls unavailable unless the target subscribes to their characteristics. HID reads, writes, and notifications request OS-provided Bluetooth encryption; Drift does not implement its own transport cryptography. There is no receiver app, networking, analytics, advertising, or tracking. The one package is Ouro HX from ourostack/ouro-ui-apple, Ari's own kit, used only to read the iPhone Duo's fold and hinge; its test helpers fold the Duo simulator in the Duo tour.
+| Part | What it does |
+| --- | --- |
+| `Model/RemoteKey.swift` | One table: each button, the code it sends and whether it's offered. To hide or change a button, edit its row. |
+| `Model/KeyStroke.swift` | Letters as keys on a US keyboard, and the queue that sends them one at a time. |
+| `Model/NightWatch.swift` | When the phone goes dark and when it may lock. |
+| `Model/RemoteSession.swift` | What the connection is doing, and the words for it. |
+| `Bluetooth/HIDPeripheralController.swift` | The Bluetooth keyboard and mouse: what's published, who's connected, and every press followed by its release. |
+| `UI/RemoteLayout.swift` | How the remote uses each screen's shape. |
 
-Connection and security association are OS-owned. Drift receives Bluetooth subscription events and anonymous in-process central tokens used only for routing, but it does not receive an Apple Account identifier or an explanation of whether iOS reused prior Bluetooth state. It does not identify the target, persist a central identifier, or read target content. A shared Apple Account may be a useful physical-test variable, not a causal product claim.
+## Bluetooth
 
-Product input is foreground-controlled. Inactive/background transitions immediately stop accepting input, cancel local gesture ownership, and suspend the controller state. Foreground return creates a fresh connection epoch, republishes readiness, retries an observed advertising failure, and requires fresh neutral baselines before input reopens. The `bluetooth-peripheral` background declaration permits OS-owned Core Bluetooth lifecycle behavior; it is not a promise that controls work while Drift is inactive.
+Drift offers Battery and HID services through CoreBluetooth. HID reads, writes and notifications ask for the system's own Bluetooth encryption. A button is offered only when the other device has subscribed to the report it goes on.
 
-Automatic diagnostics are bounded and memory-only: they contain connection generations, epochs, roles, baselines, and bounded lifecycle events, never a device name, central identifier, or account identifier. The physical Test Report is stored only on the controller and contains structured controller/target classes, numeric OS versions, association/account observations, workflow results, and bounded optional app/adapter/TV text. Compatibility results remain the canonical control-result source. Nothing is transmitted automatically. Share Test Report and Share Diagnostics create deterministic local bytes and present the system share sheet; data leaves only after the user chooses a destination.
+Pairing belongs to iOS. Drift sees an anonymous token for routing and never a name, an Apple Account or what's on the other screen, and it can't tell why iOS connected.
 
-The full canonical HID service UUID is deliberately an exploratory TestFlight boundary. If iOS rejects it, Drift shows an honest unsupported state and asks for TestFlight feedback. The implementation does not publish the HOGP 1.2-required Device Information Service or PnP ID because Drift has no verified assigned vendor identity. This build does not claim Bluetooth qualification, App Store readiness, universal device compatibility, or guaranteed pairing.
+Drift accepts input only while it's on screen. Leaving it stops everything held, drops anything still to be typed and lets go of every key; if iOS refuses a release at that moment, it goes at the next chance. Coming back starts a new connection epoch and sends every key up before taking input. The Bluetooth background mode is for that housekeeping, not for control while Drift is away.
+
+Typed keys wait in order. Each goes only when the last has gone down and come up. A key is never sent to a different connection from the one it was typed for, and nothing typed is stored or logged.
 
 ## iPhone Duo
 
-`RemoteView` sits in Ouro HX's `OuroFoldReader`, which reports the fold and the hinge on iOS 27.1 and later. `FoldRemoteArrangement` turns that into where the remote's parts go; it is pure and unit tested (`FoldRemoteArrangementTests`). Nothing to touch or read sits on the fold.
+`RemoteView` sits in Ouro HX's `OuroFoldReader`, with `flatFoldSplits` on, so nothing lies on the crease even when the Duo is flat.
 
-| How the Duo is held | What you see |
+| How it's held | What you see |
 | --- | --- |
-| Shut (cover screen) | One remote that fills the cover: status, trackpad, buttons. |
-| Open wide, flat or half open | A book. Status, the gesture legend and the three named buttons on the left page; the trackpad on the right page. |
-| Open tall, flat or stood half open on a table | Two halves. Status and the legend on the upper half, which stands; the trackpad and buttons on the lower half, which lies flat like a laptop's. |
+| Shut | The whole remote on the cover |
+| Open like a book | The trackpad on one page, the buttons on the other. The menu swaps them. |
+| Open tall, flat or standing | The whole remote on the lower half |
 
-Connection Help and Diagnostics open on the left page or the upper half, and the whole remote moves to the other pane, so the trackpad stays live beside the steps, as it does beside the iPad's inspector. Folding or turning the Duo rebuilds the trackpad, which cancels any touch in progress and releases a held drag. Every other iPhone and iPad is laid out as before.
+`DuoTourUITests` folds a real Duo simulator through every pose, with the keyboard up as well, and keeps pictures.
 
-The Duo tour (`.github/workflows/duo-tour.yml`, `DuoTourUITests`) folds a real iPhone Duo simulator through every pose with Xcode's Device Hub, checks each one and keeps pictures. It runs on pull requests that change the layout or the tour, and on demand.
+## What leaves the device
+
+Nothing by itself. Help can make a small file for support: versions, connection states and whether Type was used. It leaves only through the share sheet.
