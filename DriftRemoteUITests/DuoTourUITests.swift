@@ -19,7 +19,7 @@ final class DuoTourUITests: XCTestCase {
     private var hinge: OuroDuoHinge!
 
     private let buttons = ["back", "type", "home", "volumeDown", "playPause", "volumeUp"].map { "remote.control.\($0)" }
-    private var remote: [String] { buttons + ["remote.trackpad", "remote.status", "remote.more"] }
+    private var remote: [String] { buttons + ["remote.trackpad", "remote.status", "remote.sleep", "remote.more"] }
 
     override func setUpWithError() throws {
         continueAfterFailure = true

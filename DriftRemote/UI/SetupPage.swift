@@ -15,8 +15,8 @@ struct SetupPage: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    if posture == .single || posture == .closed, session.kind != .readyToPair || proxy.size.height > 700 {
-                        Moon(lit: session.kind == .permissionPrimer, size: session.kind == .readyToPair ? 64 : 96)
+                    if posture == .single || posture == .closed, session.kind != .readyToPair {
+                        Moon(lit: session.kind == .permissionPrimer, size: 96)
                             .padding(.vertical, 14)
                     }
                     VStack(alignment: .leading, spacing: 8) {
@@ -25,9 +25,12 @@ struct SetupPage: View {
                             .foregroundStyle(DriftStyle.words)
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("setup.title")
-                        Text(session.detail(for: target))
-                            .font(.driftRounded(.title3))
-                            .foregroundStyle(DriftStyle.quietWords)
+                        HStack(spacing: 10) {
+                            if session.kind == .readyToPair { ProgressView().tint(DriftStyle.moonlight).accessibilityHidden(true) }
+                            Text(session.detail(for: target))
+                                .font(.driftRounded(.title3))
+                                .foregroundStyle(DriftStyle.quietWords)
+                        }
                     }
                     .fixedSize(horizontal: false, vertical: true)
 

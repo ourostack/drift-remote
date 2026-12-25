@@ -126,7 +126,7 @@ struct RemoteView: View {
         let page = SetupPage(coordinator: coordinator, showHelp: showHelp)
             .modifier(HelpSheet(shown: $helpShown, coordinator: coordinator))
         if let split = posture.book ?? posture.tabletop {
-            pane(split.first) { Moon(lit: false, size: 160) }
+            pane(split.first) { Moon(lit: coordinator.session.kind == .permissionPrimer || coordinator.session.kind == .readyToPair, size: 160) }
             pane(split.second) { page }
         } else {
             page.frame(width: size.width, height: size.height)

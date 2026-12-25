@@ -12,7 +12,7 @@ struct TypeBar: View {
     var body: some View {
         let typing = coordinator.typing ?? .init()
         VStack(alignment: .leading, spacing: 8) {
-            Text(hint(typing))
+            hint(typing)
                 .font(.driftRounded(.subheadline, weight: .medium))
                 .foregroundStyle(typing.refused == nil ? DriftStyle.quietWords : DriftStyle.trouble)
                 .fixedSize(horizontal: false, vertical: true)
@@ -43,9 +43,12 @@ struct TypeBar: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
-    private func hint(_ typing: RemoteCoordinator.Typing) -> String {
-        if let refused = typing.refused { return "“\(refused)” can’t be sent. Use plain letters, numbers and symbols." }
-        return typing.line.isEmpty ? "Tap the search box on the \(coordinator.selectedTarget.label) first." : "Return sends it and closes this."
+    private func hint(_ typing: RemoteCoordinator.Typing) -> Text {
+        let target = coordinator.selectedTarget.label
+        if let refused = typing.refused { return Text("“\(String(refused))” can’t be sent. Use plain letters, numbers and symbols.") }
+        if typing.line.isEmpty { return Text("Tap the search box on the \(target) first.") }
+        return Text("On the \(target) as you type. \(Image(systemName: "magnifyingglass")) to search.")
+            .accessibilityLabel("On the \(target) as you type. Press Search to search and close this.")
     }
 }
 

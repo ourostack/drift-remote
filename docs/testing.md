@@ -9,7 +9,7 @@ Simulators have no Bluetooth. Everything below needs a phone running Drift and a
 3. Open a search box, tap Type, write "Moon 2". Did the capital and the number arrive?
 4. Play something. Try Play/Pause, then Volume +.
 5. Lock the phone, unlock it, press Play/Pause. Does it still work?
-6. More, Turn off iPad screen. Did it go dark?
+6. Sleep, Turn off iPad screen. Did it go dark?
 
 Connect, Home, Type and Play/Pause must each be tried once before 1.2 goes to the App Store.
 

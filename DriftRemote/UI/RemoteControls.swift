@@ -202,6 +202,17 @@ struct RemoteFooter: View {
     let showHelp: () -> Void
 
     var body: some View {
+        // Whole words when they fit on one line; beside a narrow trackpad, or under a longer notice, the menus shrink
+        // to their symbols.
+        ViewThatFits(in: .horizontal) {
+            row(sleepWord: true, moreWord: true, wraps: false)
+            row(sleepWord: true, moreWord: false, wraps: false)
+            row(sleepWord: false, moreWord: false, wraps: true)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+    }
+
+    private func row(sleepWord: Bool, moreWord: Bool, wraps: Bool) -> some View {
         HStack(spacing: 10) {
             Circle()
                 .fill(coordinator.session.isConnected ? DriftStyle.moonlight : DriftStyle.quietWords.opacity(0.5))
@@ -210,17 +221,23 @@ struct RemoteFooter: View {
             Text(coordinator.notice?.words ?? status)
                 .font(.driftRounded(.subheadline, weight: .medium))
                 .foregroundStyle(coordinator.notice == nil ? DriftStyle.quietWords : DriftStyle.words)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: !wraps, vertical: true)
                 .accessibilityIdentifier("remote.status")
-            Menu {
-                if coordinator.session.isConnected, RemoteKey.screenOff.isOffered {
+            Spacer(minLength: 0)
+            if coordinator.session.isConnected, RemoteKey.screenOff.isOffered {
+                // A menu, not a button: a thumb that lands here in the dark mustn't lock the other device.
+                Menu {
                     Button { coordinator.perform(.key(.screenOff)) } label: {
                         Text("Turn off \(coordinator.selectedTarget.label) screen")
                         Text("You’ll need its passcode to wake it.")
                         Image(systemName: RemoteKey.screenOff.symbol)
                     }
+                } label: {
+                    pill("Sleep", symbol: RemoteKey.screenOff.symbol, word: sleepWord)
                 }
+                .accessibilityIdentifier("remote.sleep")
+            }
+            Menu {
                 if canSwapSides {
                     Button(coordinator.buttonsOnLeft ? "Move buttons to the right" : "Move buttons to the left", systemImage: "arrow.left.arrow.right") {
                         withAnimation { coordinator.buttonsOnLeft.toggle() }
@@ -228,18 +245,26 @@ struct RemoteFooter: View {
                 }
                 Button("Help", systemImage: "questionmark.circle", action: showHelp)
             } label: {
-                Label("More", systemImage: "ellipsis")
-                    .font(.driftRounded(.subheadline, weight: .semibold))
-                    .foregroundStyle(DriftStyle.words)
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 44)
-                    .background(DriftStyle.surface, in: Capsule())
-                    .contentShape(Capsule())
+                pill("More", symbol: "ellipsis", word: moreWord)
             }
             .menuOrder(.fixed)
             .accessibilityIdentifier("remote.more")
         }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+    }
+
+    private func pill(_ name: String, symbol: String, word: Bool) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol)
+            if word { Text(name).fixedSize() }
+        }
+        .font(.driftRounded(.subheadline, weight: .semibold))
+        .foregroundStyle(DriftStyle.words)
+        .padding(.horizontal, word ? 14 : 0)
+        .frame(minWidth: 44, minHeight: 44)
+        .background(DriftStyle.surface, in: Capsule())
+        .contentShape(Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
     }
 
     private var status: String { coordinator.session.isConnected ? "Connected" : "Not connected" }

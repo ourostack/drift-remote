@@ -56,7 +56,7 @@ final class RemoteUITests: XCTestCase {
     func testTheLargestTextStillShowsEveryButton() {
         let app = launch("connected", extraArguments: largest)
         XCTAssertTrue(element(app, "remote.trackpad").waitForExistence(timeout: 5))
-        for button in buttons + ["remote.more"] { XCTAssertTrue(element(app, button).isHittable, button) }
+        for button in buttons + ["remote.sleep", "remote.more"] { XCTAssertTrue(element(app, button).isHittable, button) }
     }
 
     func testAButtonTheOtherDeviceCannotUseSaysSo() {
@@ -67,10 +67,15 @@ final class RemoteUITests: XCTestCase {
         }
     }
 
-    func testTheMenuTurnsOffTheScreenAndOpensHelp() {
+    func testSleepAsksBeforeTurningOffTheScreen() {
+        let app = launch("connected")
+        app.buttons["remote.sleep"].tap()
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Turn off iPad screen'")).firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testTheMenuOpensHelp() {
         let app = launch("connected")
         app.buttons["remote.more"].tap()
-        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Turn off iPad screen'")).firstMatch.waitForExistence(timeout: 5))
         app.buttons["Help"].tap()
         XCTAssertTrue(element(app, "help.content").waitForExistence(timeout: 5))
         app.buttons["Close Help"].tap()

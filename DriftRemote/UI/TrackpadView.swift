@@ -365,7 +365,7 @@ struct GestureList: View {
     var includesDrag = false
 
     private var rows: [(symbol: String, words: String)] {
-        [("hand.draw", "Slide to move"), ("hand.tap", "Tap to open"), ("arrow.up.and.down", "Two fingers to scroll")]
+        [("hand.draw", "Slide to move the pointer"), ("hand.tap", "Tap to open"), ("arrow.up.and.down", "Two fingers to scroll")]
             + (includesDrag ? [("hand.point.up.left", "Hold, then slide, to drag")] : [])
     }
 
