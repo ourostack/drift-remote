@@ -40,7 +40,7 @@ struct SetupPage: View {
                             .accessibilityIdentifier("permission.continue")
                     case .readyToPair:
                         ConnectSteps(coordinator: coordinator)
-                        OuroButton("Help", systemImage: "questionmark.circle", variant: .soft, shape: .pill, action: showHelp)
+                        OuroButton("Help", systemImage: "questionmark.circle", variant: .outline, shape: .pill, action: showHelp)
                             .accessibilityIdentifier("setup.help")
                     case .permissionDenied:
                         OuroButton("Open Settings", size: .lg, fullWidth: true) {
@@ -48,7 +48,7 @@ struct SetupPage: View {
                         }
                         .accessibilityIdentifier("setup.settings")
                     case .hidServiceRejected, .unsupportedHardware:
-                        OuroButton("Help", systemImage: "questionmark.circle", variant: .soft, shape: .pill, action: showHelp)
+                        OuroButton("Help", systemImage: "questionmark.circle", variant: .outline, shape: .pill, action: showHelp)
                             .accessibilityIdentifier("setup.help")
                     default:
                         EmptyView()
@@ -93,7 +93,7 @@ struct ConnectSteps: View {
                 .accessibilityElement(children: .combine)
             }
             Text("Not in the list? Keep Drift open here, and turn the \(coordinator.selectedTarget.label)’s Bluetooth off and on.")
-                .font(.driftRounded(.subheadline))
+                .font(.driftRounded(.body))
                 .foregroundStyle(DriftStyle.quietWords)
                 .fixedSize(horizontal: false, vertical: true)
         }

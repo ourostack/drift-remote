@@ -19,19 +19,32 @@ struct HelpView: View {
 
     private var target: String { coordinator.selectedTarget.label }
 
+    private var trackpad: some View {
+        section("On the trackpad") { GestureList(includesDrag: true) }
+    }
+
+    private var connect: some View {
+        section("Connect") {
+            ConnectSteps(coordinator: coordinator)
+            words("Connected before, and it won’t come back? On the \(target), open Settings, Bluetooth, tap the ⓘ beside Drift Remote, and Forget This Device. Then do the steps again.")
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 30) {
-            section("On the trackpad") { GestureList(includesDrag: true) }
-
-            section("Connect") {
-                ConnectSteps(coordinator: coordinator)
-                words("Connected before, and it won’t come back? On the \(target), open Settings, Bluetooth, tap the ⓘ beside Drift Remote, and Forget This Device. Then do the steps again.")
+            // Whoever opens Help before connecting is stuck on connecting.
+            if coordinator.session.isConnected {
+                trackpad
+                connect
+            } else {
+                connect
+                trackpad
             }
 
             if RemoteKey.showKeyboard.isOffered {
                 section("\(target)’s keyboard is missing") {
                     words("While Drift is connected, the \(target) may think it has a keyboard already and hide its own.")
-                    OuroButton("Bring it back", systemImage: "keyboard", variant: .soft, shape: .pill) {
+                    OuroButton("Bring it back", systemImage: "keyboard", variant: .outline, shape: .pill) {
                         coordinator.perform(.key(.showKeyboard))
                     }
                     .disabled(coordinator.session.availability(for: .showKeyboard) != .available)
@@ -51,7 +64,7 @@ struct HelpView: View {
                 ShareLink(item: SupportFile(details: coordinator.supportDetails()), preview: SharePreview("Drift Remote details")) {
                     Label("Send details to support", systemImage: "square.and.arrow.up")
                 }
-                .buttonStyle(.ouro(.soft, shape: .pill))
+                .buttonStyle(.ouro(.outline, shape: .pill))
                 .accessibilityIdentifier("help.support")
                 words("You choose where it goes. It says how the connection went, not who you are or what you typed.")
             }

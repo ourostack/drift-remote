@@ -163,11 +163,11 @@ private struct KeyFace: View {
         .opacity(ready ? 1 : 0.45)
         .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(main ? DriftStyle.moonlight.opacity(0.14) : DriftStyle.surface)
+        .background(main && ready ? DriftStyle.moonlight.opacity(0.14) : DriftStyle.surface)
         .clipShape(RoundedRectangle(cornerRadius: DriftStyle.buttonCorner, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: DriftStyle.buttonCorner, style: .continuous)
-                .stroke(main ? DriftStyle.moonlight.opacity(0.5) : DriftStyle.edge, lineWidth: 1)
+                .stroke(main && ready ? DriftStyle.moonlight.opacity(0.5) : DriftStyle.edge, lineWidth: 1)
         }
     }
 }

@@ -344,7 +344,7 @@ private struct PadMessage: View {
                         .foregroundStyle(DriftStyle.quietWords)
                     if session.kind == .looking || session.kind == .lookingLonger {
                         Button("Show the steps", action: showSteps)
-                            .buttonStyle(.ouro(session.kind == .lookingLonger ? .solid : .soft, shape: .pill))
+                            .buttonStyle(.ouro(session.kind == .lookingLonger ? .solid : .outline, shape: .pill))
                             .padding(.top, 6)
                             .accessibilityIdentifier("pad.steps")
                     }

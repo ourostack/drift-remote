@@ -198,7 +198,7 @@ private struct NightCover: View {
             .overlay {
                 VStack(spacing: 16) {
                     Circle().fill(DriftStyle.moonlight.opacity(0.22)).frame(width: 44, height: 44)
-                    Text("Touch to wake")
+                    Text("Touch to show the remote")
                         .font(.driftRounded(.subheadline, weight: .medium))
                         .foregroundStyle(DriftStyle.quietWords.opacity(0.45))
                 }
@@ -213,7 +213,7 @@ private struct NightCover: View {
             })
             .transition(.opacity.animation(.easeInOut(duration: 0.6)))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Drift is dark. Touch to wake.")
+            .accessibilityLabel("Drift is dark. Touch to show the remote.")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { coordinator.touched() }
             .accessibilityIdentifier("night.cover")

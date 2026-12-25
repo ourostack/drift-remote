@@ -35,7 +35,8 @@ struct TypeBar: View {
                 .overlay { KeyCatcher(coordinator: coordinator, line: typing.line, keyboardTop: $keyboardTop) }
 
                 Button("Done", action: coordinator.endTyping)
-                    .buttonStyle(.ouro(.solid, shape: .pill))
+                    // Quiet: the keyboard's own Search is the way to send.
+                    .buttonStyle(.ouro(.outline, shape: .pill))
                     .accessibilityHint("Puts the keyboard away.")
                     .accessibilityIdentifier("type.done")
             }
@@ -47,8 +48,8 @@ struct TypeBar: View {
         let target = coordinator.selectedTarget.label
         if let refused = typing.refused { return Text("“\(String(refused))” can’t be sent. Use plain letters, numbers and symbols.") }
         if typing.line.isEmpty { return Text("Tap the search box on the \(target) first.") }
-        return Text("On the \(target) as you type. \(Image(systemName: "magnifyingglass")) to search.")
-            .accessibilityLabel("On the \(target) as you type. Press Search to search and close this.")
+        return Text("Your words go to the \(target). \(Image(systemName: "magnifyingglass")) searches.")
+            .accessibilityLabel("Your words go to the \(target) as you type. Press Search to search and close this.")
     }
 }
 
