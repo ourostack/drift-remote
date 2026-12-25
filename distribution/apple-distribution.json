@@ -88,8 +88,8 @@
           }
         ],
         "build": {
-          "number": "7",
-          "whatsNew": "Version 1.2 has a new look, Type, Volume, Turn off iPad screen, and a phone that goes dark while you watch. Nobody has tried these on a real iPad yet, so this is what to check:\n\n1. Open Drift on the phone and wait for Connected. Slide and tap.\n2. Tap Home. Did the iPad go Home?\n3. Open a search box, tap Type, write \"Moon 2\". Did the capital and the number arrive?\n4. Play something. Try Play/Pause, then Volume +.\n5. Lock the phone, unlock it, press Play/Pause. Does it still work?\n6. Tap Sleep, then Turn off iPad screen. Did it go dark?\n\nIf anything fails, More, Help, Send details to support.",
+          "number": "8",
+          "whatsNew": "Build 8 changes how Drift connects. It can now start the connection itself, so you shouldn't need the iPad's Bluetooth list. Nobody has tried this on a real iPad yet.\n\n1. Unlock the iPad, then open Drift. Does the iPad's name show up? Tap it. Does it say Connected?\n2. No answer? Open Settings, Bluetooth on the iPad, leave it open, and tap the name again.\n3. Close Drift and open it again. Does it connect with no tap?\n4. Slide and tap, then Home, then Play/Pause.\n5. Open a search box, tap Type, write \"Moon 2\". Did the capital and the number arrive?\n\nIf anything fails, Help, Send details to support.",
           "autoNotifyEnabled": true,
           "notifyTesters": false
         },

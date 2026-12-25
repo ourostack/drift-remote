@@ -42,7 +42,7 @@ targets:
         PRODUCT_NAME: Drift Remote
         PRODUCT_MODULE_NAME: DriftRemote
         MARKETING_VERSION: "1.2"
-        CURRENT_PROJECT_VERSION: "7"
+        CURRENT_PROJECT_VERSION: "8"
         INFOPLIST_FILE: DriftRemote/Resources/Info.plist
         LM_SKIP_METADATA_EXTRACTION: true
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

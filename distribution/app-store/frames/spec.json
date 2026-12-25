@@ -44,8 +44,8 @@
           "scene": "setup",
           "palette": "plum",
           "kicker": "Nothing to install on the iPad",
-          "headline": "Two steps\nto set up.",
-          "subline": "In the iPad's Settings, open Bluetooth and tap Drift Remote."
+          "headline": "Set up\nfrom bed.",
+          "subline": "Tap the iPad's name, or choose Drift Remote in its Bluetooth settings."
         },
         {
           "id": "03-private",
@@ -61,7 +61,7 @@
           "palette": "midnight",
           "kicker": "Lights out",
           "headline": "Dark while\nyou watch.",
-          "subline": "Leave your phone alone and it stops lighting the room. A touch wakes it."
+          "subline": "Leave your phone alone and it stops lighting the room. A touch brings it back."
         }
       ]
     },
@@ -109,8 +109,8 @@
           "scene": "setup",
           "palette": "plum",
           "kicker": "Nothing to install",
-          "headline": "Two steps\nto set up.",
-          "subline": "On the other iPad, open Bluetooth settings and tap Drift Remote."
+          "headline": "Set up\nfrom bed.",
+          "subline": "Tap its name, or choose Drift Remote in its Bluetooth settings."
         },
         {
           "id": "03-private",
@@ -170,8 +170,8 @@
           "scene": "setup-closed",
           "palette": "plum",
           "kicker": "Nothing to install on the iPad",
-          "headline": "Two steps\nto set up.",
-          "subline": "In the iPad's Settings, open Bluetooth and tap Drift Remote.",
+          "headline": "Set up\nfrom bed.",
+          "subline": "Tap the iPad's name, or choose Drift Remote in its Bluetooth settings.",
           "pose": "closed"
         },
         {
