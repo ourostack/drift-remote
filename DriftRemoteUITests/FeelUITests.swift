@@ -46,6 +46,8 @@ final class FeelUITests: XCTestCase {
                 XCTAssertFalse(app.buttons["Close Help"].exists, "\(screen), \(at): Help opened by itself", file: file, line: line)
             }
             let feel = OuroFeel(app)
+            // Strict: on the iPhone Air this test fails unless Ouro Feel catches the planted words. Elsewhere nothing is expected.
+            if turned == .portrait, app.frame.width == 420 { XCTExpectFailure("The planted words are caught") }
             for (result, what) in [(feel.clearOfChrome(), "clear of the chrome"), (feel.wordsAreWhole(), "words whole")] {
                 feel.record(result, name: "\(screen), \(at): \(what)")
                 if !result.passed { XCTFail("\(screen), \(at), \(what):\n\(result.text)", file: file, line: line) }

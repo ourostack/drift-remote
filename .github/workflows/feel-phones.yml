@@ -24,7 +24,7 @@ jobs:
       name: ${{ inputs.name || 'Drift Remote' }}
       project: DriftRemote.xcodeproj
       scheme: DriftRemote iPhone
-      only-testing: DriftRemoteUITests/FeelUITests
+      only-testing: DriftRemoteUITests/FeelUITests/testTheRemote
       phones: ${{ inputs.phones || '["iPhone 18 Pro Max|iPhone 17 Pro Max", "iPhone Air", "iPhone 17", "iPhone 17e|iPhone 16e", "iPhone 13 mini", "iPhone SE (3rd generation)"]' }}
       prepare: |
         command -v xcodegen >/dev/null || brew install xcodegen

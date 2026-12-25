@@ -48,6 +48,12 @@ struct RemoteView: View {
                 .accessibilityIdentifier("remote.root")
                 .accessibilityValue(coordinator.session.fixtureName)
         }
+        .overlay(alignment: .topLeading) {
+            // PLANTED: words under the clock, on the iPhone Air (420 points wide) only.
+            if coordinator.session.fixtureName == "connected", UIScreen.main.bounds.width == 420 {
+                Text("Planted").padding(.leading, 60).padding(.top, 24).ignoresSafeArea()
+            }
+        }
         .onChange(of: coordinator.typing == nil) { _, ended in if ended { keyboardTop = nil } }
         .onChange(of: helpShown) { _, shown in coordinator.helpShown = shown }
         .onAppear {
