@@ -7,7 +7,7 @@
 #   remote-open-wide.png  2853x2007  the remote, open flat like a book
 #   remote-tabletop.png   2007x2853  the remote, half open and standing like a small laptop
 #   remote-closed.png     1398x2034  the remote on the cover screen
-#   setup-closed.png      1398x2034  the three steps on the cover screen
+#   setup-closed.png      1398x2034  the steps on the cover screen
 #   first-book.png        2853x2007  the first connection, the book held half open
 #
 # Display 1 is the cover screen and display 3 the inner screen. A missing, blank or wrongly sized picture fails the

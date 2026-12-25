@@ -44,8 +44,8 @@
           "scene": "setup",
           "palette": "plum",
           "kicker": "Nothing to install on the iPad",
-          "headline": "Three steps\nto set up.",
-          "subline": "Do them once. Next time, just wake the iPad."
+          "headline": "Two steps\nto set up.",
+          "subline": "In the iPad's Settings, open Bluetooth and tap Drift Remote."
         },
         {
           "id": "03-private",
@@ -109,8 +109,8 @@
           "scene": "setup",
           "palette": "plum",
           "kicker": "Nothing to install",
-          "headline": "Three steps\nto set up.",
-          "subline": "Do them once. Next time, just wake the other one."
+          "headline": "Two steps\nto set up.",
+          "subline": "On the other iPad, open Bluetooth settings and tap Drift Remote."
         },
         {
           "id": "03-private",
@@ -170,8 +170,8 @@
           "scene": "setup-closed",
           "palette": "plum",
           "kicker": "Nothing to install on the iPad",
-          "headline": "Three steps\nto set up.",
-          "subline": "Do them once. Next time, just wake the iPad.",
+          "headline": "Two steps\nto set up.",
+          "subline": "In the iPad's Settings, open Bluetooth and tap Drift Remote.",
           "pose": "closed"
         },
         {
