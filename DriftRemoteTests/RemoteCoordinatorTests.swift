@@ -109,18 +109,27 @@ final class RemoteCoordinatorTests: XCTestCase {
         XCTAssertEqual(coordinator.session.capabilities, [.pointer, .click, .drag, .back])
     }
 
-    func testOnboardedCoordinatorStartsBluetoothSuspendedForBackgroundRestoration() {
+    func testIOSStartingDriftByItselfNeverTouchesBluetooth() {
         let fake = FakePeripheralController()
-        let coordinator = makeCoordinator(fake: fake, activate: false)
-
-        XCTAssertEqual(fake.startCount, 1)
-        XCTAssertTrue(fake.lifecycleCalls.isEmpty)
+        var made = 0
+        let coordinator = RemoteCoordinator(
+            preferences: DriftPreferences(backend: MemoryPreferenceBackend(storage: ["drift.onboardingCompleted": true])),
+            fixtureName: nil,
+            peripheralFactory: { made += 1; return fake },
+            haptic: { _ in }
+        )
+        XCTAssertEqual(made, 0, "Bluetooth must wait until Drift is on screen")
         coordinator.scenePhaseChanged(.background)
-        XCTAssertEqual(fake.startCount, 1)
-        XCTAssertEqual(fake.lifecycleCalls, [false])
+        coordinator.scenePhaseChanged(.inactive)
+        XCTAssertEqual(made, 0)
+
         coordinator.scenePhaseChanged(.active)
+        XCTAssertEqual(made, 1)
         XCTAssertEqual(fake.startCount, 1)
-        XCTAssertEqual(fake.lifecycleCalls, [false, true])
+        XCTAssertEqual(fake.lifecycleCalls, [true])
+        coordinator.scenePhaseChanged(.background)
+        coordinator.scenePhaseChanged(.active)
+        XCTAssertEqual(made, 1, "leaving and coming back keeps the same connection")
     }
 
     func testInitialActiveSceneCannotBypassFirstLaunchPermissionPrimer() {
@@ -375,7 +384,6 @@ final class RemoteCoordinatorTests: XCTestCase {
 
     private func makeCoordinator(
         fake: FakePeripheralController,
-        activate: Bool = true,
         haptics: @escaping (RemoteHapticEvent) -> Void = { _ in }
     ) -> RemoteCoordinator {
         let backend = MemoryPreferenceBackend(storage: ["drift.onboardingCompleted": true])
@@ -385,9 +393,7 @@ final class RemoteCoordinatorTests: XCTestCase {
             peripheralFactory: { fake },
             haptic: haptics
         )
-        if activate {
-            coordinator.scenePhaseChanged(.active)
-        }
+        coordinator.scenePhaseChanged(.active)
         return coordinator
     }
 }

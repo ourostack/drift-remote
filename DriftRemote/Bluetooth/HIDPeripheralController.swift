@@ -300,11 +300,9 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
 
     init(
         managerFactory: @escaping @MainActor (CBPeripheralManagerDelegate) -> any PeripheralManaging = { delegate in
-            CBPeripheralManager(
-                delegate: delegate,
-                queue: .main,
-                options: [CBPeripheralManagerOptionRestoreIdentifierKey: "app.driftremote.peripheral"]
-            )
+            // No restore identifier. With one, iOS saves these services and starts Drift again later to hand them back,
+            // and CoreBluetooth can raise while rebuilding them, before Drift is asked, where nothing here can catch it.
+            CBPeripheralManager(delegate: delegate, queue: .main)
         },
         monotonicNow: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         queueCapacity: HIDQueueCapacity = .production,

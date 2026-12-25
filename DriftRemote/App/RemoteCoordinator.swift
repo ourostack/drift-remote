@@ -98,7 +98,6 @@ final class RemoteCoordinator: ObservableObject {
             self.session = preferences.onboardingCompleted
                 ? RemoteSession.fixture(named: "preparing")!
                 : RemoteSession.fixture(named: "permissionPrimer")!
-            if preferences.onboardingCompleted { beginBluetooth() }
         }
     }
 
@@ -311,6 +310,8 @@ final class RemoteCoordinator: ObservableObject {
         }
     }
 
+    /// Only once Drift is on screen. iOS can still start Drift by itself for what an older build saved, and touching
+    /// Bluetooth then can crash it, over and over.
     private func beginBluetooth() {
         guard peripheral == nil else { return }
         let controller = peripheralFactory()

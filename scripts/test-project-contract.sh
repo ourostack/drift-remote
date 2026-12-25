@@ -16,13 +16,18 @@ if /usr/libexec/PlistBuddy -c 'Print :NSBluetoothPeripheralUsageDescription' Dri
 fi
 grep -q 'PRODUCT_BUNDLE_IDENTIFIER: app.driftremote' project.yml
 grep -q 'TARGETED_DEVICE_FAMILY: "1,2"' project.yml
-grep -q 'MARKETING_VERSION: "1.1.1"' project.yml
-grep -q 'CURRENT_PROJECT_VERSION: "6"' project.yml
+grep -q 'MARKETING_VERSION: "1.1.2"' project.yml
+grep -q 'CURRENT_PROJECT_VERSION: "10"' project.yml
 grep -q 'LM_SKIP_METADATA_EXTRACTION: true' project.yml
-[[ "$(grep -c 'CURRENT_PROJECT_VERSION = 6;' DriftRemote.xcodeproj/project.pbxproj)" == "2" ]]
+[[ "$(grep -c 'CURRENT_PROJECT_VERSION = 10;' DriftRemote.xcodeproj/project.pbxproj)" == "2" ]]
 [[ "$(grep -c 'LM_SKIP_METADATA_EXTRACTION = YES;' DriftRemote.xcodeproj/project.pbxproj)" == "2" ]]
 if rg -q 'CURRENT_PROJECT_VERSION = 2;' DriftRemote.xcodeproj/project.pbxproj; then
   print -u2 "Generated project still contains build 2"
+  exit 1
+fi
+# iOS hands saved services back before Drift's own code runs, and a failure there crashes Drift each time it starts.
+if grep -rn 'RestoreIdentifierKey' DriftRemote --include='*.swift'; then
+  print -u2 "Don't ask iOS to save Bluetooth state: it can crash Drift in the background when handed back"
   exit 1
 fi
 grep -q 'DriftRemote iPhone:' project.yml
