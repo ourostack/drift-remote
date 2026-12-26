@@ -52,10 +52,16 @@ launch() {
   failed=1
 }
 
-# shoot <name> <display> <width> <height>: asking for a display that is off can hang, so a picture gets 30 seconds.
+# shoot <name> <display> <width> <height>: asking for a display that is off can hang, so a picture gets 30 seconds. It gets three
+# tries, because on a swamped Mac one took longer than that with the display on (drift-remote#47).
 shoot() {
-  local picture="$out/$1.png" bytes size
-  perl -e 'alarm shift; exec @ARGV' 30 xcrun simctl io "$udid" screenshot --display="$2" "$picture" >/dev/null 2>&1 || rm -f "$picture"
+  local picture="$out/$1.png" bytes size try
+  for try in 1 2 3; do
+    perl -e 'alarm shift; exec @ARGV' 30 xcrun simctl io "$udid" screenshot --display="$2" "$picture" >/dev/null 2>&1 && break
+    rm -f "$picture"
+    echo "Try $try of 3: no picture of $1."
+    sleep 5
+  done
   if [[ ! -e "$picture" ]]; then
     echo "::error::No picture of $1 was taken."
     failed=1
