@@ -52,5 +52,12 @@ final class FeelUITests: XCTestCase {
                 print("FEEL: \(screen), \(at), \(what) \(result.passed ? "passed" : "FAILED")")
             }
         }
+        // Upright, where the clock always shows. Last, since it scrolls the screen.
+        XCUIDevice.shared.orientation = .portrait
+        RunLoop.current.run(until: Date().addingTimeInterval(2.5))
+        let feel = OuroFeel(app), clock = feel.clockStaysReadable()
+        feel.record(clock, name: "\(screen), upright: clock readable")
+        if !clock.passed { XCTFail("\(screen), upright, clock readable:\n\(clock.text)", file: file, line: line) }
+        print("FEEL: \(screen), upright, clock readable \(clock.passed ? "passed" : "FAILED")")
     }
 }

@@ -1,0 +1,17 @@
+name: Does the clock stay readable (throwaway)
+on: { push: { branches: [probe/clock-readable] } }
+permissions: { actions: read, contents: read }
+jobs:
+  feel:
+    uses: ourostack/ouro-ui-apple/.github/workflows/feel-phones.yml@main
+    with:
+      name: Drift Remote
+      project: DriftRemote.xcodeproj
+      scheme: DriftRemote iPhone
+      only-testing: DriftRemoteUITests/FeelUITests
+      phones: '["iPhone Duo"]'
+      runner: xcode-27
+      prepare: |
+        command -v xcodegen >/dev/null || brew install xcodegen
+        ./scripts/bootstrap.sh
+        defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
