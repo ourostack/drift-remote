@@ -11,9 +11,9 @@ const git = (...args) => execFileSync("git", ["-C", root, "-c", "user.name=t", "
 function commit(files) {
   for (const [path, text] of Object.entries(files)) { mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), text); }
   git("add", "-A"); git("commit", "-qm", "x");
-  return Object.fromEntries(["tests", "phones", "duo"].map((check) => [check, key(check, "kit 1", root)]));
+  return Object.fromEntries(["tests", "phones", "duo"].map((check) => [check, key(check, "runner 1", root)]));
 }
-const project = (version, minimum) => `settings:\n    MARKETING_VERSION: "${version}"\n    CURRENT_PROJECT_VERSION: "1"\n    from: ${minimum}\n`;
+const project = (version, kit) => `settings:\n    MARKETING_VERSION: "${version}"\n    CURRENT_PROJECT_VERSION: "1"\n    exactVersion: ${kit}\n`;
 git("init", "-q");
 const first = commit({ "project.yml": project("1.0", "1.18.0"), "DriftRemote/UI/A.swift": "a", "DriftRemote/Model/M.swift": "m", "DriftRemoteTests/RemoteLayoutTests.swift": "l", "README.md": "r" });
 
@@ -27,7 +27,7 @@ test("a change to a screen, to what is behind it, or to the library is a new app
     for (const check of Object.keys(first)) assert.notEqual(after[check], before[check], `${check} after ${Object.keys(change)}`);
     before = after;
   }
-  assert.notEqual(key("phones", "kit 2", root), before.phones);
+  assert.notEqual(key("tests", "runner 2", root), before.tests);
 });
 test("a check's own test changes that check", () => {
   const before = commit({ "README.md": "r3" });

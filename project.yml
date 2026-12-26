@@ -20,7 +20,8 @@ packages:
   # simulator for the Duo tour. Ari's own kit, used for the fold only: no networking, analytics or accounts.
   OuroUIApple:
     url: https://github.com/ourostack/ouro-ui-apple
-    from: 1.21.0
+    # Exact, so TestFlight gets the version Ouro Feel ran with: nothing here records which one `from:` picked.
+    exactVersion: 1.21.1
 targets:
   DriftRemote:
     type: application

@@ -37,10 +37,11 @@ const VERSION_LINE = /^\s*(MARKETING_VERSION|CURRENT_PROJECT_VERSION): .*\n/gm;
 
 const git = (root, ...args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
 
-export function key(check, kit, root = ".", rev = "HEAD") {
+/** `runner` names what a check runs on, where that changes its answer. project.yml pins Ouro UI, so its text covers the kit. */
+export function key(check, runner = "", root = ".", rev = "HEAD") {
   const tree = git(root, "ls-tree", "-r", rev, "--", ...CHECKS[check].inputs);
   const project = git(root, "show", `${rev}:project.yml`).replace(VERSION_LINE, "");
-  return createHash("sha256").update(JSON.stringify([check, tree, project, kit])).digest("hex").slice(0, 20);
+  return createHash("sha256").update(JSON.stringify([check, tree, project, runner])).digest("hex").slice(0, 20);
 }
 
 export function asked(check, changed) {
@@ -50,16 +51,6 @@ export function asked(check, changed) {
 /** wanted and results are {phones, duo, scenes}: "true" or "false", and GitHub's word for how each job ended. */
 export function failures(wanted, results) {
   return Object.keys(wanted).filter((check) => !(results[check] === "success" || (wanted[check] === "false" && results[check] === "skipped")));
-}
-
-// project.yml takes the newest Ouro UI for Apple from a version up, so a new release of it is a new app to test.
-function newestKit() {
-  const url = "https://github.com/ourostack/ouro-ui-apple";
-  try {
-    return execFileSync("git", ["ls-remote", "--tags", "--refs", "--sort=-v:refname", url, "v*"], { encoding: "utf8", timeout: 60000 }).split("\n")[0].split("\t")[0] || `unknown ${Date.now()}`;
-  } catch {
-    return `unknown ${Date.now()}`;
-  }
 }
 
 async function passed(name) {
@@ -80,17 +71,16 @@ function say(outputs, line) {
 async function main(command) {
   if (command === "tests") {
     // Main counts only its own passes, so every app a release takes from main has passed on main.
-    const hash = key("tests", `${newestKit()} ${process.env.ImageVersion ?? ""}`);
+    const hash = key("tests", process.env.ImageVersion ?? "");
     const names = [`passed-tests-main-${hash}`, `passed-tests-${hash}`];
     const onMain = process.env.GITHUB_REF === "refs/heads/main";
     const before = (await passed(names[0])) || (!onMain && (await passed(names[1])));
     say({ run: !before, marker: onMain ? names[0] : names[1] }, before ? "These tests already passed on this same app, so they don't run again." : "The app's tests run.");
   } else if (command === "plan") {
     const changed = git(".", "diff", "--name-only", "--no-renames", "HEAD^1", "HEAD").split("\n").filter(Boolean);
-    const kit = newestKit();
     const outputs = { scenes: asked("scenes", changed) };
     for (const check of ["phones", "duo"]) {
-      outputs[`${check}-marker`] = `passed-${check}-${key(check, kit)}`;
+      outputs[`${check}-marker`] = `passed-${check}-${key(check)}`;
       outputs[check] = asked(check, changed) && !(await passed(outputs[`${check}-marker`]));
     }
     const words = { phones: "six iPhones", duo: "the Duo tour", scenes: "Store scenes" };
