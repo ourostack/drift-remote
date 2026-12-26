@@ -8,7 +8,7 @@ Simulators can't send Bluetooth, so a green test says a key is right on this sid
 
 ## Work on it
 
-Xcode 26.6 or newer (27.1 for the iPhone Duo) and XcodeGen. `make bootstrap` generates the project; `make test` runs the unit tests. CI runs those and `RemoteUITests` on every pull request, and when a screen changes it also runs Ouro Feel on six iPhones, the iPhone Duo tour and the App Store pictures.
+Xcode 26.6 or newer (27.1 for the iPhone Duo) and XcodeGen. `make bootstrap` generates the project; `make test` runs the unit tests. CI runs those and `RemoteUITests` on every pull request. When a screen changes, Screens also runs Ouro Feel on six iPhones (the largest and smallest first), the iPhone Duo tour and the App Store pictures. A check that already passed on the same app isn't run again (`scripts/checks/needed.mjs`). To run one anyway, start Ouro Feel on every iPhone, Duo tour or Store scenes from the Actions tab.
 
 [docs/architecture.md](docs/architecture.md) says how it fits together. The icon is drawn from `design/icon*.svg` by `scripts/render-icon.sh`.
 

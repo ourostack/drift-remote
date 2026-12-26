@@ -12,27 +12,16 @@ name: Duo tour
 # (shots/store/ in the artifact). No other runner has an iPhone Duo, so those scenes are checked in from here, under
 # distribution/app-store/frames/scenes/iphone-duo, and Store scenes frames them.
 #
-# Only the xcode-27 runner has Xcode 27.1 and the iPhone Duo, and it is billed by the minute. So a pull request runs
-# the tour only when it changes the tour or the remote's layout, and anyone can run it by hand on a branch (Actions,
-# Duo tour, Run workflow).
+# Only the xcode-27 runner has Xcode 27.1 and the iPhone Duo, and it is billed by the minute. So screens.yml calls the
+# tour only for a pull request that changes the tour or the remote's layout, once the first phones have passed. Anyone
+# can run it by hand on a branch (Actions, Duo tour, Run workflow).
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - .github/workflows/duo-tour.yml
-      - DriftRemoteUITests/DuoTourUITests.swift
-      - DriftRemoteTests/RemoteLayoutTests.swift
-      - DriftRemote/UI/**
-      - scripts/duo/**
-      - project.yml
+  workflow_call:
 
 permissions:
   contents: read
-
-concurrency:
-  group: duo-tour-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   tour:

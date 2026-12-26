@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 # A newer push to a pull request cancels its older run. Runs not triggered by a pull request each
 # get their own group, so they are never cancelled.
@@ -29,7 +30,17 @@ jobs:
           ./scripts/test-project-contract.sh
           ./scripts/test-release-contract.sh
           ./scripts/test-icon-contract.sh
+          node --test scripts/checks/needed.test.mjs
+      # The app's tests take 5 of this job's 6 minutes. They don't run again on an app they passed on, so a change to
+      # words or to a workflow is checked in one (drift-remote#44). Main counts only its own passes: every app a release
+      # takes from main has passed here on main.
+      - name: Do the app's tests need to run?
+        id: needed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/checks/needed.mjs tests
       - name: Boot an iPhone
+        if: steps.needed.outputs.run == 'true'
         id: sim
         timeout-minutes: 10
         run: |
@@ -41,6 +52,7 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
       - name: Test every key, the typing queue, the layouts and what a person does on each screen
+        if: steps.needed.outputs.run == 'true'
         env:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
@@ -49,6 +61,17 @@ jobs:
             -only-testing:DriftRemoteTests -only-testing:DriftRemoteUITests/RemoteUITests -parallel-testing-enabled NO \
             -resultBundlePath "$RUNNER_TEMP/tests.xcresult" CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/tests.log" \
             | grep -E "error:|warning: .*DriftRemote|failed|Executed|\*\* " || { tail -40 "$RUNNER_TEMP/tests.log"; exit 1; }
+      - run: date -u +%FT%TZ > "$RUNNER_TEMP/passed.txt"
+      - name: They passed on this app
+        if: steps.needed.outputs.run == 'true'
+        # Losing this only means the tests run once more.
+        continue-on-error: true
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ steps.needed.outputs.marker }}
+          path: ${{ runner.temp }}/passed.txt
+          retention-days: 14
+          overwrite: true
       - name: Keep the results of a failed run
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
