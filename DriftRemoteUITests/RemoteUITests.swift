@@ -34,6 +34,13 @@ final class RemoteUITests: XCTestCase {
         XCTAssertEqual(result, .completed, "the pad traced \(String(describing: trace.value)), not \(events)", file: file, line: line)
     }
 
+    /// Waits for the line to read `text`. It's redrawn after each letter is sent, so one look can come too soon.
+    private func assertReads(_ line: XCUIElement, _ text: String, file: StaticString = #filePath, at: UInt = #line) {
+        let reads = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: line)
+        let result = XCTWaiter().wait(for: [reads], timeout: patience)
+        XCTAssertEqual(result, .completed, "the line reads \(String(describing: line.value)), not \(text)", file: file, line: at)
+    }
+
     /// Slides a finger until the pad has traced `event`. The app tells a tap (up within 0.35 s) and a slide (off within
     /// 0.4 s) from a hold by the clock, and a busy simulator can stretch either into a hold, so one try proves nothing.
     private func slide(_ app: XCUIApplication, from start: XCUICoordinate, to end: XCUICoordinate, untilTraced event: String,
@@ -139,9 +146,9 @@ final class RemoteUITests: XCTestCase {
         XCTAssertTrue(element(app, "remote.trackpad").exists, "the search box over there still has to be tapped")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: patience))
         app.typeText("Moon 2")
-        XCTAssertEqual(line.value as? String, "Moon 2")
+        assertReads(line, "Moon 2")
         app.typeText(XCUIKeyboardKey.delete.rawValue)
-        XCTAssertEqual(line.value as? String, "Moon ")
+        assertReads(line, "Moon ")
         app.typeText("\n")
         XCTAssertTrue(line.waitForNonExistence(timeout: patience))
         XCTAssertTrue(app.buttons["remote.control.playPause"].waitForExistence(timeout: patience))
