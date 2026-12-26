@@ -1,0 +1,36 @@
+name: App Store
+
+# Sends the newest build tagged app-store/<build> to App Review, and it goes live when Apple approves it. A version
+# already with App Review keeps its place, and the newest tagged build goes after it. A rejection, or anything else Apple
+# refuses, becomes an `app-review` issue here.
+#
+# Release tags every upload testflight/<build>, which isn't enough here: Bluetooth only works on a real iPhone or iPad,
+# so a build can pass CI and still fail in someone's hands. Once a build has been tried on one, let it go public:
+#   git tag app-store/<build> testflight/<build> && git push origin app-store/<build>
+# How it works: https://github.com/ourostack/apple-distribution-kit/blob/main/docs/manual.md#every-green-build-reaches-the-app-store
+on:
+  workflow_run: { workflows: [Release], types: [completed], branches: [main] }
+  schedule: [{ cron: "23 * * * *" }] # Usually this run sends it: the tag comes after the upload.
+  workflow_dispatch:
+
+permissions: { contents: read, issues: write, pull-requests: read }
+
+concurrency: { group: app-store, cancel-in-progress: false }
+
+jobs:
+  release:
+    name: Send the newest tried build to App Review
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: ourostack/apple-distribution-kit/app-store@main
+        with:
+          bundle-id: app.driftremote
+          listing: distribution/app-store/listing.json
+          build-tags: app-store/
+          key-id: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          issuer-id: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          key-base64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
