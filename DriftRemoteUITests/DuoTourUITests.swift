@@ -13,7 +13,11 @@ import XCTest
 /// and `shots/app-<name>.png` is the app's own screen.
 @MainActor
 final class DuoTourUITests: XCTestCase {
-    private let patience: TimeInterval = 20
+    /// How long to wait for the app, and for the Mac to move the hinge. A wait ends as soon as it happens, so these cost
+    /// time only when a test fails. While a Duo starts for the first time its Mac can be swamped (a load of 300 to 500 on
+    /// three cores): Device Hub then took over 90 s to press Open, and pressed it in seconds later (drift-remote#47).
+    private let patience: TimeInterval = 60
+    private let hingePatience: TimeInterval = 300
     private var shots: URL?
     private var app: XCUIApplication!
     private var hinge: OuroDuoHinge!
@@ -143,7 +147,7 @@ final class DuoTourUITests: XCTestCase {
             throw XCTSkip("Needs an iPhone Duo and ouro-devicehub serve; the Duo tour workflow runs it.")
         }
         shots = URL(fileURLWithPath: directory, isDirectory: true).appendingPathComponent("shots", isDirectory: true)
-        hinge = try OuroDuoHinge()
+        hinge = try OuroDuoHinge(timeout: hingePatience)
         app = XCUIApplication()
         try hinge.set(.open)
         launch("connected")
