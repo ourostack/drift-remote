@@ -196,8 +196,10 @@ final class DuoTourUITests: XCTestCase {
         assertCover("closed after typing")
         try keep("07-closed-after-typing")
 
-        // Help opened on the cover is still open when the Duo is.
+        // Help fills the cover, so its close button has to stay clear of the clock. It's still open when the Duo is.
         openHelp()
+        XCTAssertTrue(app.buttons["Close Help"].firstMatch.isHittable, "closed: Help can be closed")
+        try keep("07-closed-help")
         try hinge.set(.open)
         XCTAssertTrue(fold.waitForExistence(timeout: patience))
         XCTAssertTrue(element("help.content").waitForExistence(timeout: patience), "opened with Help up: Help should still be open")
