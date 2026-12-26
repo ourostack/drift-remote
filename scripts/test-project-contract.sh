@@ -18,6 +18,9 @@ grep -q 'CA92.1' "$privacy" || fail "The privacy manifest must say why Drift use
 grep -q 'PRODUCT_BUNDLE_IDENTIFIER: app.driftremote$' project.yml
 grep -q 'TARGETED_DEVICE_FAMILY: "1,2"' project.yml
 
+# Without a pin, Ouro Feel can pass on one version of the kit and TestFlight get another. needed.mjs relies on it too.
+grep -A3 'url: https://github.com/ourostack/ouro-ui-apple$' project.yml | grep -qE '^ *(exactVersion|revision): ' || fail "Pin Ouro UI for Apple to one version in project.yml"
+
 # One version and one build number, everywhere a release reads them.
 version="$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)"
 build="$(sed -n 's/^ *CURRENT_PROJECT_VERSION: "\(.*\)"/\1/p' project.yml)"
