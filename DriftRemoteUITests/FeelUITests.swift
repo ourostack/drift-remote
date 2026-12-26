@@ -28,10 +28,24 @@ final class FeelUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-drift-fixture", screen, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
         defer { app.terminate() }
-        guard sign(app).waitForExistence(timeout: 60) else {
-            return XCTFail("\(screen) never came up, so it was not checked", file: file, line: line)
+        var drawn = false
+        for launch in 1...2 where !drawn {
+            app.launch()
+            guard sign(app).waitForExistence(timeout: 60) else {
+                return XCTFail("\(screen) never came up, so it was not checked", file: file, line: line)
+            }
+            drawn = isDrawn()
+            if !drawn {
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                shot.name = "\(screen), black on launch \(launch)"
+                shot.lifetime = .keepAlways
+                add(shot)
+                print("FEEL: \(screen) stayed black on launch \(launch)")
+            }
+        }
+        guard drawn else {
+            return XCTFail("\(screen) stayed black on two launches, so it was not checked", file: file, line: line)
         }
         if screen == "typing" { app.putKeyboardTipAway() }
         for (turned, at) in [(UIDeviceOrientation.portrait, "upright"), (.landscapeLeft, "on its side")] {
@@ -52,5 +66,27 @@ final class FeelUITests: XCTestCase {
                 print("FEEL: \(screen), \(at), \(what) \(result.passed ? "passed" : "FAILED")")
             }
         }
+    }
+
+    /// Whether the app has drawn anything within ten seconds. On a slow GitHub Mac an app can launch, and name every
+    /// button to accessibility, while its screen stays black (drift-remote#47). The checks then read the clock and pass.
+    private func isDrawn() -> Bool {
+        for _ in 1...10 {
+            if hasLight(XCUIScreen.main.screenshot().image.cgImage) { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+        }
+        return false
+    }
+
+    /// Whether any part of an upright picture of the screen, between the status bar and the home bar, is not black.
+    private func hasLight(_ picture: CGImage?) -> Bool {
+        let width = 200, height = 400
+        guard let picture,
+              let small = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+        small.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let grey = small.data?.assumingMemoryBound(to: UInt8.self) else { return false }
+        // The clock and the island are in the top eighth, and the home bar in the bottom twentieth.
+        return (width * height / 8..<width * height * 19 / 20).contains { grey[$0] > 8 }
     }
 }
