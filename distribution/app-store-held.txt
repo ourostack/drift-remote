@@ -1,0 +1,1 @@
+1.2 waits until connecting, Home, Type and Play/Pause have each worked once on a real iPad: no test here can reach Bluetooth. Then tag that build app-store/<build> and delete this file.

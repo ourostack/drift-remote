@@ -188,7 +188,7 @@ final class DuoTourUITests: XCTestCase {
         element("remote.control.type").tap()
         assertTyping("closed, typing")
         app.typeText("the grand budapest hotel and other films about hotels")
-        XCTAssertEqual(element("type.line").value as? String, "the grand budapest hotel and other films about hotels")
+        waitUntil("the line should read what was typed") { self.element("type.line").value as? String == "the grand budapest hotel and other films about hotels" }
         assertTyping("closed, a long line")
         try keep("06-closed-typing")
         element("type.done").tap()
@@ -223,7 +223,7 @@ final class DuoTourUITests: XCTestCase {
         element("remote.control.type").tap()
         assertTyping("open tall, typing")
         app.typeText("moon")
-        XCTAssertEqual(element("type.line").value as? String, "moon")
+        waitUntil("the line should read what was typed") { self.element("type.line").value as? String == "moon" }
         assertTyping("open tall, typed")
         try keep("11-open-tall-typing")
         element("type.done").tap()
