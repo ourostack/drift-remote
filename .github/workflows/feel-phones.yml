@@ -4,10 +4,13 @@ name: Ouro Feel on every iPhone
 # clock, a bar or a floating button, and no words cut off. Ouro UI for Apple's feel-phones.yml builds the app once and
 # runs the phones. CI only compiles the app, and the Duo tour looks at one phone.
 #
-# screens.yml calls it for a pull request that changes what a person sees, two phones first. Started by hand, it runs all six.
+# screens.yml calls it for a pull request that changes what a person sees, two phones first. Started by hand, it runs all
+# six, or an iPhone Duo folded shut, as Release does before each upload. That Duo has a newer iOS than the Duo tour's.
 
 on:
   workflow_dispatch:
+    inputs:
+      shut-duo: { description: "Run a shut iPhone Duo instead of the six iPhones.", type: boolean, default: false }
   workflow_call:
     inputs:
       phones: { description: "JSON list of the phones to run, as Ouro UI's feel-phones.yml takes it.", type: string, required: true }
@@ -25,7 +28,8 @@ jobs:
       project: DriftRemote.xcodeproj
       scheme: DriftRemote iPhone
       only-testing: DriftRemoteUITests/FeelUITests
-      phones: ${{ inputs.phones || '["iPhone 18 Pro Max|iPhone 17 Pro Max", "iPhone Air", "iPhone 17", "iPhone 17e|iPhone 16e", "iPhone 13 mini", "iPhone SE (3rd generation)"]' }}
+      runner: ${{ inputs.shut-duo && 'xcode-27' || 'macos-26' }}
+      phones: ${{ inputs.phones || (inputs.shut-duo && '["iPhone Duo"]') || '["iPhone 18 Pro Max|iPhone 17 Pro Max", "iPhone Air", "iPhone 17", "iPhone 17e|iPhone 16e", "iPhone 13 mini", "iPhone SE (3rd generation)"]' }}
       prepare: |
         command -v xcodegen >/dev/null || brew install xcodegen
         ./scripts/bootstrap.sh
