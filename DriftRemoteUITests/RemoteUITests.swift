@@ -18,6 +18,18 @@ final class RemoteUITests: XCTestCase {
     private let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
     private let buttons = ["back", "type", "home", "volumeDown", "playPause", "volumeUp"].map { "remote.control.\($0)" }
 
+    /// How long a finger rests on the pad to start a drag. A drag starts after 0.4 s and the fixtures cut one off
+    /// 0.1 s later. A busy simulator runs both late, and a finger that has already lifted leaves nothing to cut off.
+    private let longHold: TimeInterval = 2
+
+    /// Waits for the pad to have traced `events`, one after another.
+    private func assertTraced(_ app: XCUIApplication, _ events: String, file: StaticString = #filePath, line: UInt = #line) {
+        let trace = element(app, "remote.trackpad.trace")
+        let traced = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", events), object: trace)
+        let result = XCTWaiter().wait(for: [traced], timeout: 5)
+        XCTAssertEqual(result, .completed, "the pad traced \(String(describing: trace.value)), not \(events)", file: file, line: line)
+    }
+
     // MARK: First time
 
     func testFirstLaunchLeadsToTheThreeSteps() {
@@ -123,12 +135,11 @@ final class RemoteUITests: XCTestCase {
     func testRealTrackpadGestureTracesHoldDragAndRelease() {
         let app = launch("connected")
         let trackpad = app.descendants(matching: .any)["remote.trackpad"]
-        let trace = app.descendants(matching: .any)["remote.trackpad.trace"]
         XCTAssertTrue(trackpad.waitForExistence(timeout: 2))
         let start = trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.4))
         let end = trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6))
-        start.press(forDuration: 0.5, thenDragTo: end)
-        XCTAssertTrue((trace.value as? String)?.contains("beginDrag|dragMotion|endDrag") == true)
+        start.press(forDuration: longHold, thenDragTo: end)
+        assertTraced(app, "beginDrag|dragMotion|endDrag")
     }
 
     func testRealTrackpadPrethresholdMotionRemainsTap() {
@@ -158,9 +169,9 @@ final class RemoteUITests: XCTestCase {
         let app = launch("connected", extraArguments: ["-drift-reject-drag"])
         let trackpad = app.descendants(matching: .any)["remote.trackpad"]
         XCTAssertTrue(trackpad.waitForExistence(timeout: 2))
-        trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.5)
-        let value = app.descendants(matching: .any)["remote.trackpad.trace"].value as? String
-        XCTAssertTrue(value?.contains("beginDrag|rejectedDrag") == true)
+        trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: longHold)
+        assertTraced(app, "beginDrag|rejectedDrag")
+        let value = element(app, "remote.trackpad.trace").value as? String
         XCTAssertFalse(value?.contains("click") == true)
         XCTAssertFalse(value?.contains("endDrag") == true)
     }
@@ -169,9 +180,8 @@ final class RemoteUITests: XCTestCase {
         let app = launch("connected", extraArguments: ["-drift-auto-cancel-active-drag"])
         let trackpad = app.descendants(matching: .any)["remote.trackpad"]
         XCTAssertTrue(trackpad.waitForExistence(timeout: 2))
-        trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.7)
-        let trace = app.descendants(matching: .any)["remote.trackpad.trace"]
-        XCTAssertTrue((trace.value as? String)?.contains("beginDrag|endDrag|cancel") == true)
+        trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: longHold)
+        assertTraced(app, "beginDrag|endDrag|cancel")
     }
 
     func testInjectedTwoTouchFixtureUsesProductionRouterAndTracesOnlyScroll() {
@@ -189,21 +199,19 @@ final class RemoteUITests: XCTestCase {
     func testConnectionEpochChangeCancelsTheLocalAcceptedDrag() {
         let app = launch("connected", extraArguments: ["-drift-auto-advance-interaction-epoch"])
         let trackpad = app.descendants(matching: .any)["remote.trackpad"]
-        let trace = app.descendants(matching: .any)["remote.trackpad.trace"]
 
         XCTAssertTrue(trackpad.waitForExistence(timeout: 2))
-        trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.7)
-        XCTAssertTrue((trace.value as? String)?.contains("beginDrag|endDrag|epoch") == true)
+        trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: longHold)
+        assertTraced(app, "beginDrag|endDrag|epoch")
     }
 
     func testSessionLossCancelsTheLocalAcceptedDragAndRejectsTheTerminalTouch() {
         let app = launch("connected", extraArguments: ["-drift-auto-disconnect-interaction"])
         let trackpad = app.descendants(matching: .any)["remote.trackpad"]
-        let trace = app.descendants(matching: .any)["remote.trackpad.trace"]
 
         XCTAssertTrue(trackpad.waitForExistence(timeout: 2))
-        trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.7)
-        XCTAssertTrue((trace.value as? String)?.contains("beginDrag|endDrag|disconnect") == true)
+        trackpad.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: longHold)
+        assertTraced(app, "beginDrag|endDrag|disconnect")
     }
 
     func testIncompleteSpatialGestureCancelsAndNeverClicks() {
