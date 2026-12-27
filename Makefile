@@ -1,4 +1,4 @@
-.PHONY: bootstrap contract-test test test-iphone test-ipad ui-test archive
+.PHONY: bootstrap contract-test test test-iphone test-ipad ui-test
 
 bootstrap:
 	./scripts/bootstrap.sh
@@ -19,6 +19,3 @@ test-ipad: bootstrap
 
 ui-test: bootstrap
 	./scripts/ui-test.sh
-
-archive: bootstrap
-	./scripts/archive.sh

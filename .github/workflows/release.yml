@@ -1,138 +1,34 @@
 name: Release
 
-# Archives main at the version and build in project.yml, uploads the build to App Store Connect once and waits until
-# Apple has processed it. Run it by hand on main after the version bump has merged (Actions, Release, Run workflow).
-# It never uploads a build number App Store Connect already has. Staging the listing and sending the version to App
-# Review use distribution/app-store/listing.json afterwards; README.md, "Releasing".
-#
-# Signing: this repository has only the App Store Connect key. scripts/archive.sh leaves the archive unsigned and the
-# export signs it with Apple's cloud-managed distribution certificate, so a run creates no certificate. The two
-# snapshots are a safety net: the revoke step says "Nothing to revoke", and could only touch one this run made.
-# The Signing check workflow proves that on a pull request that changes any of it.
+# Every change to the app that passes CI on main goes to the Drift Remote Internal group on TestFlight by itself, once Ouro
+# Feel has passed on that commit on a folded iPhone Duo. The steps, the build number and the signing are apple-distribution-kit's:
+# https://github.com/ourostack/apple-distribution-kit/blob/main/docs/manual.md#every-green-change-reaches-testers
+# It says nothing about the App Store: app-store.yml sends only a build that was tried on a real iPad.
 on:
+  workflow_run: { workflows: [CI], types: [completed], branches: [main] }
+  schedule: [{ cron: "41 * * * *" }] # In case a finished run started nothing, and for one more try after a failure
   workflow_dispatch:
 
-permissions:
-  contents: write
-  actions: read
-  checks: read
+permissions: { contents: write, actions: read, checks: read, statuses: write }
 
-concurrency:
-  group: release
-  cancel-in-progress: false
+concurrency: { group: release, cancel-in-progress: false }
 
 jobs:
-  # On the very commit that goes out, on a Duo folded shut. The kit sends no iPhone build without it.
-  feel:
-    name: Ouro Feel
-    if: github.ref == 'refs/heads/main'
-    uses: ourostack/ouro-ui-apple/.github/workflows/feel-phones.yml@main
+  testflight:
+    name: TestFlight
+    uses: ourostack/apple-distribution-kit/.github/workflows/testflight.yml@main
     with:
       name: Drift Remote
-      app-ref: ${{ github.sha }}
+      bundle-id: app.driftremote
       project: DriftRemote.xcodeproj
       scheme: DriftRemote iPhone
-      only-testing: DriftRemoteUITests/FeelUITests
-      phones: '["iPhone Duo"]'
-      runner: xcode-27
+      feel-tests: DriftRemoteUITests/FeelUITests
+      app: DriftRemote project.yml
+      checks: ci.yml
       prepare: |
-        command -v xcodegen >/dev/null || brew install xcodegen
         ./scripts/bootstrap.sh
         defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-
-  upload:
-    name: Archive and upload
-    needs: feel
-    if: github.ref == 'refs/heads/main'
-    # Xcode 27.1 is the first with the iPhone Duo's hinge APIs: an older one builds the app without its Duo layouts.
-    runs-on: xcode-27
-    timeout-minutes: 110
-    env:
-      LC_ALL: en_US.UTF-8
-      KIT_WHY: "Ari asked for Drift Remote on iPhone Duo (2026-12-22) and for App Store versions to go public when approved (2026-12-19): this uploads the build for that release."
-    steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
-      - name: Only a green commit is released
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success&per_page=1" --jq '.total_count')"
-          [ "$green" -ge 1 ] || { echo "::error::CI has not passed on $GITHUB_SHA. Wait for it, then run this again."; exit 1; }
-      - name: Use the newest Xcode 27
-        run: |
-          set -euo pipefail
-          app="$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)"
-          [ -n "$app" ] || { echo "::error::No Xcode 27 on this runner."; ls -d /Applications/Xcode_*.app; exit 1; }
-          echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
-          DEVELOPER_DIR="$app/Contents/Developer" xcodebuild -version
-      - name: Install XcodeGen
-        run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
-      - name: Generate project
-        run: ./scripts/bootstrap.sh
-      - name: Check out pinned apple-distribution-kit
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
-        with:
-          repository: ourostack/apple-distribution-kit
-          ref: 8d6da2fb3b464759d5bcacf2b5ff2d883ebcaa29
-          path: .ci/apple-distribution-kit
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: 22
-      - name: Build apple-distribution-kit
-        working-directory: .ci/apple-distribution-kit
-        run: |
-          npm ci --loglevel=error && npm run build
-          echo "APPLE_DISTRIBUTION_KIT_BIN=$PWD/dist/cli.js" >> "$GITHUB_ENV"
-      - name: Write the App Store Connect key config
-        id: asc_credentials
-        env:
-          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
-          ASC_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
-        run: |
-          set -euo pipefail
-          [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_KEY_BASE64" ] || { echo "::error::The App Store Connect key secrets are not set on this repository."; exit 1; }
-          dir="$RUNNER_TEMP/app-store-connect"; mkdir -p "$dir"
-          printf '%s' "$ASC_KEY_BASE64" | base64 -D > "$dir/AuthKey.p8"; chmod 600 "$dir/AuthKey.p8"
-          jq -n --arg keyId "$ASC_KEY_ID" --arg issuerId "$ASC_ISSUER_ID" --arg privateKeyPath "$dir/AuthKey.p8" \
-            '{keyId:$keyId, issuerId:$issuerId, privateKeyPath:$privateKeyPath}' > "$dir/config.json"; chmod 600 "$dir/config.json"
-          echo "APPLE_DISTRIBUTION_KIT_CONFIG=$dir/config.json" >> "$GITHUB_ENV"
-      - name: Record existing certificates
-        run: node "$APPLE_DISTRIBUTION_KIT_BIN" signing snapshot-certificates --out "$RUNNER_TEMP/adk-signing/certificates-before.json"
-      - name: Archive, upload and wait for processing
-        id: release
-        env:
-          DRIFT_ARTIFACT_DIR: ${{ runner.temp }}/ci-release
-          GH_TOKEN: ${{ github.token }}
-        run: ./scripts/ci-release.sh
-      - name: Tag the released commit
-        if: steps.release.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          build="$(jq -r .buildNumber "$RUNNER_TEMP/ci-release/release-summary.json")"
-          # Through the API: GitHub refuses a pushed tag when the commit changes a workflow file.
-          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/testflight/$build" -f sha="$GITHUB_SHA" --silent
-      - name: Revoke any development certificate this run made (safety net)
-        if: always() && steps.asc_credentials.outcome == 'success'
-        continue-on-error: true
-        run: node "$APPLE_DISTRIBUTION_KIT_BIN" signing revoke-api-certificates --why "$KIT_WHY" --best-effort --baseline "$RUNNER_TEMP/adk-signing/certificates-before.json"
-      - name: Summarize
-        if: always()
-        run: |
-          s="$RUNNER_TEMP/ci-release/release-summary.json"
-          if [ -f "$s" ]; then jq -r '"## Drift Remote \(.version) (\(.buildNumber))", "- build: \(.buildId)", "- state: \(.processingState)", "- source: \(.sourceSha)"' "$s" >> "$GITHUB_STEP_SUMMARY"; fi
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: always()
-        with:
-          name: release-${{ github.run_id }}
-          path: |
-            ${{ runner.temp }}/ci-release/*.json
-            ${{ runner.temp }}/ci-release/*.log
-            ${{ runner.temp }}/ci-release/*.txt
-            ${{ runner.temp }}/ci-release/*.sha256
-          if-no-files-found: warn
-          retention-days: 30
+    secrets:
+      key-id: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+      issuer-id: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+      key-base64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}

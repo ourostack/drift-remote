@@ -45,7 +45,7 @@
       "decidedAt": "2026-11-12",
       "releaseType": "AFTER_APPROVAL",
       "releaseTypeDecidedAt": "2026-12-19",
-      "uploads": "one per build number, from a green main, by the Release workflow",
+      "uploads": "every change to the app that passes CI on main, by the Release workflow by itself",
       "testers": "the existing group only; no new group and no new tester",
       "released": [
         {
@@ -64,7 +64,7 @@
       "distribution": "testflight",
       "bundleId": "app.driftremote",
       "buildCommand": "make test",
-      "packageCommand": "scripts/archive.sh",
+      "packageCommand": "gh workflow run release.yml",
       "store": {
         "version": "1.2",
         "copyright": "Copyright (c) 2026 Ari Mendelow",
