@@ -10,7 +10,7 @@ final class HIDConnectionSnapshotTests: XCTestCase {
             databaseGeneration: 5,
             managerState: .poweredOn,
             databasePhase: .ready,
-            databaseOrigin: .restored,
+            databaseOrigin: .installed,
             protocolMode: .report,
             targetControl: .active,
             isAdvertising: true,
@@ -37,7 +37,7 @@ final class HIDConnectionSnapshotTests: XCTestCase {
             ]
         )
 
-        let expected = #"{"acceptsUserInput":false,"activeSubscribedRoles":["reportMouse","reportKeyboard","consumer","battery"],"anonymousCentralCount":2,"baselinePendingRoles":["reportKeyboard","consumer"],"capabilities":["pointer","scroll","home"],"connectionEpoch":11,"databaseGeneration":5,"databaseOrigin":"restored","databasePhase":"ready","hasActiveCentral":true,"isAdvertising":true,"managerState":"poweredOn","protocolMode":"report","schemaVersion":1,"sequence":7,"targetControl":"active"}"#
+        let expected = #"{"acceptsUserInput":false,"activeSubscribedRoles":["reportMouse","reportKeyboard","consumer","battery"],"anonymousCentralCount":2,"baselinePendingRoles":["reportKeyboard","consumer"],"capabilities":["pointer","scroll","home"],"connectionEpoch":11,"databaseGeneration":5,"databaseOrigin":"installed","databasePhase":"ready","hasActiveCentral":true,"isAdvertising":true,"managerState":"poweredOn","protocolMode":"report","schemaVersion":1,"sequence":7,"targetControl":"active"}"#
         let data = try snapshot.canonicalJSONData()
         XCTAssertEqual(String(decoding: data, as: UTF8.self), expected)
         XCTAssertEqual(try JSONDecoder().decode(HIDConnectionSnapshotV1.self, from: data), snapshot)
@@ -50,7 +50,7 @@ final class HIDConnectionSnapshotTests: XCTestCase {
     func testPublicEnumRawValuesAndSortOrdersAreFrozen() {
         XCTAssertEqual(HIDManagerState.allCases.map(\.rawValue), ["unknown", "resetting", "unsupported", "unauthorized", "poweredOff", "poweredOn"])
         XCTAssertEqual(HIDDatabasePhase.allCases.map(\.rawValue), ["absent", "installing", "ready", "rejected"])
-        XCTAssertEqual(HIDDatabaseOrigin.allCases.map(\.rawValue), ["none", "installed", "restored"])
+        XCTAssertEqual(HIDDatabaseOrigin.allCases.map(\.rawValue), ["none", "installed"])
         XCTAssertEqual(HIDTargetControl.allCases.map(\.rawValue), ["active", "suspended"])
         XCTAssertEqual(HIDProtocolMode.allCases.map(\.rawValue), ["report", "boot"])
         XCTAssertEqual(HIDReportRole.allCases.map(\.rawValue), ["reportMouse", "bootMouse", "reportKeyboard", "bootKeyboard", "consumer", "battery"])
