@@ -19,7 +19,6 @@ enum HIDDatabasePhase: String, CaseIterable, Codable, Sendable {
 enum HIDDatabaseOrigin: String, CaseIterable, Codable, Sendable {
     case none
     case installed
-    case restored
 }
 
 enum HIDTargetControl: String, CaseIterable, Codable, Sendable {
@@ -120,8 +119,6 @@ enum HIDDiagnosticLabel: String, CaseIterable, Codable, Sendable {
     case databaseInstallStarted
     case databaseReady
     case databaseRejected
-    case restorationAdopted
-    case restorationDiscarded
     case subscriptionAdded
     case subscriptionRemoved
     case activeCentralChanged

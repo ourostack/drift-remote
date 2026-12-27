@@ -567,15 +567,8 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         }
 
         publishSnapshot()
-        if databasePhase == .ready, databaseOrigin == .restored {
-            if !isAdvertising { requestAdvertising() }
-            startConnectionEpoch(selecting: activeCentralID, preserveSubscriptions: true)
-            endDestructiveTransition()
-            beginBaselinesForCurrentEpoch()
-        } else {
-            endDestructiveTransition(replayDeferred: false)
-            beginInstall(on: manager)
-        }
+        endDestructiveTransition(replayDeferred: false)
+        beginInstall(on: manager)
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, didAdd service: CBService, error: Error?) {
@@ -904,70 +897,6 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         peripheral.respond(to: first, withResult: .success)
     }
 
-    func peripheralManager(_ peripheral: CBPeripheralManager, willRestoreState dict: [String: Any]) {
-        guard callbackSourceIsCurrent(peripheral) else { return }
-        if let restored = dict[CBPeripheralManagerRestoredStateServicesKey] as? [CBMutableService] {
-            restore(
-                services: restored,
-                advertisementData: dict[CBPeripheralManagerRestoredStateAdvertisementDataKey] as? [String: Any]
-            )
-        }
-    }
-
-    func restore(services: [CBMutableService], advertisementData: [String: Any]? = nil) {
-        if deferMutationIfTransitioning({ [weak self] in
-            self?.restore(services: services, advertisementData: advertisementData)
-        }) { return }
-        guard started else { return }
-        let restoredAdvertising = restoredAdvertisementIsOurs(advertisementData)
-        if restoredGraphIsCurrent(services) {
-            guard isAdvertising != restoredAdvertising else { return }
-            isAdvertising = restoredAdvertising
-            if restoredAdvertising { advertisingRequestGeneration = nil }
-            publishSnapshot()
-            if managerState == .poweredOn, !isAdvertising { requestAdvertising() }
-            return
-        }
-        guard let canNotify = beginDestructiveTransition() else { return }
-        neutralizeHeldInputsBeforeDestructiveTransition(canNotify: canNotify)
-        increment(&databaseGeneration)
-        increment(&connectionEpoch)
-        expectedServiceAdd = nil
-        advertisingRequestGeneration = nil
-        isAdvertising = restoredAdvertising
-        purgeConnectionState(clearSubscriptions: true)
-
-        guard rebuildReferences(from: services) else {
-            databasePhase = .absent
-            databaseOrigin = .none
-            clearDatabaseReferences()
-            appendJournal(.restorationDiscarded)
-            publishSnapshot()
-            if managerState == .poweredOn, let manager {
-                endDestructiveTransition(replayDeferred: false)
-                beginInstall(on: manager)
-            } else {
-                endDestructiveTransition()
-            }
-            return
-        }
-
-        databasePhase = .ready
-        databaseOrigin = .restored
-        appendJournal(.restorationAdopted)
-        publishSnapshot()
-        #if !targetEnvironment(simulator)
-        for characteristic in characteristics.values {
-            for central in characteristic.subscribedCentrals ?? [] {
-                subscribe(centralID: central.identifier, central: central, characteristic: characteristic)
-            }
-        }
-        #endif
-        if managerState == .poweredOn, !isAdvertising { requestAdvertising() }
-        endDestructiveTransition()
-        beginBaselinesForCurrentEpoch()
-    }
-
     func writeControlPoint(_ byte: UInt8) {
         guard started else { return }
         guard byte <= 1 else { return }
@@ -1049,47 +978,6 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
             CBAdvertisementDataLocalNameKey: HIDContract.advertisedName,
             CBAdvertisementDataServiceUUIDsKey: [uuid(HIDContract.hidServiceUUID)]
         ])
-    }
-
-    private func restoredAdvertisementIsOurs(_ advertisementData: [String: Any]?) -> Bool {
-        guard let advertisementData,
-              advertisementData[CBAdvertisementDataLocalNameKey] as? String == HIDContract.advertisedName,
-              let serviceUUIDs = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] else {
-            return false
-        }
-        return serviceUUIDs.contains(uuid(HIDContract.hidServiceUUID))
-    }
-
-    private func restoredGraphIsCurrent(_ services: [CBMutableService]) -> Bool {
-        guard databasePhase == .ready,
-              databaseOrigin == .restored,
-              services.count == 2,
-              let batteryService,
-              let hidService,
-              services.contains(where: { $0 === batteryService }),
-              services.contains(where: { $0 === hidService }),
-              batteryService.isPrimary,
-              hidService.isPrimary,
-              (batteryService.includedServices ?? []).isEmpty,
-              let includedServices = hidService.includedServices,
-              includedServices.count == 1,
-              includedServices[0] === batteryService,
-              let batteryCharacteristics = batteryService.characteristics as? [CBMutableCharacteristic],
-              batteryCharacteristics.count == 1,
-              let currentBattery = characteristics[.battery],
-              batteryCharacteristics[0] === currentBattery,
-              let hidCharacteristics = hidService.characteristics as? [CBMutableCharacteristic],
-              hidCharacteristics.count == 11,
-              characteristics.count == 12,
-              roles.count == 12 else { return false }
-        let currentHIDIdentities = Set(characteristics.compactMap { role, characteristic in
-            role == .battery ? nil : ObjectIdentifier(characteristic)
-        })
-        guard Set(hidCharacteristics.map(ObjectIdentifier.init)) == currentHIDIdentities else { return false }
-        return characteristics.allSatisfy { role, characteristic in
-            roles[ObjectIdentifier(characteristic)] == role &&
-                restoredCharacteristicMatchesContract(characteristic, role: role)
-        }
     }
 
     private func beginInstall(
@@ -1766,139 +1654,11 @@ final class HIDPeripheralController: NSObject, HIDPeripheralControlling, @precon
         value += 1
     }
 
-    private func rebuildReferences(from services: [CBMutableService]) -> Bool {
-        guard services.count == 2,
-              let batteryService = services.first(where: { $0.uuid == uuid(HIDContract.batteryServiceUUID) }),
-              let hidService = services.first(where: { $0.uuid == uuid(HIDContract.hidServiceUUID) }),
-              batteryService !== hidService,
-              batteryService.isPrimary,
-              hidService.isPrimary,
-              (batteryService.includedServices ?? []).isEmpty,
-              let included = hidService.includedServices,
-              included.count == 1,
-              included[0] === batteryService,
-              let batteryCharacteristics = batteryService.characteristics as? [CBMutableCharacteristic],
-              batteryCharacteristics.count == 1,
-              let hidCharacteristics = hidService.characteristics as? [CBMutableCharacteristic],
-              hidCharacteristics.count == 11 else { return false }
-
-        var restoredRoles: [ObjectIdentifier: CharacteristicRole] = [:]
-        var restoredCharacteristics: [CharacteristicRole: CBMutableCharacteristic] = [:]
-        guard registerRestored(
-            batteryCharacteristics[0],
-            expectedRole: .battery,
-            roles: &restoredRoles,
-            characteristics: &restoredCharacteristics
-        ) else { return false }
-        for characteristic in hidCharacteristics {
-            guard let role = inferRole(for: characteristic), role != .battery,
-                  registerRestored(
-                    characteristic,
-                    expectedRole: role,
-                    roles: &restoredRoles,
-                    characteristics: &restoredCharacteristics
-                  ) else { return false }
-        }
-        let required: Set<CharacteristicRole> = [
-            .battery, .hidInformation, .reportMap, .controlPoint, .protocolMode,
-            .mouse, .keyboardInput, .keyboardOutput, .consumer,
-            .bootMouse, .bootKeyboardInput, .bootKeyboardOutput
-        ]
-        guard Set(restoredCharacteristics.keys) == required else { return false }
-        roles = restoredRoles
-        characteristics = restoredCharacteristics
-        self.batteryService = batteryService
-        self.hidService = hidService
-        return true
-    }
-
-    private func registerRestored(
-        _ characteristic: CBMutableCharacteristic,
-        expectedRole: CharacteristicRole,
-        roles: inout [ObjectIdentifier: CharacteristicRole],
-        characteristics: inout [CharacteristicRole: CBMutableCharacteristic]
-    ) -> Bool {
-        guard characteristics[expectedRole] == nil,
-              inferRole(for: characteristic) == expectedRole,
-              restoredCharacteristicMatchesContract(characteristic, role: expectedRole) else { return false }
-        roles[ObjectIdentifier(characteristic)] = expectedRole
-        characteristics[expectedRole] = characteristic
-        return true
-    }
-
     private func clearDatabaseReferences() {
         roles.removeAll()
         characteristics.removeAll()
         batteryService = nil
         hidService = nil
-    }
-
-    private func restoredCharacteristicMatchesContract(
-        _ characteristic: CBMutableCharacteristic,
-        role: CharacteristicRole
-    ) -> Bool {
-        let expected: (CBCharacteristicProperties, CBAttributePermissions, Data?, [(String, Data)]) = switch role {
-        case .battery:
-            ([.read, .notifyEncryptionRequired], [.readEncryptionRequired], nil, [(HIDContract.reportReferenceUUID, Data([0x05, 0x01]))])
-        case .hidInformation:
-            ([.read], [.readEncryptionRequired], HIDContract.hidInformation, [])
-        case .reportMap:
-            ([.read], [.readEncryptionRequired], HIDContract.reportMap, [(HIDContract.externalReportReferenceUUID, Data([0x19, 0x2A]))])
-        case .controlPoint:
-            ([.writeWithoutResponse], [.writeEncryptionRequired], nil, [])
-        case .protocolMode:
-            ([.read, .writeWithoutResponse], [.readEncryptionRequired, .writeEncryptionRequired], nil, [])
-        case .mouse:
-            ([.read, .notifyEncryptionRequired], [.readEncryptionRequired], nil, [(HIDContract.reportReferenceUUID, Data([0x01, 0x01]))])
-        case .keyboardInput:
-            ([.read, .notifyEncryptionRequired], [.readEncryptionRequired], nil, [(HIDContract.reportReferenceUUID, Data([0x02, 0x01]))])
-        case .keyboardOutput:
-            ([.read, .write, .writeWithoutResponse], [.readEncryptionRequired, .writeEncryptionRequired], nil, [(HIDContract.reportReferenceUUID, Data([0x03, 0x02]))])
-        case .consumer:
-            ([.read, .notifyEncryptionRequired], [.readEncryptionRequired], nil, [(HIDContract.reportReferenceUUID, Data([0x04, 0x01]))])
-        case .bootMouse:
-            ([.read, .notifyEncryptionRequired], [.readEncryptionRequired], nil, [])
-        case .bootKeyboardInput:
-            ([.read, .notifyEncryptionRequired], [.readEncryptionRequired], nil, [])
-        case .bootKeyboardOutput:
-            ([.read, .write, .writeWithoutResponse], [.readEncryptionRequired, .writeEncryptionRequired], nil, [])
-        }
-        guard characteristic.properties == expected.0,
-              characteristic.permissions == expected.1,
-              characteristic.value == expected.2 else { return false }
-        let descriptors = characteristic.descriptors ?? []
-        guard descriptors.count == expected.3.count else { return false }
-        return zip(descriptors, expected.3).allSatisfy { descriptor, expectedDescriptor in
-            descriptor.uuid == uuid(expectedDescriptor.0) && descriptor.value as? Data == expectedDescriptor.1
-        }
-    }
-
-    private func inferRole(for characteristic: CBMutableCharacteristic) -> CharacteristicRole? {
-        switch characteristic.uuid {
-        case uuid(HIDContract.batteryLevelUUID): return .battery
-        case uuid(HIDContract.hidInformationUUID): return .hidInformation
-        case uuid(HIDContract.reportMapUUID): return .reportMap
-        case uuid(HIDContract.hidControlPointUUID): return .controlPoint
-        case uuid(HIDContract.protocolModeUUID): return .protocolMode
-        case uuid(HIDContract.bootMouseInputUUID): return .bootMouse
-        case uuid(HIDContract.bootKeyboardInputUUID): return .bootKeyboardInput
-        case uuid(HIDContract.bootKeyboardOutputUUID): return .bootKeyboardOutput
-        case uuid(HIDContract.reportUUID):
-            guard let descriptors = characteristic.descriptors,
-                  descriptors.count == 1,
-                  let descriptor = descriptors.first,
-                  descriptor.uuid == uuid(HIDContract.reportReferenceUUID),
-                  let data = descriptor.value as? Data,
-                  data.count == 2 else { return nil }
-            return switch (data[0], data[1]) {
-            case (0x01, 0x01): .mouse
-            case (0x02, 0x01): .keyboardInput
-            case (0x03, 0x02): .keyboardOutput
-            case (0x04, 0x01): .consumer
-            default: nil
-            }
-        default: return nil
-        }
     }
 
     private func readinessPayload() -> HIDReadinessPayload {
