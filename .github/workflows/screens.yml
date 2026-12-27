@@ -77,6 +77,7 @@ jobs:
     name: Ouro Feel, first
     needs: plan
     if: needs.plan.outputs.phones == 'true'
+    permissions: { contents: read, issues: write } # a phone that stalls goes on an issue here (ouro-ui-apple#558)
     uses: ./.github/workflows/feel-phones.yml
     with:
       name: Drift Remote
@@ -85,6 +86,7 @@ jobs:
   phones-rest:
     name: Ouro Feel, the rest
     needs: phones-first
+    permissions: { contents: read, issues: write } # a phone that stalls goes on an issue here (ouro-ui-apple#558)
     uses: ./.github/workflows/feel-phones.yml
     with:
       name: Drift Remote (the rest)
