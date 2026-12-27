@@ -1,0 +1,11 @@
+This should connect and work just like build 9. Its buttons and sheets come from a newer version of our design kit, so tell us if anything looks out of place.
+
+Drift can start the connection itself, so you shouldn't need the iPad's Bluetooth list.
+
+1. Unlock the iPad, then open Drift. Does the iPad's name show up? Tap it. Does it say Connected?
+2. No answer? Open Settings, Bluetooth on the iPad, leave it open, and tap the name again.
+3. Close Drift and open it again. Does it connect with no tap?
+4. Slide and tap, then Home, then Play/Pause.
+5. Open a search box, tap Type, write "Moon 2". Did the capital and the number arrive?
+
+If anything fails, Help, Send details to support.

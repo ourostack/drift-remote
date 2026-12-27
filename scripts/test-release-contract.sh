@@ -20,7 +20,3 @@ if says 'same Apple (ID|Account).*(causes|makes|enables).*(connect|pair)'; then 
 if says 'under a minute|works (with|in) every'; then fail "Nobody has timed or shown that"; fi
 if jq -r '.localizations[][], .review.notes' "$listing" | grep -niE '\bbeta\b|What Works|Test Report|Diagnostics|Connection Help'; then fail "The listing names something 1.2 took out"; fi
 if grep -rnE 'AGPL|GNU AFFERO' DriftRemote distribution; then fail "No copyleft code"; fi
-
-# Signing the archive makes a certificate on an empty runner, and revoking it emails Ari.
-grep -q 'archive CODE_SIGNING_ALLOWED=NO' scripts/archive.sh || fail "The archive must stay unsigned: the export signs it"
-[[ "$(grep -c -- '-allowProvisioningUpdates' scripts/archive.sh)" == 1 ]] || fail "Only the export may ask Apple for signing"

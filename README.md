@@ -14,6 +14,8 @@ Xcode 26.6 or newer (27.1 for the iPhone Duo) and XcodeGen. `make bootstrap` gen
 
 ## Release it
 
-1. Set the version and build in `project.yml`, `distribution/apple-distribution.json` and `distribution/app-store/listing.json`, with What's New, and merge.
-2. Run the Release workflow on `main`. It archives, uploads the build once and waits until App Store Connect has processed it.
+Every change to the app that passes CI on `main` goes to the internal TestFlight group by itself (the Release workflow), with the next build number and no notification. `distribution/what-to-test.txt` is what testers are asked to try. To hold builds, put the reason in `distribution/testflight-held.txt`. The App Store is a separate step:
+
+1. For a new version, set it in `project.yml`, `distribution/apple-distribution.json` and `distribution/app-store/listing.json`, with What's New, and merge.
+2. Wait for its build on TestFlight.
 3. Try the build on two real devices with docs/testing.md before it goes to the App Store.
