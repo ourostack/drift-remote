@@ -12,7 +12,8 @@ struct RemoteView: View {
             DriftStyle.dusk
             OuroFoldReader(rules: RemoteLayout.foldRules) { posture, _ in
                 GeometryReader { proxy in
-                    let covered = keyboardTop.map { max(0, proxy.frame(in: .global).maxY - $0) } ?? 0
+                    // Nothing once typing ends, though the keyboard is still leaving, or the buttons come back over the trackpad.
+                    let covered = coordinator.typing == nil ? 0 : keyboardTop.map { max(0, proxy.frame(in: .global).maxY - $0) } ?? 0
                     ZStack(alignment: .topLeading) {
                         if coordinator.session.showsRemote {
                             remote(posture, size: proxy.size, covered: covered)
@@ -48,7 +49,7 @@ struct RemoteView: View {
                 .accessibilityIdentifier("remote.root")
                 .accessibilityValue(coordinator.session.fixtureName)
         }
-        .onChange(of: coordinator.typing == nil) { _, ended in if ended { withAnimation(TypeBar.motion) { keyboardTop = nil } } }
+        .onChange(of: coordinator.typing == nil) { _, ended in if ended { keyboardTop = nil } }
         .onChange(of: helpShown) { _, shown in coordinator.helpShown = shown }
         .onAppear {
             coordinator.viewAppeared()
@@ -74,6 +75,7 @@ struct RemoteView: View {
             pane(shortened(left ? split.second : split.first, by: covered)) {
                 TrackpadView(coordinator: coordinator, showSteps: showHelp, gesturesElsewhere: true).padding(20)
             }
+            .animation(TypeBar.motion, value: coordinator.typing == nil)
         case let .tabletop(split):
             if coordinator.typing != nil {
                 // The keyboard gets the half that lies flat, so typing and the trackpad go to the half that stands.
