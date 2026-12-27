@@ -76,6 +76,9 @@ targets:
         product: OuroHXTesting
       - package: OuroUIApple
         product: OuroFeel
+      # Films a movement from inside the app, for `testChangingYourMindAboutTyping`.
+      - package: OuroUIApple
+        product: OuroFeelRecorderInjectable
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.driftremote.uitests

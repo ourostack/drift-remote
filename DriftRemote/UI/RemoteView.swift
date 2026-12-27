@@ -48,7 +48,7 @@ struct RemoteView: View {
                 .accessibilityIdentifier("remote.root")
                 .accessibilityValue(coordinator.session.fixtureName)
         }
-        .onChange(of: coordinator.typing == nil) { _, ended in if ended { keyboardTop = nil } }
+        .onChange(of: coordinator.typing == nil) { _, ended in if ended { withAnimation(TypeBar.motion) { keyboardTop = nil } } }
         .onChange(of: helpShown) { _, shown in coordinator.helpShown = shown }
         .onAppear {
             coordinator.viewAppeared()
@@ -168,11 +168,14 @@ struct OneRemote: View {
             }
             VStack(spacing: 10) {
                 if coordinator.typing != nil {
-                    TypeBar(coordinator: coordinator, keyboardTop: $keyboardTop)
+                    TypeBar(coordinator: coordinator, keyboardTop: $keyboardTop).transition(.identity)
                 } else {
-                    if layout.beside { Spacer(minLength: 0) }
-                    ControlPad(coordinator: coordinator, rowHeights: (layout.topRow, layout.bottomRow))
-                    RemoteFooter(coordinator: coordinator, canSwapSides: layout.beside, showHelp: showHelp)
+                    Group {
+                        if layout.beside { Spacer(minLength: 0) }
+                        ControlPad(coordinator: coordinator, rowHeights: (layout.topRow, layout.bottomRow))
+                        RemoteFooter(coordinator: coordinator, canSwapSides: layout.beside, showHelp: showHelp)
+                    }
+                    .transition(.identity)
                 }
             }
             .frame(width: layout.beside ? layout.panelWidth : nil)
@@ -184,6 +187,8 @@ struct OneRemote: View {
         .padding(.top, 8)
         .padding(.bottom, 10)
         .frame(maxWidth: layout.maxWidth, maxHeight: .infinity)
+        // With the keyboard's own move, or the trackpad jumps to its new size before the keyboard has got there.
+        .animation(TypeBar.motion, value: coordinator.typing == nil)
         .frame(maxWidth: .infinity)
     }
 }

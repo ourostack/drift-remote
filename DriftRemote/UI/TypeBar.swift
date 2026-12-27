@@ -8,6 +8,8 @@ struct TypeBar: View {
     @ObservedObject var coordinator: RemoteCoordinator
     /// Where the keyboard starts, in the window; nil when it's away.
     @Binding var keyboardTop: CGFloat?
+    /// How the remote makes room for the keyboard, and takes it back.
+    static let motion = Animation.easeOut(duration: 0.25)
 
     var body: some View {
         let typing = coordinator.typing ?? .init()
@@ -66,7 +68,7 @@ private struct KeyCatcher: UIViewRepresentable {
         view.type = { [weak coordinator] in coordinator?.type($0) }
         view.delete = { [weak coordinator] in coordinator?.deleteBackward() }
         let top = $keyboardTop
-        view.keyboardMoved = { value in withAnimation(.easeOut(duration: 0.25)) { top.wrappedValue = value } }
+        view.keyboardMoved = { value in withAnimation(TypeBar.motion) { top.wrappedValue = value } }
         view.isAccessibilityElement = true
         view.accessibilityIdentifier = "type.line"
         view.accessibilityLabel = "Typing on your \(coordinator.selectedTarget.label)"
