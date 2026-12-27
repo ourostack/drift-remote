@@ -20,10 +20,9 @@ concurrency:
 jobs:
   sign:
     name: A release makes no certificate
-    uses: ourostack/apple-distribution-kit/.github/workflows/testflight.yml@arimendelow/testflight-from-the-first-build
+    uses: ourostack/apple-distribution-kit/.github/workflows/testflight.yml@main
     with:
       send: false
-      kit-ref: arimendelow/testflight-from-the-first-build
       name: Drift Remote
       bundle-id: app.driftremote
       project: DriftRemote.xcodeproj
