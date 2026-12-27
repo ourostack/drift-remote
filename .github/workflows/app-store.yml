@@ -30,6 +30,8 @@ jobs:
         with:
           bundle-id: app.driftremote
           listing: distribution/app-store/listing.json
+          whole-listing: true
+          screenshots: distribution/app-store/screenshots # From Store scenes: copy its new frames here when a screen or a caption changes.
           build-tags: app-store/
           key-id: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           issuer-id: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
