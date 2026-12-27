@@ -15,6 +15,7 @@ on:
     inputs:
       phones: { description: "JSON list of the phones to run, as Ouro UI's feel-phones.yml takes it.", type: string, required: true }
       name: { description: "The name on the jobs and artifacts. Two calls in one run need two, or a phone one call hands to a fresh runner is run by the other too.", type: string, required: true }
+      clock: { description: "Also check that the clock stays readable while each screen scrolls. It takes longer than the other checks together.", type: boolean, default: true }
 
 permissions:
   contents: read
@@ -30,6 +31,8 @@ jobs:
       only-testing: DriftRemoteUITests/FeelUITests
       runner: ${{ inputs.shut-duo && 'xcode-27' || 'macos-26' }}
       phones: ${{ inputs.phones || (inputs.shut-duo && '["iPhone Duo"]') || '["iPhone 18 Pro Max|iPhone 17 Pro Max", "iPhone Air", "iPhone 17", "iPhone 17e|iPhone 16e", "iPhone 13 mini", "iPhone SE (3rd generation)"]' }}
+      # As text: a run by hand has no clock input, and GitHub counts nothing as equal to false.
+      before-tests: ${{ format('{0}', inputs.clock) == 'false' && 'echo "TEST_RUNNER_FEEL_CLOCK=0" >> "$GITHUB_ENV"' || '' }}
       prepare: |
         command -v xcodegen >/dev/null || brew install xcodegen
         ./scripts/bootstrap.sh

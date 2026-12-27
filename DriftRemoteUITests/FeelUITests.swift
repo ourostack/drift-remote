@@ -66,10 +66,15 @@ final class FeelUITests: XCTestCase {
                 print("FEEL: \(screen), \(at), \(what) \(result.passed ? "passed" : "FAILED")")
             }
         }
-        // Upright, where the clock always shows. Last, since it scrolls the screen.
+        // screens.yml asks this of the largest iPhone and the SE only: iOS picks the clock's colour from what the app
+        // paints behind it, which is the same on the four sizes between (drift-remote#44). Every other run asks.
+        guard ProcessInfo.processInfo.environment["FEEL_CLOCK"] != "0" else {
+            return print("FEEL: \(screen), upright, clock not asked of this phone")
+        }
+        // Upright, where the clock always shows. Last, since it scrolls the screen. Only Help is longer than one drag.
         XCUIDevice.shared.orientation = .portrait
         RunLoop.current.run(until: Date().addingTimeInterval(2.5))
-        let feel = OuroFeel(app), clock = feel.clockStaysReadable()
+        let feel = OuroFeel(app), clock = feel.clockStaysReadable(swipes: screen == "help" ? 3 : 1)
         feel.record(clock, name: "\(screen), upright: clock readable")
         if !clock.passed { XCTFail("\(screen), upright, clock readable:\n\(clock.text)", file: file, line: line) }
         print("FEEL: \(screen), upright, clock readable \(clock.passed ? "passed" : "FAILED")")

@@ -89,6 +89,8 @@ jobs:
     with:
       name: Drift Remote (the rest)
       phones: '["iPhone Air", "iPhone 17", "iPhone 17e|iPhone 16e", "iPhone 13 mini"]'
+      # The first two phones have checked the clock, with an island and without.
+      clock: false
 
   # These two wait for the first phones, and run when the phones had nothing to do.
   duo:
