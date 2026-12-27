@@ -242,6 +242,11 @@ final class DuoTourUITests: XCTestCase {
         assertTyping("closed sideways, typing", trackpad: false)
         try keep("14-closed-sideways-typing")
         element("type.done").tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: patience))
+        openHelp()
+        XCTAssertTrue(app.buttons["Close Help"].isHittable, "Help can't be closed on the shut Duo held sideways")
+        try keep("22-closed-sideways-help")
+        closeHelp()
 
         // Back to open wide and upright, as it started.
         try hinge.set(.open)

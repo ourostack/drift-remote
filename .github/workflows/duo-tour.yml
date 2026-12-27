@@ -18,6 +18,8 @@ name: Duo tour
 
 on:
   workflow_dispatch:
+    inputs:
+      xcode: { description: "Xcode version, which decides the Duo's iOS. 27.2 gives iOS 27.2.", type: string, default: "27.1" }
   workflow_call:
 
 permissions:
@@ -31,6 +33,7 @@ jobs:
       name: DriftRemote
       project: DriftRemote.xcodeproj
       scheme: DriftRemote iPhone
+      xcode: ${{ inputs.xcode || '27.1' }}
       only-testing: |
         DriftRemoteTests/RemoteLayoutTests
         DriftRemoteUITests/DuoTourUITests/testARealDuoThroughEveryPose
