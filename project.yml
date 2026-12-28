@@ -21,7 +21,7 @@ packages:
   OuroUIApple:
     url: https://github.com/ourostack/ouro-ui-apple
     # Exact, so TestFlight gets the version Ouro Feel ran with: nothing here records which one `from:` picked.
-    exactVersion: 1.24.0
+    exactVersion: 1.25.0
 targets:
   DriftRemote:
     type: application
