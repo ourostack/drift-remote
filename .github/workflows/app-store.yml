@@ -1,31 +1,36 @@
 name: App Store
 
-# Sends the newest build tagged app-store/<build> to App Review, and it goes live when Apple approves it. A version
-# already with App Review keeps its place, and the newest tagged build goes after it. A rejection, or anything else Apple
-# refuses, becomes an `app-review` issue here.
+# Sends the newest TestFlight build to App Review by itself, and it goes live when Apple approves it. A version already
+# with App Review keeps its place, and the newest build goes after it. A rejection, or anything else Apple refuses,
+# becomes an `app-review` issue here.
 #
-# Release tags every upload testflight/<build>, which isn't enough here: Bluetooth only works on a real iPhone or iPad,
-# so a build can pass CI and still fail in someone's hands. Once a build has been tried on one, let it go public:
-#   git tag app-store/<build> testflight/<build> && git push origin app-store/<build>
+# One kind of build waits: simulators have no Bluetooth, so when something that can change the connection, or what Drift
+# sends over it, differs from the last build tried, the new one needs a try on a real iPad. An `ipad-try` issue then says
+# which build and how to let it go. scripts/checks/ipad-try.mjs decides. The tag app-store/<build> says a build was tried,
+# so push one only after a try.
 # How it works: https://github.com/ourostack/apple-distribution-kit/blob/main/docs/manual.md#every-green-build-reaches-the-app-store
 on:
   workflow_run: { workflows: [Release], types: [completed], branches: [main] }
-  schedule: [{ cron: "23 * * * *" }] # Usually this run sends it: the tag comes after the upload.
+  schedule: [{ cron: "23 * * * *" }] # For a build that was tried, or that waited for the version before it
   workflow_dispatch:
 
-permissions: { contents: read, issues: write, pull-requests: read }
+permissions: { contents: read, issues: write, pull-requests: read, statuses: read }
 
 concurrency: { group: app-store, cancel-in-progress: false }
 
 jobs:
   release:
-    name: Send the newest tried build to App Review
+    name: Send the newest build to App Review
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
+      - name: Does the newest build need a try on a real iPad?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/checks/ipad-try.mjs
       - uses: ourostack/apple-distribution-kit/app-store@main
         with:
           bundle-id: app.driftremote
