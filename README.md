@@ -14,8 +14,6 @@ Xcode 26.6 or newer (27.1 for the iPhone Duo) and XcodeGen. `make bootstrap` gen
 
 ## Release it
 
-Every change to the app that passes CI on `main` goes to the internal TestFlight group by itself (the Release workflow), with the next build number and no notification. `distribution/what-to-test.txt` is what testers are asked to try. To hold builds, put the reason in `distribution/testflight-held.txt`. The App Store is a separate step:
+Every change to the app that passes CI on `main` goes to the internal TestFlight group by itself (the Release workflow), with the next build number and no notification. `distribution/what-to-test.txt` is what testers are asked to try. To hold builds, put the reason in `distribution/testflight-held.txt`. From there the newest build goes to App Review by itself, and goes live when Apple approves it (the App Store workflow). If a change can affect Bluetooth, an `ipad-try` issue first asks for a try on two real devices with [docs/testing.md](docs/testing.md).
 
-1. For a new version, set it in `project.yml`, `distribution/apple-distribution.json` and `distribution/app-store/listing.json`, with What's New, and merge.
-2. Wait for its build on TestFlight.
-3. Try the build on two real devices with docs/testing.md before it goes to the App Store.
+To say what's new, set the version in `project.yml`, `distribution/apple-distribution.json` and `distribution/app-store/listing.json`, with What's New, and merge.

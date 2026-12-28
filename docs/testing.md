@@ -11,7 +11,9 @@ Simulators have no Bluetooth. Everything below needs a phone running Drift and a
 5. Lock the phone, unlock it, press Play/Pause. Does it still work?
 6. Sleep, Turn off iPad screen. Did it go dark?
 
-Before a new version goes to the App Store, try at least Connect, Home, Type and Play/Pause.
+## When a build needs this
+
+Most builds go to the App Store by themselves. One waits for a try when something that can change the Bluetooth connection, or what Drift sends over it, has changed since the last build tried. An issue labelled `ipad-try` then names the build, what changed and how to let it go. Try at least Connect, Home, Type and Play/Pause, and anything the change touches. `scripts/checks/ipad-try.mjs` decides which files count, and a new file counts until it's listed there as harmless.
 
 ## Everything
 
