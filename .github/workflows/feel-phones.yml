@@ -1,8 +1,8 @@
 name: Ouro Feel on every iPhone
 
-# Every screen, upright and on its side, on six iPhones from the largest to an SE (FeelUITests): nothing under the
-# clock, a bar or a floating button, and no words cut off. Ouro UI for Apple's feel-phones.yml builds the app once and
-# runs the phones. CI only compiles the app, and the Duo tour looks at one phone.
+# Every screen, upright and on its side, on six iPhones from the largest to an SE (FeelUITests), with every check
+# Ouro Feel can make by looking at a screen. Ouro UI for Apple's feel-phones.yml builds the app once and runs the
+# phones. CI only compiles the app, and the Duo tour looks at one phone.
 #
 # screens.yml calls it for a pull request that changes what a person sees, two phones first. Started by hand, it runs all
 # six, or an iPhone Duo folded shut, as Release does before each upload. That Duo has a newer iOS than the Duo tour's.
