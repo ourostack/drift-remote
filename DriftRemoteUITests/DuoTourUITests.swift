@@ -60,11 +60,7 @@ final class DuoTourUITests: XCTestCase {
             try FileManager.default.createDirectory(at: shots, withIntermediateDirectories: true)
             try screenshot.pngRepresentation.write(to: shots.appendingPathComponent("app-\(name).png"))
         }
-        let feel = OuroFeel(app)
-        // XCUITest's pictures of the inner screen are black (ourostack/ouro-ui-apple#178), so words can be read only on
-        // the cover. The Mac's pictures of the inner screen are looked at by eye.
-        let results = min(window.width, window.height) < 600 ? feel.look() : [feel.clearOfChrome()]
-        for result in results where !result.passed {
+        for result in OuroFeel(app).look() where !result.passed {
             XCTFail("\(name): \(result.text)")
         }
     }
