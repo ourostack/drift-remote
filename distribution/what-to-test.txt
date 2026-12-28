@@ -1,5 +1,3 @@
-This should connect and work just like build 9. Its buttons and sheets come from a newer version of our design kit, so tell us if anything looks out of place.
-
 Drift can start the connection itself, so you shouldn't need the iPad's Bluetooth list.
 
 1. Unlock the iPad, then open Drift. Does the iPad's name show up? Tap it. Does it say Connected?
