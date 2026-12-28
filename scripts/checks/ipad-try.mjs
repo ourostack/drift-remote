@@ -5,19 +5,19 @@
 // try, this adds the same tag in this checkout only, which is where the App Store action looks. When the newest build does
 // need one, an issue labelled ipad-try says so, and it closes by itself.
 //
-//   node scripts/checks/ipad-try.mjs
+// It runs in app-store.yml only: anywhere else, its tags could be pushed as if somebody had tried those builds.
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const LABEL = "ipad-try";
 const APP = ["DriftRemote", "project.yml", "scripts/bootstrap.sh"];
-// Only what is listed here is let through, so a new file needs a try until someone says otherwise.
-const HARMLESS = /^DriftRemote\/(Resources\/(Assets\.xcassets\/|PrivacyInfo\.xcprivacy$)|Model\/SupportDetails\.swift$)/;
-// These two turn touches and typing into what is sent. Any other view only asks the coordinator, on the lines ASKS finds.
-const VIEW = /^DriftRemote\/UI\/(?!TrackpadView\.swift$|TypeBar\.swift$)[^/]+\.swift$/;
-const ASKS = /coordinator\??\.(\w+\(|begin|end)|\bkey\(\./;
-// Drift takes only the Duo's fold and its look from Ouro UI, which Ouro Feel checks before each TestFlight build.
+// Only what is listed here is let through, so a new file needs a try until someone lists it.
+const HARMLESS = /^DriftRemote\/(Resources\/(Assets\.xcassets\/|PrivacyInfo\.xcprivacy$)|Model\/SupportDetails\.swift$|UI\/(DriftStyle|RemoteLayout)\.swift$)/;
+// These reach Bluetooth only through the coordinator, so only their lines that name it count. The other views turn touches
+// and typing into what is sent, so any change to those counts.
+const VIEW = /^DriftRemote\/UI\/(HelpView|RemoteView|SetupPage)\.swift$/;
+// exactVersion is Ouro UI's: its buttons, sheets and the Duo's fold, which Ouro Feel checks before each TestFlight build.
 const HARMLESS_SETTING = /^\s*(#.*|(MARKETING_VERSION|CURRENT_PROJECT_VERSION|exactVersion): .*)?$/;
 
 const run = (command, ...args) => execFileSync(command, args, { encoding: "utf8", maxBuffer: 1e8, stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -29,7 +29,7 @@ export function reasons(tried, build, root = ".") {
   const differs = (file, keep) => lines(tried, file, keep) !== lines(build, file, keep);
   return git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", tried, build, "--", ...APP).split("\n").filter(Boolean).filter((file) => {
     if (HARMLESS.test(file)) return false;
-    if (VIEW.test(file)) return differs(file, (line) => ASKS.test(line));
+    if (VIEW.test(file)) return differs(file, (line) => /coordinator/i.test(line));
     if (file === "project.yml") return differs(file, (line) => !HARMLESS_SETTING.test(line));
     return true;
   });
@@ -41,8 +41,8 @@ export function letThrough(main, root = ".") {
   const builds = (prefix) => git("tag", "--merged", main, "--list", `${prefix}*`).split("\n").map((tag) => tag.slice(prefix.length)).filter((build) => /^\d+$/.test(build)).map(Number).sort((a, b) => a - b);
   const tried = builds("app-store/");
   let waits;
-  for (const build of builds("testflight/").filter((number) => number > (tried.at(-1) ?? 0))) {
-    const files = tried.length ? reasons(`app-store/${tried.at(-1)}`, `testflight/${build}`, root) : APP;
+  for (const build of builds("testflight/").filter((number) => number > tried.at(-1))) {
+    const files = reasons(`app-store/${tried.at(-1)}`, `testflight/${build}`, root);
     waits = files.length ? { build, files, last: tried.at(-1), sha: git("rev-parse", `testflight/${build}^{commit}`) } : undefined;
     if (!waits) git("tag", `app-store/${build}`, `testflight/${build}^{commit}`);
   }
@@ -56,12 +56,16 @@ export function issueFor({ build, files, last, sha }) {
 
 ${files.map((file) => `- \`${file}\``).join("\n")}
 
-${last ? `The last build tried was ${last}: [what changed since](https://github.com/${process.env.GITHUB_REPOSITORY}/compare/app-store/${last}...${sha}).` : "No build has been tried yet."}
+The last build tried was ${last}: [what changed since](https://github.com/${process.env.GITHUB_REPOSITORY}/compare/app-store/${last}...${sha}).
 
-1. Do the two-minute try in [docs/testing.md](https://github.com/${process.env.GITHUB_REPOSITORY}/blob/main/docs/testing.md#two-minutes), and write down here what you saw.
-2. If it all worked, let the build go. It goes to App Review within the hour:
+Only a person holding both devices can do the try. If you're an agent, get it ready: read what changed, pick the checks in [docs/testing.md](https://github.com/${process.env.GITHUB_REPOSITORY}/blob/main/docs/testing.md) that it touches, then ask Ari, through the agent who talks with him. Once he's been asked, label this \`waiting\`.
+
+1. On the phone that runs Drift, install build ${build} from TestFlight.
+2. With an iPad beside it, do the "Two minutes" list in docs/testing.md, and the checks that the change touches. Write here what happened.
+3. If it all worked, let the build go. Never push this tag without a try:
    \`git fetch origin && git tag app-store/${build} ${sha} && git push origin app-store/${build}\`
-3. If something failed, fix it. This issue then asks for the build with the fix.
+   It goes to App Review within the hour, or once the version already there is live.
+4. If something failed, fix it. This issue then asks for the build with the fix.
 
 It closes by itself once the newest build may go.`,
   };
@@ -93,8 +97,9 @@ function tell(waits) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (!process.env.GITHUB_ACTIONS) { console.error("This runs in app-store.yml only."); process.exit(2); }
   const main = "origin/main";
-  try { addRefusedTags(main); } catch (error) { console.log(`::warning::Couldn't look for builds whose tag GitHub refused: ${error.message.replace(/\s+/g, " ")}`); }
+  addRefusedTags(main);
   const said = tell(letThrough(main));
   console.log(said);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${said}\n\n`);

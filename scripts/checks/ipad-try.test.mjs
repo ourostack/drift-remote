@@ -28,7 +28,7 @@ function app(...changes) {
 test("a new Ouro UI, a version bump, words, pictures and the look go by themselves", () => {
   const { root, sent } = app(
     { "project.yml": project("1.3", "1.25.0") },
-    { "DriftRemote/UI/HelpView.swift": 'Text("More help")\n    Button { coordinator.perform(.key(.showKeyboard)) }\n', "DriftRemote/UI/New.swift": "Moon()", "DriftRemote/Resources/Assets.xcassets/A.json": "a", "README.md": "r" },
+    { "DriftRemote/UI/HelpView.swift": 'Text("More help")\n    Button { coordinator.perform(.key(.showKeyboard)) }\n', "DriftRemote/UI/RemoteLayout.swift": "b", "DriftRemote/Resources/Assets.xcassets/A.json": "a", "README.md": "r" },
   );
   assert.equal(letThrough("main", root), undefined);
   assert.deepEqual(sent(), ["app-store/1", "app-store/2", "app-store/3"]);
@@ -36,7 +36,7 @@ test("a new Ouro UI, a version bump, words, pictures and the look go by themselv
 
 test("anything that can change the connection or what is sent needs a try, and so does a file nobody has sorted", () => {
   for (const change of [
-    { "DriftRemote/Bluetooth/Link.swift": "b" }, { "DriftRemote/UI/TypeBar.swift": "b" }, { "DriftRemote/Resources/Info.plist": "b" }, { "DriftRemote/Model/New.swift": "b" },
+    { "DriftRemote/Bluetooth/Link.swift": "b" }, { "DriftRemote/UI/TypeBar.swift": "b" }, { "DriftRemote/Resources/Info.plist": "b" }, { "DriftRemote/UI/New.swift": "b" }, { "DriftRemote/UI/RemoteControls.swift": "b" },
     { "DriftRemote/UI/HelpView.swift": 'Text("Help")\n  Button { coordinator.perform(.key(.home)) }\n' }, { "project.yml": project("1.2", "1.21.1", "SWIFT_VERSION: 7\n") },
   ]) {
     const { root, sent } = app(change);
