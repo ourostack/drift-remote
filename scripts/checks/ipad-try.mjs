@@ -49,6 +49,12 @@ export function letThrough(main, root = ".") {
   return waits;
 }
 
+/** Whether the open issue's build is still the one to try: a newer build only takes its place with a change of its own. */
+export function stillAsks(title, build, root = ".") {
+  const asked = title.match(/^Try build (\d+) /)?.[1];
+  return Boolean(asked) && !reasons(`testflight/${asked}`, `testflight/${build}`, root).length;
+}
+
 export function issueFor({ build, files, last, sha }) {
   return {
     title: `Try build ${build} on a real iPad, so it can go to the App Store`,
@@ -62,10 +68,10 @@ Only a person holding both devices can do the try. If you're an agent, get it re
 
 1. On the phone that runs Drift, install build ${build} from TestFlight.
 2. With an iPad beside it, do the "Two minutes" list in docs/testing.md, and the checks that the change touches. Write here what happened.
-3. If it all worked, let the build go. Never push this tag without a try:
+3. If it all worked, let the build go. Tag only the build that was tried, even if this issue names a newer one by then:
    \`git fetch origin && git tag app-store/${build} ${sha} && git push origin app-store/${build}\`
    It goes to App Review within the hour, or once the version already there is live.
-4. If something failed, fix it. This issue then asks for the build with the fix.
+4. If something failed, take \`waiting\` off and fix it. This issue then asks for the build with the fix.
 
 It closes by itself once the newest build may go.`,
   };
@@ -82,7 +88,7 @@ function addRefusedTags(main) {
 }
 
 function tell(waits) {
-  const open = JSON.parse(run("gh", "issue", "list", "--label", LABEL, "--state", "open", "--json", "number,title,body"))[0];
+  const open = JSON.parse(run("gh", "issue", "list", "--label", LABEL, "--state", "open", "--json", "number,title"))[0];
   if (!waits) {
     if (open) run("gh", "issue", "close", String(open.number), "--comment", "The newest build may go to the App Store now.");
     return "The newest build needs no try on a real iPad.";
@@ -92,8 +98,9 @@ function tell(waits) {
     run("gh", "label", "create", LABEL, "--force", "--color", "fbca04", "--description", "A build waits for a try on a real iPad");
     return `Build ${waits.build} needs a try on a real iPad first: ${run("gh", "issue", "create", "--label", LABEL, "--title", title, "--body", body)}`;
   }
-  if (open.title !== title || open.body.trim() !== body) run("gh", "issue", "edit", String(open.number), "--title", title, "--body", body);
-  return `Build ${waits.build} needs a try on a real iPad first: #${open.number}`;
+  // Ari may have been asked about the build before, so the new one is ready for an agent again.
+  if (!stillAsks(open.title, waits.build)) run("gh", "issue", "edit", String(open.number), "--title", title, "--body", body, "--remove-label", "waiting");
+  return `Build ${waits.build} waits for a try on a real iPad: #${open.number}`;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

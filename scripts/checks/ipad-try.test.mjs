@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { letThrough } from "./ipad-try.mjs";
+import { letThrough, stillAsks } from "./ipad-try.mjs";
 
 const project = (version, kit, extra = "") => `# ${version}\nMARKETING_VERSION: "${version}"\nexactVersion: ${kit}\n${extra}`;
 const FIRST = {
@@ -51,6 +51,8 @@ test("a build is held to the last one tried, not to one that was let through or 
   const { build, files, last } = letThrough("main", root);
   assert.deepEqual([build, files, last], [4, ["DriftRemote/Bluetooth/Link.swift"], 1]);
   assert.deepEqual(sent(), ["app-store/1", "app-store/2"]);
+  const title = (number) => `Try build ${number} on a real iPad`;
+  assert.deepEqual([stillAsks(title(3), 4, root), stillAsks(title(2), 4, root)], [true, false]);
   git("tag", "-d", "app-store/2"); git("tag", "app-store/3", "testflight/3");
   assert.equal(letThrough("main", root), undefined);
   assert.deepEqual(sent(), ["app-store/1", "app-store/3", "app-store/4"]);
