@@ -14,7 +14,7 @@ Xcode 26.6 or newer (27.1 for the iPhone Duo) and XcodeGen. `make bootstrap` gen
 
 ## Release it
 
-Every change to the app that passes CI on `main` goes to the internal TestFlight group by itself (the Release workflow), with the next build number and no notification. `distribution/what-to-test.txt` is what testers are asked to try. To hold builds, put the reason in `distribution/testflight-held.txt`. The App Store is a separate step:
+Every change to the app that passes CI on `main` goes to the internal TestFlight group by itself (the Release workflow), with the next build number and no notification. A change to the app adds one line to [`whats-new/`](whats-new/README.md), and TestFlight's What to Test lists the ones new in each build, above `distribution/what-to-test.txt`, which is what testers are asked to try in every build. An automatic design kit update adds no line, so a build with only that says it came without notes. To hold builds, put the reason in `distribution/testflight-held.txt`. The App Store is a separate step:
 
 1. For a new version, set it in `project.yml`, `distribution/apple-distribution.json` and `distribution/app-store/listing.json`, with What's New, and merge.
 2. Wait for its build on TestFlight.
