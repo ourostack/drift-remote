@@ -3,7 +3,7 @@ name: Release
 # Every change to the app that passes CI on main goes to the Drift Remote Internal group on TestFlight by itself, once Ouro
 # Feel has passed on that commit on a folded iPhone Duo. The steps, the build number and the signing are apple-distribution-kit's:
 # https://github.com/ourostack/apple-distribution-kit/blob/main/docs/manual.md#every-green-change-reaches-testers
-# It says nothing about the App Store: app-store.yml sends only a build that was tried on a real iPad.
+# From there app-store.yml sends it to the App Store by itself, unless a change to Bluetooth needs a try on a real iPad.
 on:
   workflow_run: { workflows: [CI], types: [completed], branches: [main] }
   schedule: [{ cron: "41 * * * *" }] # In case a finished run started nothing, and for one more try after a failure

@@ -2,9 +2,9 @@ import OuroFeel
 import OuroFeelCore
 import XCTest
 
-/// Ouro Feel over every screen, upright and on its side: no words and no control sit under the clock, a bar or a
-/// floating button, and no words are cut off. .github/workflows/feel-phones.yml runs it on six iPhones, from the
-/// largest to an SE; the iPhone Duo has its own tour (DuoTourUITests).
+/// Ouro Feel over every screen, upright and on its side: every check Feel can make by looking at a screen (`look()`), so
+/// a check it gains later runs here once project.yml takes that version. .github/workflows/feel-phones.yml runs it on
+/// six iPhones, from the largest to an SE; the iPhone Duo has its own tour (DuoTourUITests).
 @MainActor
 final class FeelUITests: XCTestCase {
     override func setUp() { continueAfterFailure = true }
@@ -35,7 +35,7 @@ final class FeelUITests: XCTestCase {
         feel.expect(feel.keepsMoving("remote.trackpad", whenPressing: "type.done") { type.tap() })
     }
 
-    /// Opens the app on one screen and runs both checks upright and on its side, with a picture of each.
+    /// Opens the app on one screen and looks at it upright and on its side, with a picture of each.
     private func check(_ screen: String, sign: (XCUIApplication) -> XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
@@ -72,10 +72,10 @@ final class FeelUITests: XCTestCase {
                 XCTAssertFalse(app.buttons["Close Help"].exists, "\(screen), \(at): Help opened by itself", file: file, line: line)
             }
             let feel = OuroFeel(app)
-            for (result, what) in [(feel.clearOfChrome(), "clear of the chrome"), (feel.wordsAreWhole(), "words whole")] {
-                feel.record(result, name: "\(screen), \(at): \(what)")
-                if !result.passed { XCTFail("\(screen), \(at), \(what):\n\(result.text)", file: file, line: line) }
-                print("FEEL: \(screen), \(at), \(what) \(result.passed ? "passed" : "FAILED")")
+            for result in feel.look() {
+                feel.record(result, name: "\(screen), \(at): \(result.check)")
+                if !result.passed { XCTFail("\(screen), \(at), \(result.check):\n\(result.text)", file: file, line: line) }
+                print("FEEL: \(screen), \(at), \(result.check) \(result.passed ? "passed" : "FAILED")")
             }
         }
         // screens.yml asks this of the largest iPhone and the SE only: iOS picks the clock's colour from what the app

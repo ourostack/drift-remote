@@ -21,6 +21,11 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with: { fetch-depth: 2 } # A pull request is compared with the commit before it
+      - name: Does it tell testers what's new?
+        if: github.event_name == 'pull_request'
+        uses: ourostack/apple-distribution-kit/testflight@main
+        with: { app: DriftRemote }
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate project
@@ -30,7 +35,7 @@ jobs:
           ./scripts/test-project-contract.sh
           ./scripts/test-release-contract.sh
           ./scripts/test-icon-contract.sh
-          node --test scripts/checks/needed.test.mjs
+          node --test scripts/checks/needed.test.mjs scripts/checks/ipad-try.test.mjs
       # The app's tests take 5 of this job's 6 minutes. They don't run again on an app they passed on, so a change to
       # words or to a workflow is checked in one (drift-remote#44). Main counts only its own passes: every app a release
       # takes from main has passed here on main.
