@@ -12,7 +12,8 @@ struct RemoteView: View {
             DriftStyle.dusk
             OuroFoldReader(rules: RemoteLayout.foldRules) { posture, _ in
                 GeometryReader { proxy in
-                    let covered = keyboardTop.map { max(0, proxy.frame(in: .global).maxY - $0) } ?? 0
+                    // Nothing once typing ends, though the keyboard is still leaving, or the buttons come back over the trackpad.
+                    let covered = coordinator.typing == nil ? 0 : keyboardTop.map { max(0, proxy.frame(in: .global).maxY - $0) } ?? 0
                     ZStack(alignment: .topLeading) {
                         if coordinator.session.showsRemote {
                             remote(posture, size: proxy.size, covered: covered)
@@ -74,6 +75,7 @@ struct RemoteView: View {
             pane(shortened(left ? split.second : split.first, by: covered)) {
                 TrackpadView(coordinator: coordinator, showSteps: showHelp, gesturesElsewhere: true).padding(20)
             }
+            .animation(TypeBar.motion, value: coordinator.typing == nil)
         case let .tabletop(split):
             if coordinator.typing != nil {
                 // The keyboard gets the half that lies flat, so typing and the trackpad go to the half that stands.
@@ -168,11 +170,14 @@ struct OneRemote: View {
             }
             VStack(spacing: 10) {
                 if coordinator.typing != nil {
-                    TypeBar(coordinator: coordinator, keyboardTop: $keyboardTop)
+                    TypeBar(coordinator: coordinator, keyboardTop: $keyboardTop).transition(.identity)
                 } else {
-                    if layout.beside { Spacer(minLength: 0) }
-                    ControlPad(coordinator: coordinator, rowHeights: (layout.topRow, layout.bottomRow))
-                    RemoteFooter(coordinator: coordinator, canSwapSides: layout.beside, showHelp: showHelp)
+                    Group {
+                        if layout.beside { Spacer(minLength: 0) }
+                        ControlPad(coordinator: coordinator, rowHeights: (layout.topRow, layout.bottomRow))
+                        RemoteFooter(coordinator: coordinator, canSwapSides: layout.beside, showHelp: showHelp)
+                    }
+                    .transition(.identity)
                 }
             }
             .frame(width: layout.beside ? layout.panelWidth : nil)
@@ -184,6 +189,8 @@ struct OneRemote: View {
         .padding(.top, 8)
         .padding(.bottom, 10)
         .frame(maxWidth: layout.maxWidth, maxHeight: .infinity)
+        // With the keyboard's own move, or the trackpad jumps to its new size before the keyboard has got there.
+        .animation(TypeBar.motion, value: coordinator.typing == nil)
         .frame(maxWidth: .infinity)
     }
 }

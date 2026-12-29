@@ -23,6 +23,18 @@ final class FeelUITests: XCTestCase {
     func testHelp() { check("help") { $0.descendants(matching: .any)["help.content"].firstMatch } }
     func testTheNight() { check("night") { $0.descendants(matching: .any)["night.cover"].firstMatch } }
 
+    /// Done, pressed while the keyboard is still coming up: the trackpad goes back from where it is.
+    func testChangingYourMindAboutTyping() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-drift-fixture", "connected", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment = OuroFeel.injectedRecorderEnvironment ?? [:]
+        app.launch()
+        let type = app.buttons["remote.control.type"]
+        XCTAssertTrue(type.waitForExistence(timeout: 60), "the remote never came up, so it was not checked")
+        let feel = OuroFeel(app)
+        feel.expect(feel.keepsMoving("remote.trackpad", whenPressing: "type.done") { type.tap() })
+    }
+
     /// Opens the app on one screen and looks at it upright and on its side, with a picture of each.
     private func check(_ screen: String, sign: (XCUIApplication) -> XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCUIDevice.shared.orientation = .portrait
