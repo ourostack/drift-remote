@@ -3,6 +3,9 @@ import CoreBluetooth
 import OuroHX
 import SwiftUI
 import UIKit
+#if DEBUG
+import notify
+#endif
 
 enum RemoteAction: Equatable {
     case click
@@ -135,6 +138,12 @@ final class RemoteCoordinator: ObservableObject {
             hostLink?.remembered = preferences.lastDevice
             hostLink?.onChange = { [weak self] in self?.hostLinkChanged() }
         }
+        #if DEBUG
+        if fixtureMode, let next = Self.launchArgument("-drift-fixture-then") {
+            var token: Int32 = 0
+            notify_register_dispatch("bot.ouro.drift.fixture-then", &token, .main) { [weak self] _ in self?.showFixture(next) }
+        }
+        #endif
     }
 
     var opensHelpInitially: Bool { session.fixtureName == "help" }
@@ -415,6 +424,16 @@ final class RemoteCoordinator: ObservableObject {
     func advanceInteractionEpochForTesting() {
         guard fixtureMode else { return }
         interactionEpoch &+= 1
+    }
+
+    /// What Bluetooth answers later, for a test that first reads what Drift says without it.
+    private func showFixture(_ name: String) {
+        guard fixtureMode, let fixture = RemoteSession.fixture(named: name) else { return }
+        latestSnapshot = Self.fixtureSnapshot(for: fixture)
+        inputAccepted = fixture.isConnected
+        found = name == "found" ? [NearbyDevice(id: UUID(), name: "Sam’s \(selectedTarget.label)")] : []
+        nearby = found
+        session = fixture
     }
 
     func disconnectInteractionForTesting() {
