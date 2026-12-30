@@ -5,13 +5,13 @@ name: App Store
 # becomes an `app-review` issue here.
 #
 # One kind of build waits: simulators have no Bluetooth, so when something that can change the connection, or what Drift
-# sends over it, differs from the last build tried, the new one needs a try on a real iPad. An `ipad-try` issue then says
-# which build and how to let it go. scripts/checks/ipad-try.mjs decides. The tag app-store/<build> says a build was tried,
-# so push one only after a try.
+# sends over it, differs from the last build proven, the new one waits for proof. An `ipad-try` issue then says which build
+# and how to let it go. scripts/checks/ipad-try.mjs decides. The tag app-store/<build> says a build was proven, so push one
+# only with proof.
 # How it works: https://github.com/ourostack/apple-distribution-kit/blob/main/docs/manual.md#every-green-build-reaches-the-app-store
 on:
   workflow_run: { workflows: [Release], types: [completed], branches: [main] }
-  schedule: [{ cron: "23 * * * *" }] # For a build that was tried, or that waited for the version before it
+  schedule: [{ cron: "23 * * * *" }] # For a build that was proven, or that waited for the version before it
   workflow_dispatch:
 
 permissions: { contents: read, issues: write, pull-requests: read, statuses: read }
@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
-      - name: Does the newest build need a try on a real iPad?
+      - name: Does the newest build need proof with a real iPad?
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/checks/ipad-try.mjs

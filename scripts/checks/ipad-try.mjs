@@ -1,41 +1,83 @@
 #!/usr/bin/env node
-// Which TestFlight builds may go to the App Store without a try on a real iPad (drift-remote#71). Simulators have no
-// Bluetooth, so a build needs a try when something that can change the connection, or what Drift sends over it, differs
-// from the last build tried. A pushed tag app-store/<build> says that build was tried. For every newer build that needs no
-// try, this adds the same tag in this checkout only, which is where the App Store action looks. When the newest build does
-// need one, an issue labelled ipad-try says so, and it closes by itself.
+// Which TestFlight builds may go to the App Store by themselves (drift-remote#71, #78). Simulators have no Bluetooth, so a
+// build waits for proof when something that can change the connection, or what Drift sends over it, differs from the last
+// build proven. A pushed tag app-store/<build> says that build was proven. For every newer build that needs no proof, this
+// adds the same tag in this checkout only, which is where the App Store action looks. When the newest build does need it,
+// an issue labelled ipad-try says so, and it closes by itself.
 //
-// It runs in app-store.yml only: anywhere else, its tags could be pushed as if somebody had tried those builds.
+// It runs in app-store.yml only: anywhere else, its tags could be pushed as if those builds had been proven.
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const LABEL = "ipad-try";
 const APP = ["DriftRemote", "project.yml", "scripts/bootstrap.sh"];
-// Only what is listed here is let through, so a new file needs a try until someone lists it.
+// Only what is listed here is let through, so a new file needs proof until someone lists it.
 const HARMLESS = /^DriftRemote\/(Resources\/(Assets\.xcassets\/|PrivacyInfo\.xcprivacy$)|Model\/SupportDetails\.swift$|UI\/(DriftStyle|RemoteLayout)\.swift$)/;
 // These reach Bluetooth only through the coordinator, so only their lines that name it count. The other views turn touches
 // and typing into what is sent, so any change to those counts.
 const VIEW = /^DriftRemote\/UI\/(HelpView|RemoteView|SetupPage)\.swift$/;
+// What a screen reads to lay itself out or to say something. Nothing is sent by reading it.
+const READ = /\bcoordinator\.(typing [!=]= nil|session\.isConnected|selectedTarget\.label|setupTitle|setupDetail)\b/g;
+// What Drift says about the connection. It is only shown and read aloud; which of these it says still counts.
+const SAYS = /^    func (?:title|detail)\(for target: TargetKind\) -> String \{\n[^]*?^    \}$/gm;
+const WORDS = /: "(?:[^"\\]|\\\(target\.label\))*"$/gm;
+// All that may stand in an animation: a named one, or one made with these.
+const TIMING = new Set(["easeIn", "easeOut", "easeInOut", "linear", "spring", "smooth", "snappy", "bouncy", "delay", "speed"]);
+const NAMED_TIMING = /^static let \w+ = Animation\.\w+(\([^(){};]*\))?$/;
+// They run on GitHub's simulators and never reach the app.
+const TEST_TARGET = /^  DriftRemote(UI)?Tests:\n(?:(?:   .*|[ \t]*)\n)*/gm;
 // exactVersion is Ouro UI's: its buttons, sheets and the Duo's fold, which Ouro Feel checks before each TestFlight build.
 const HARMLESS_SETTING = /^\s*(#.*|(MARKETING_VERSION|CURRENT_PROJECT_VERSION|exactVersion): .*)?$/;
 
 const run = (command, ...args) => execFileSync(command, args, { encoding: "utf8", maxBuffer: 1e8, stdio: ["ignore", "pipe", "pipe"] }).trim();
 
-/** The files that make `build` need a try, when `tried` is the last commit that had one. */
-export function reasons(tried, build, root = ".") {
-  const git = (...args) => run("git", "-C", root, ...args);
-  const lines = (rev, file, keep) => git("ls-tree", rev, "--", file) ? git("show", `${rev}:${file}`).split("\n").filter(keep).map((line) => line.trim()).join("\n") : "";
-  const differs = (file, keep) => lines(tried, file, keep) !== lines(build, file, keep);
-  return git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", tried, build, "--", ...APP).split("\n").filter(Boolean).filter((file) => {
-    if (HARMLESS.test(file)) return false;
-    if (VIEW.test(file)) return differs(file, (line) => /coordinator/i.test(line));
-    if (file === "project.yml") return differs(file, (line) => !HARMLESS_SETTING.test(line));
-    return true;
-  });
+/** Swift as the App Store gets it: archived as Release, so without what stands in `#if DEBUG`. */
+function released(text) {
+  return text.replace(/^[ \t]*#if DEBUG[ \t]*\n((?:(?![ \t]*#(?:if|elseif|else|endif)\b).*\n)*)(?:[ \t]*#else[ \t]*\n((?:(?![ \t]*#(?:if|elseif|else|endif)\b).*\n)*))?[ \t]*#endif[ \t]*\n/gm, (_, debug, release = "") => release);
 }
 
-/** Tags in this checkout every build that needs no try. Says what the newest build waits for, or nothing. */
+/** Swift without how it moves. An animation says how fast something changes on the screen, not what it does. */
+function still(text) {
+  // Comments can't be told from words, or from code, by the line in a file with these.
+  if (/"""|\/\*/.test(text)) return text;
+  text = released(text);
+  let out = "", from = 0;
+  for (const { 0: call, index } of text.matchAll(/(?:\.animation|\bwithAnimation)\(/g)) {
+    if (index < from) continue;
+    let end = index + call.length, open = 1;
+    while (open && end < text.length) { open += { "(": 1, ")": -1 }[text[end]] ?? 0; end += 1; }
+    const timing = text.slice(index + call.length, end - 1).replace(READ, "_");
+    if (open || /[{;"]|coordinator/i.test(timing) || [...timing.matchAll(/(\w+)\s*\(/g)].some(([, name]) => !TIMING.has(name))) continue;
+    out += text.slice(from, index) + (call[0] === "." ? "" : "withAnimation");
+    from = end;
+  }
+  // Gone at once is how a view goes with no animation. Any other transition keeps its buttons there, and pressed, for longer.
+  return (out + text.slice(from)).replaceAll(".transition(.identity)", "").split("\n").filter((line) => !/^\s*(\/\/.*)?$/.test(line) && !NAMED_TIMING.test(line.trim())).join("\n");
+}
+
+/** Whether a file changed from `before` to `after` in a way that can change the connection or what is sent. */
+export function matters(file, before, after) {
+  const differs = (clean, keep = () => true) => {
+    const [was, is] = [before, after].map((text) => clean(`${text}\n`).split("\n").filter(keep).map((line) => line.trim()).join("\n"));
+    return was !== is;
+  };
+  if (HARMLESS.test(file)) return false;
+  if (VIEW.test(file)) return differs((text) => still(text).replace(READ, "_"), (line) => /coordinator/i.test(line));
+  if (file === "project.yml") return differs((text) => text.replace(TEST_TARGET, ""), (line) => !HARMLESS_SETTING.test(line));
+  if (file === "DriftRemote/Model/RemoteSession.swift") return differs((text) => still(text.replace(SAYS, (says) => says.replace(WORDS, ': ""'))));
+  return !file.endsWith(".swift") || !before || !after || differs(still);
+}
+
+/** The files that make `build` need proof, when `tried` is the last commit that had it. */
+export function reasons(tried, build, root = ".") {
+  const git = (...args) => run("git", "-C", root, ...args);
+  const text = (rev, file) => git("ls-tree", rev, "--", file) ? git("show", `${rev}:${file}`) : "";
+  return git("-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", tried, build, "--", ...APP).split("\n").filter(Boolean)
+    .filter((file) => matters(file, text(tried, file), text(build, file)));
+}
+
+/** Tags in this checkout every build that needs no proof. Says what the newest build waits for, or nothing. */
 export function letThrough(main, root = ".") {
   const git = (...args) => run("git", "-C", root, ...args);
   const builds = (prefix) => git("tag", "--merged", main, "--list", `${prefix}*`).split("\n").map((tag) => tag.slice(prefix.length)).filter((build) => /^\d+$/.test(build)).map(Number).sort((a, b) => a - b);
@@ -49,29 +91,29 @@ export function letThrough(main, root = ".") {
   return waits;
 }
 
-/** Whether the open issue's build is still the one to try: a newer build only takes its place with a change of its own. */
+/** Whether the open issue's build is still the one to prove: a newer build only takes its place with a change of its own. */
 export function stillAsks(title, build, root = ".") {
-  const asked = title.match(/^Try build (\d+) /)?.[1];
+  const asked = title.match(/^(?:Try b|B)uild (\d+) /)?.[1];
   return Boolean(asked) && !reasons(`testflight/${asked}`, `testflight/${build}`, root).length;
 }
 
 export function issueFor({ build, files, last, sha }) {
   return {
-    title: `Try build ${build} on a real iPad, so it can go to the App Store`,
-    body: `Build ${build} is on TestFlight. It won't go to the App Store until someone has tried it with a real iPad, because simulators have no Bluetooth and these can change the connection or what Drift sends:
+    title: `Build ${build} needs proof that it still works with a real iPad`,
+    body: `Build ${build} is on TestFlight. It waits before the App Store, because these can change the Bluetooth connection or what Drift sends over it:
 
 ${files.map((file) => `- \`${file}\``).join("\n")}
 
-The last build tried was ${last}: [what changed since](https://github.com/${process.env.GITHUB_REPOSITORY}/compare/app-store/${last}...${sha}).
+The last build proven was ${last}: [what changed since](https://github.com/${process.env.GITHUB_REPOSITORY}/compare/app-store/${last}...${sha}).
 
-Only a person holding both devices can do the try. If you're an agent, get it ready: read what changed, pick the checks in [docs/testing.md](https://github.com/${process.env.GITHUB_REPOSITORY}/blob/main/docs/testing.md) that it touches, then ask Ari, through the agent who talks with him. Once he's been asked, label this \`waiting\`.
+This is an agent's to finish. Don't end it by asking a person to try the build, and don't label it \`waiting\` for that.
 
-1. On the phone that runs Drift, install build ${build} from TestFlight.
-2. With an iPad beside it, do the "Two minutes" list in docs/testing.md, and the checks that the change touches. Write here what happened.
-3. If it all worked, let the build go. Tag only the build that was tried, even if this issue names a newer one by then:
+1. Read what changed. If it can't alter the connection or what's sent, teach \`scripts/checks/ipad-try.mjs\` that kind of change, with a test. The build then goes by itself.
+2. If it can, look for proof that needs nobody's hands. The tests in \`DriftRemoteTests\` check, without Bluetooth, the bytes of each key and each step of connecting. They can't show what a real iPad does with them: [docs/testing.md](https://github.com/${process.env.GITHUB_REPOSITORY}/blob/main/docs/testing.md) lists what only two devices can show, and what they have shown.
+3. Once there is proof, write it here and let this build go:
    \`git fetch origin && git tag app-store/${build} ${sha} && git push origin app-store/${build}\`
    It goes to App Review within the hour, or once the version already there is live.
-4. If something failed, take \`waiting\` off and fix it. This issue then asks for the build with the fix.
+4. If there is none, write here exactly what's missing, and take the change out or make it one that can be proven, so later builds don't wait behind it.
 
 It closes by itself once the newest build may go.`,
   };
@@ -91,16 +133,16 @@ function tell(waits) {
   const open = JSON.parse(run("gh", "issue", "list", "--label", LABEL, "--state", "open", "--json", "number,title"))[0];
   if (!waits) {
     if (open) run("gh", "issue", "close", String(open.number), "--comment", "The newest build may go to the App Store now.");
-    return "The newest build needs no try on a real iPad.";
+    return "Nothing since the last build proven can change the connection or what Drift sends.";
   }
   const { title, body } = issueFor(waits);
   if (!open) {
-    run("gh", "label", "create", LABEL, "--force", "--color", "fbca04", "--description", "A build waits for a try on a real iPad");
-    return `Build ${waits.build} needs a try on a real iPad first: ${run("gh", "issue", "create", "--label", LABEL, "--title", title, "--body", body)}`;
+    run("gh", "label", "create", LABEL, "--force", "--color", "fbca04", "--description", "A build waits for proof that it works with a real iPad");
+    return `Build ${waits.build} needs proof that it works with a real iPad first: ${run("gh", "issue", "create", "--label", LABEL, "--title", title, "--body", body)}`;
   }
-  // Ari may have been asked about the build before, so the new one is ready for an agent again.
+  // Whatever the build before waited for, the new one is ready for an agent again.
   if (!stillAsks(open.title, waits.build)) run("gh", "issue", "edit", String(open.number), "--title", title, "--body", body, "--remove-label", "waiting");
-  return `Build ${waits.build} waits for a try on a real iPad: #${open.number}`;
+  return `Build ${waits.build} waits for proof that it works with a real iPad: #${open.number}`;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

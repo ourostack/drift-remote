@@ -13,7 +13,7 @@ Simulators have no Bluetooth. Everything below needs a phone running Drift and a
 
 ## When a build needs this
 
-Most builds go to the App Store by themselves. One waits for a try when something that can change the Bluetooth connection, or what Drift sends over it, has changed since the last build tried. An issue labelled `ipad-try` then names the build, what changed and how to let it go. Try at least Connect, Home, Type and Play/Pause, and anything the change touches. `scripts/checks/ipad-try.mjs` decides which files count, and a new file counts until it's listed there as harmless.
+Most builds go to the App Store by themselves. One waits for proof when something that can change the Bluetooth connection, or what Drift sends over it, has changed since the last build proven. An issue labelled `ipad-try` then names the build, what changed and how to let it go. It is an agent's to finish, and never ends in asking a person to try the build. `scripts/checks/ipad-try.mjs` decides which changes count. How a screen moves, what Drift says about the connection and what only a debug build has don't, and a new file counts until it's listed there as harmless.
 
 ## Everything
 
