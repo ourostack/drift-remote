@@ -17,10 +17,11 @@ const HARMLESS = /^DriftRemote\/(Resources\/(Assets\.xcassets\/|PrivacyInfo\.xcp
 // These reach Bluetooth only through the coordinator, so only their lines that name it count. The other views turn touches
 // and typing into what is sent, so any change to those counts.
 const VIEW = /^DriftRemote\/UI\/(HelpView|RemoteView|SetupPage)\.swift$/;
-// The room the keyboard takes, and the keyboard's own move. They only place what is on the screen. Exact, because the same
-// read in an `if` or a `.disabled` decides what can be pressed.
+// The room the keyboard takes, and the keyboard's own move in the two places whose buttons go at once. Exact, because the
+// same read in an `if` or a `.disabled` decides what can be pressed, and the same move elsewhere can leave a button fading.
 const ROOM = /^let covered = coordinator\.typing == nil \? 0 : /;
 const KEYBOARD_MOVE = ".animation(TypeBar.motion, value: coordinator.typing == nil)";
+const AFTER_MOVE = ["case let .tabletop(split):", ".frame(maxWidth: .infinity)"];
 // A view with it goes at once. Without it, it can fade, and a button stays there, and pressed, for longer.
 const AT_ONCE = ".transition(.identity)";
 // What Drift says about the connection. It is only shown and read aloud; which of these it says still counts.
@@ -45,15 +46,19 @@ function code(text) {
   // Comments can't be told from words, or from code, by the line in a file with these.
   if (/"""|\/\*/.test(text)) return [text];
   text = released(text);
-  for (const [line, name, timing] of text.matchAll(NAMED)) {
-    const used = new RegExp(`\\b[A-Z]\\w*\\.${name}\\b`, "g");
+  const whole = text, named = [...whole.matchAll(NAMED)];
+  for (const { 0: line, 1: name, 2: timing, index } of named) {
+    const type = [...whole.slice(0, index).matchAll(/\b(?:struct|class|enum|actor|extension) (\w+)/g)].at(-1)?.[1];
+    if (!type || named.filter((other) => other[1] === name).length > 1) continue;
+    const used = new RegExp(`\\b(?:Self|${type})\\.${name}\\b`, "g");
     if (used.test(text)) text = text.replace(line, "").replace(used, () => timing);
   }
   return text.split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("//"));
 }
 
 /** The lines of a view that name the coordinator, without the ones that only place it. */
-const reaches = (text) => code(text).map((line) => line.replace(ROOM, "let covered = ")).filter((line) => /coordinator/i.test(line) && line !== KEYBOARD_MOVE);
+const reaches = (text) => code(text).filter((line, index, all) => line !== KEYBOARD_MOVE || !AFTER_MOVE.includes(all[index + 1]))
+  .map((line) => line.replace(ROOM, "let covered = ")).filter((line) => /coordinator/i.test(line));
 
 /** Whether a file changed from `before` to `after` in a way that can change the connection or what is sent. */
 export function matters(file, before, after) {

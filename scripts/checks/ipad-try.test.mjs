@@ -109,7 +109,7 @@ test("making room for the keyboard, naming an animation, what Drift says and wha
   assert.equal(matters(type, TYPE, TYPE.replace("  Button", "  // How it makes room.\n\n  static let motion = Animation.easeOut(duration: 0.25)\n  Button").replace(".easeOut(duration: 0.25)) {", "TypeBar.motion) {")), false);
   for (const change of [
     [remote, "= keyboardTop", "= coordinator.typing == nil ? 0 : keyboardTop"],
-    [remote, "TypeBar(coordinator: coordinator)", "TypeBar(coordinator: coordinator).transition(.identity)\n.animation(TypeBar.motion, value: coordinator.typing == nil)"],
+    [remote, "TypeBar(coordinator: coordinator)", "TypeBar(coordinator: coordinator).transition(.identity)\n.animation(TypeBar.motion, value: coordinator.typing == nil)\n.frame(maxWidth: .infinity)"],
     [link, "radio = .fixture", "radio = .fixture\n  listen()"],
     [link, "func start", "#if DEBUG\nimport notify\n#endif\nfunc start"],
     [session, '"Wake it up."', '"It connects when your \\(target.label) is awake."'],
@@ -125,6 +125,7 @@ test("a change to what is sent still needs a try when it comes with one that doe
     [type, "  Button", "  if coordinator.typing == nil { return }\n  Button"],
     // Some of what is sent waits for an animation to end, a clock is one too, and a view that fades stays pressed.
     [type, "duration: 0.25", "duration: 3"],
+    [type, "  view.moved = { value in withAnimation(.easeOut(duration: 0.25))", "  static let motion = Animation.easeOut(duration: 0.25)\n  view.moved = { value in withAnimation(DriftStyle.motion)"],
     [type, "  view.moved", "  TimelineView(.animation(minimumInterval: 0.15)) { _ in Volume() }\n  view.moved"],
     [type, "coordinator.endTyping)", "coordinator.endTyping).transition(.opacity)"],
     [type, "coordinator.endTyping)", "coordinator.endTyping)\n  .animation(.easeOut(duration: 2), value: top)"],
@@ -133,6 +134,7 @@ test("a change to what is sent still needs a try when it comes with one that doe
     [remote, "if coordinator.typing != nil {", "if coordinator.typing == nil {"],
     [remote, "if coordinator.typing != nil {", "if coordinator.session.isConnected {"],
     [remote, "let covered", ".disabled(coordinator.session.isConnected)\nlet covered"],
+    [remote, "let covered", ".animation(TypeBar.motion, value: coordinator.typing == nil)\nlet covered"],
     [remote, "let covered", ".id(coordinator.typing == nil)\nlet covered"],
     [remote, "let covered", ".animation(.easeOut(duration: 3), value: coordinator.typing == nil)\nlet covered"],
     [remote, "coordinator.touched()", "coordinator.typing == nil ? coordinator.touched() : ()"],

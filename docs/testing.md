@@ -13,7 +13,7 @@ Simulators have no Bluetooth. Everything below needs a phone running Drift and a
 
 ## When a build needs this
 
-Most builds go to the App Store by themselves. One waits for proof when something that can change the Bluetooth connection, or what Drift sends over it, has changed since the last build proven. An issue labelled `ipad-try` then names the build, what changed and how to let it go. It is an agent's to finish, and never ends in asking a person to try the build. `scripts/checks/ipad-try.mjs` decides which changes count. The title and line that `RemoteSession` gives each state don't, nor does what only a debug build or a test has. A new file counts until it's listed there as harmless, and so does any other kind of change to a file that counts.
+Most builds go to the App Store by themselves. One waits for proof when something that can change the Bluetooth connection, or what Drift sends over it, has changed since the last build proven. An issue labelled `ipad-try` then names the build, what changed and how to let it go. It is an agent's to finish, and never ends in asking a person to try the build. `scripts/checks/ipad-try.mjs` decides which changes count. A new file counts until it's listed there as harmless, and the script lists the few changes to other files that don't count.
 
 ## Everything
 
