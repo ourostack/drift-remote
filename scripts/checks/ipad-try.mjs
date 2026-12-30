@@ -17,14 +17,17 @@ const HARMLESS = /^DriftRemote\/(Resources\/(Assets\.xcassets\/|PrivacyInfo\.xcp
 // These reach Bluetooth only through the coordinator, so only their lines that name it count. The other views turn touches
 // and typing into what is sent, so any change to those counts.
 const VIEW = /^DriftRemote\/UI\/(HelpView|RemoteView|SetupPage)\.swift$/;
-// What a screen reads to lay itself out or to say something. Nothing is sent by reading it.
-const READ = /\bcoordinator\.(typing [!=]= nil|session\.isConnected|selectedTarget\.label|setupTitle|setupDetail)\b/g;
+// The room the keyboard takes, and the keyboard's own move. They only place what is on the screen. Exact, because the same
+// read in an `if` or a `.disabled` decides what can be pressed.
+const ROOM = /^let covered = coordinator\.typing == nil \? 0 : /;
+const KEYBOARD_MOVE = ".animation(TypeBar.motion, value: coordinator.typing == nil)";
+// A view with it goes at once. Without it, it can fade, and a button stays there, and pressed, for longer.
+const AT_ONCE = ".transition(.identity)";
 // What Drift says about the connection. It is only shown and read aloud; which of these it says still counts.
 const SAYS = /^    func (?:title|detail)\(for target: TargetKind\) -> String \{\n[^]*?^    \}$/gm;
 const WORDS = /: "(?:[^"\\]|\\\(target\.label\))*"$/gm;
-// All that may stand in an animation: a named one, or one made with these.
-const TIMING = new Set(["easeIn", "easeOut", "easeInOut", "linear", "spring", "smooth", "snappy", "bouncy", "delay", "speed"]);
-const NAMED_TIMING = /^static let \w+ = Animation\.\w+(\([^(){};]*\))?$/;
+// An animation that is given a name. How long it takes still counts: some of what is sent waits for one to end.
+const NAMED = /^[ \t]*static let (\w+) = Animation(\.\w+(?:\([\w.:, ]*\))?)[ \t]*\n/gm;
 // They run on GitHub's simulators and never reach the app.
 const TEST_TARGET = /^  DriftRemote(UI)?Tests:\n(?:(?:   .*|[ \t]*)\n)*/gm;
 // exactVersion is Ouro UI's: its buttons, sheets and the Duo's fold, which Ouro Feel checks before each TestFlight build.
@@ -37,36 +40,32 @@ function released(text) {
   return text.replace(/^[ \t]*#if DEBUG[ \t]*\n((?:(?![ \t]*#(?:if|elseif|else|endif)\b).*\n)*)(?:[ \t]*#else[ \t]*\n((?:(?![ \t]*#(?:if|elseif|else|endif)\b).*\n)*))?[ \t]*#endif[ \t]*\n/gm, (_, debug, release = "") => release);
 }
 
-/** Swift without how it moves. An animation says how fast something changes on the screen, not what it does. */
-function still(text) {
+/** The lines of Swift that do something in the app as the App Store gets it, whatever an animation is called. */
+function code(text) {
   // Comments can't be told from words, or from code, by the line in a file with these.
-  if (/"""|\/\*/.test(text)) return text;
+  if (/"""|\/\*/.test(text)) return [text];
   text = released(text);
-  let out = "", from = 0;
-  for (const { 0: call, index } of text.matchAll(/(?:\.animation|\bwithAnimation)\(/g)) {
-    if (index < from) continue;
-    let end = index + call.length, open = 1;
-    while (open && end < text.length) { open += { "(": 1, ")": -1 }[text[end]] ?? 0; end += 1; }
-    const timing = text.slice(index + call.length, end - 1).replace(READ, "_");
-    if (open || /[{;"]|coordinator/i.test(timing) || [...timing.matchAll(/(\w+)\s*\(/g)].some(([, name]) => !TIMING.has(name))) continue;
-    out += text.slice(from, index) + (call[0] === "." ? "" : "withAnimation");
-    from = end;
+  for (const [line, name, timing] of text.matchAll(NAMED)) {
+    const used = new RegExp(`\\b[A-Z]\\w*\\.${name}\\b`, "g");
+    if (used.test(text)) text = text.replace(line, "").replace(used, () => timing);
   }
-  // Gone at once is how a view goes with no animation. Any other transition keeps its buttons there, and pressed, for longer.
-  return (out + text.slice(from)).replaceAll(".transition(.identity)", "").split("\n").filter((line) => !/^\s*(\/\/.*)?$/.test(line) && !NAMED_TIMING.test(line.trim())).join("\n");
+  return text.split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("//"));
 }
+
+/** The lines of a view that name the coordinator, without the ones that only place it. */
+const reaches = (text) => code(text).map((line) => line.replace(ROOM, "let covered = ")).filter((line) => /coordinator/i.test(line) && line !== KEYBOARD_MOVE);
 
 /** Whether a file changed from `before` to `after` in a way that can change the connection or what is sent. */
 export function matters(file, before, after) {
-  const differs = (clean, keep = () => true) => {
-    const [was, is] = [before, after].map((text) => clean(`${text}\n`).split("\n").filter(keep).map((line) => line.trim()).join("\n"));
-    return was !== is;
+  const differs = (lines) => {
+    const [was, is] = [before, after].map((text) => lines(`${text}\n`));
+    return was.length !== is.length || is.some((line, index) => line !== was[index] && line !== was[index] + AT_ONCE);
   };
   if (HARMLESS.test(file)) return false;
-  if (VIEW.test(file)) return differs((text) => still(text).replace(READ, "_"), (line) => /coordinator/i.test(line));
-  if (file === "project.yml") return differs((text) => text.replace(TEST_TARGET, ""), (line) => !HARMLESS_SETTING.test(line));
-  if (file === "DriftRemote/Model/RemoteSession.swift") return differs((text) => still(text.replace(SAYS, (says) => says.replace(WORDS, ': ""'))));
-  return !file.endsWith(".swift") || !before || !after || differs(still);
+  if (VIEW.test(file)) return differs(reaches);
+  if (file === "project.yml") return differs((text) => text.replace(TEST_TARGET, "").split("\n").filter((line) => !HARMLESS_SETTING.test(line)));
+  if (file === "DriftRemote/Model/RemoteSession.swift") return differs((text) => code(text.replace(SAYS, (says) => says.replace(WORDS, ': ""'))));
+  return !file.endsWith(".swift") || !before || !after || differs(code);
 }
 
 /** The files that make `build` need proof, when `tried` is the last commit that had it. */

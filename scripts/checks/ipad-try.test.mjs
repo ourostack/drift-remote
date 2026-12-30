@@ -56,7 +56,10 @@ const TYPE = `struct TypeBar {
 const REMOTE = `let covered = keyboardTop
 .background(TouchWatcher { coordinator.touched() })
 if coordinator.isDark { NightCover(coordinator: coordinator) }
+if coordinator.typing != nil {
 TypeBar(coordinator: coordinator)
+}
+Trackpad(coordinator: coordinator).transition(.identity)
 `;
 const PROJECT = `packages:
   OuroUIApple:
@@ -101,15 +104,12 @@ function holds(file, from, to) {
   return matters(file, LAID_OUT[file], LAID_OUT[file].replace(from, () => to));
 }
 
-test("how a screen moves, what it reads to lay itself out, and what only the tests use go by themselves", () => {
+test("making room for the keyboard, naming an animation, what Drift says and what only tests use go by themselves", () => {
   const [link, session, type, remote, project] = Object.keys(LAID_OUT);
+  assert.equal(matters(type, TYPE, TYPE.replace("  Button", "  // How it makes room.\n\n  static let motion = Animation.easeOut(duration: 0.25)\n  Button").replace(".easeOut(duration: 0.25)) {", "TypeBar.motion) {")), false);
   for (const change of [
-    [type, "  Button", "  // How it makes room.\n\n  static let motion = Animation.easeOut(duration: 0.25)\n  Button"],
-    [type, "withAnimation(.easeOut(duration: 0.25))", "withAnimation(TypeBar.motion)"],
-    [type, "coordinator.endTyping)", "coordinator.endTyping)\n    .animation(TypeBar.motion, value: coordinator.typing == nil)"],
     [remote, "= keyboardTop", "= coordinator.typing == nil ? 0 : keyboardTop"],
     [remote, "TypeBar(coordinator: coordinator)", "TypeBar(coordinator: coordinator).transition(.identity)\n.animation(TypeBar.motion, value: coordinator.typing == nil)"],
-    [remote, "let covered", 'if !coordinator.session.isConnected { words("Connect your \\(coordinator.selectedTarget.label) first.") }\nlet covered'],
     [link, "radio = .fixture", "radio = .fixture\n  listen()"],
     [link, "func start", "#if DEBUG\nimport notify\n#endif\nfunc start"],
     [session, '"Wake it up."', '"It connects when your \\(target.label) is awake."'],
@@ -123,13 +123,18 @@ test("a change to what is sent still needs a try when it comes with one that doe
     [type, "coordinator?.type($0)", "coordinator?.type($0.lowercased())"],
     [type, "{ top = value }", "{ top = value; coordinator.endTyping() }"],
     [type, "  Button", "  if coordinator.typing == nil { return }\n  Button"],
-    [type, "coordinator.endTyping)", "coordinator.endTyping).animation(TypeBar.motion, value: coordinator.type(\"a\"))"],
-    [type, "coordinator.endTyping)", "coordinator.endTyping).animation(TypeBar.motion) { $0.onAppear { send() } }"],
-    [type, "withAnimation(.easeOut(duration: 0.25))", "withAnimation(motion { send() })"],
-    [type, "  Button", "  static let motion = Animation.easeOut; let late = send()\n  Button"],
-    // Any other transition keeps a button on the screen, and pressed, after it has gone.
+    // Some of what is sent waits for an animation to end, a clock is one too, and a view that fades stays pressed.
+    [type, "duration: 0.25", "duration: 3"],
+    [type, "  view.moved", "  TimelineView(.animation(minimumInterval: 0.15)) { _ in Volume() }\n  view.moved"],
     [type, "coordinator.endTyping)", "coordinator.endTyping).transition(.opacity)"],
+    [type, "coordinator.endTyping)", "coordinator.endTyping)\n  .animation(.easeOut(duration: 2), value: top)"],
     [remote, "TypeBar(coordinator: coordinator)", "TypeBar(coordinator: coordinator).transition(.opacity)"],
+    [remote, "Trackpad(coordinator: coordinator).transition(.identity)", "Trackpad(coordinator: coordinator)"],
+    [remote, "if coordinator.typing != nil {", "if coordinator.typing == nil {"],
+    [remote, "if coordinator.typing != nil {", "if coordinator.session.isConnected {"],
+    [remote, "let covered", ".disabled(coordinator.session.isConnected)\nlet covered"],
+    [remote, "let covered", ".id(coordinator.typing == nil)\nlet covered"],
+    [remote, "let covered", ".animation(.easeOut(duration: 3), value: coordinator.typing == nil)\nlet covered"],
     [remote, "coordinator.touched()", "coordinator.typing == nil ? coordinator.touched() : ()"],
     [remote, "if coordinator.isDark {", "if !coordinator.isDark {"],
     [remote, "let covered", "coordinator.typing = nil\nlet covered"],
@@ -147,7 +152,8 @@ test("a change to what is sent still needs a try when it comes with one that doe
 
 test("the issue asks for proof, and for nobody to try the build", () => {
   const { title, body } = issueFor({ build: 18, files: ["DriftRemote/Model/KeyStroke.swift"], last: 17, sha: "abc" });
-  assert.doesNotMatch(title + body, /\bask Ari\b/);
+  assert.doesNotMatch(title, /\btry\b/i);
+  assert.match(body, /Don't end it by asking a person to try the build/);
   assert.match(body, /KeyStroke\.swift/);
 });
 
