@@ -1,6 +1,7 @@
 import OuroFeel
 import OuroFeelCore
 import XCTest
+import notify
 
 /// Ouro Feel over every screen, upright and on its side: every check Feel can make by looking at a screen (`look()`), so
 /// a check it gains later runs here once project.yml takes that version. .github/workflows/feel-phones.yml runs it on
@@ -22,6 +23,45 @@ final class FeelUITests: XCTestCase {
     func testTyping() { check("typing") { $0.descendants(matching: .any)["type.line"].firstMatch } }
     func testHelp() { check("help") { $0.descendants(matching: .any)["help.content"].firstMatch } }
     func testTheNight() { check("night") { $0.descendants(matching: .any)["night.cover"].firstMatch } }
+
+    /// Straight after launch: the first, and one that knows a device.
+    func testNothingOpensUnasked() {
+        for (screen, sign) in [("permissionPrimer", "permission.continue"), ("connected", "remote.trackpad")] {
+            let app = launch(screen)
+            XCTContext.runActivity(named: screen) { _ in
+                let feel = OuroFeel(app)
+                feel.expect(feel.nothingOpensUnasked())
+                XCTAssertTrue(app.descendants(matching: .any)[sign].firstMatch.waitForExistence(timeout: 60), "\(screen) never came up, so it was not checked")
+            }
+            app.terminate()
+        }
+    }
+
+    /// Before Bluetooth has answered, on a first launch and on one that remembers a device.
+    func testItSaysOnlyWhatItKnows() {
+        for (screen, title, then, when) in [("preparing", "setup.title", "found", "a first launch"), ("looking", "pad.title", "connected", "a remembered device")] {
+            let app = launch(screen, also: ["-drift-fixture-then", then])
+            let found = app.descendants(matching: .any)["nearby.device"].firstMatch, looking = app.descendants(matching: .any)[title].firstMatch
+            XCTAssertTrue(looking.waitForExistence(timeout: 60), "\(when) never came up, so it was not checked")
+            let feel = OuroFeel(app)
+            let known = feel.record(feel.saysOnlyWhatItKnows(when: when) {
+                notify_post("bot.ouro.drift.fixture-then")
+                // The trackpad is there before the answer too, so a connection shows by what it takes away.
+                return then == "connected" ? looking.waitForNonExistence(timeout: 30) : found.waitForExistence(timeout: 30)
+            }, name: "says only what it knows, \(when)")
+            // Whoever reads the report judges what it finds, but it has to have looked.
+            XCTAssertFalse(known.findings.contains(where: \.unchecked), known.text)
+            print("FEEL: \(when), says only what it knows: \(known.text)")
+            app.terminate()
+        }
+    }
+
+    private func launch(_ screen: String, also: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-drift-fixture", screen, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + also
+        app.launch()
+        return app
+    }
 
     /// Done, pressed while the keyboard is still coming up: the trackpad goes back from where it is.
     func testChangingYourMindAboutTyping() {
