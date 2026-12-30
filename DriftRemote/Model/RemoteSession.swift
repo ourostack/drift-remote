@@ -136,7 +136,7 @@ struct RemoteSession: Equatable {
         case .resetting: "Bluetooth is restarting. This takes a moment."
         case .readyToPair: "Waiting for your \(target.label)…"
         case .connected: "Slide to move the pointer. Tap to open. Two fingers to scroll."
-        case .looking: "Wake it up, and keep Drift open."
+        case .looking: "Keep Drift open. It connects when your \(target.label) is awake."
         case .lookingLonger: "Is it awake, with Bluetooth on?"
         case .bluetoothOff: "Turn it on in Settings or Control Center, then come back."
         case .permissionDenied: "Turn on Bluetooth for Drift in Settings, then come back."

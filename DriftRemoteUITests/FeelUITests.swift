@@ -39,9 +39,9 @@ final class FeelUITests: XCTestCase {
 
     /// Before Bluetooth has answered, on a first launch and on one that remembers a device.
     func testItSaysOnlyWhatItKnows() {
-        for (screen, then, when) in [("preparing", "found", "a first launch"), ("looking", "connected", "a remembered device")] {
+        for (screen, title, then, when) in [("preparing", "setup.title", "found", "a first launch"), ("looking", "pad.title", "connected", "a remembered device")] {
             let app = launch(screen, also: ["-drift-fixture-then", then])
-            let found = app.descendants(matching: .any)["nearby.device"].firstMatch, looking = app.descendants(matching: .any)["pad.title"].firstMatch
+            let found = app.descendants(matching: .any)["nearby.device"].firstMatch, looking = app.descendants(matching: .any)[title].firstMatch
             XCTAssertTrue(looking.waitForExistence(timeout: 60), "\(when) never came up, so it was not checked")
             let feel = OuroFeel(app)
             let known = feel.record(feel.saysOnlyWhatItKnows(when: when) {
