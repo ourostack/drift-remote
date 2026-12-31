@@ -13,9 +13,12 @@ import { pathToFileURL } from "node:url";
 const LABEL = "ipad-try";
 const APP = ["DriftRemote", "project.yml", "scripts/bootstrap.sh"];
 // Only what is listed here is let through, so a new file needs proof until someone lists it.
-const HARMLESS = /^DriftRemote\/(Resources\/(Assets\.xcassets\/|PrivacyInfo\.xcprivacy$)|Model\/(DriftIdeas|SupportDetails)\.swift$|UI\/(DriftStyle|RemoteLayout)\.swift$)/;
+const HARMLESS = /^DriftRemote\/(Resources\/(Assets\.xcassets\/|PrivacyInfo\.xcprivacy$)|Model\/SupportDetails\.swift$|UI\/(DriftStyle|RemoteLayout)\.swift$)/;
 // These reach Bluetooth only through the coordinator, so only their lines that name it count. The other views turn touches
 // and typing into what is sent, so any change to those counts.
+// "Got an idea?" knows nothing about the remote, so it counts only once it names it.
+const IDEAS_FILE = "DriftRemote/Model/DriftIdeas.swift";
+const REMOTE = /coordinator|\b(Remote|HID|Bluetooth|CB)[A-Z]\w*|\bperform\b/;
 const VIEW = /^DriftRemote\/UI\/(HelpView|RemoteView|SetupPage)\.swift$/;
 // The room the keyboard takes, and the keyboard's own move in the two places whose buttons go at once. Exact, because the
 // same read in an `if` or a `.disabled` decides what can be pressed, and the same move elsewhere can leave a button fading.
@@ -31,7 +34,7 @@ const WORDS = /: "(?:[^"\\]|\\\(target\.label\))*"$/gm;
 const NAMED = /^[ \t]*static let (\w+) = Animation(\.\w+(?:\([\w.:, ]*\))?)[ \t]*\n/gm;
 // They run on GitHub's simulators and never reach the app.
 const TEST_TARGET = /^  DriftRemote(UI)?Tests:\n(?:(?:   .*|[ \t]*)\n)*/gm;
-// "Got an idea?" in Help. It knows nothing about the remote, and only Help's lines that name the coordinator reach it.
+// "Got an idea?" in Help, which DriftIdeas.swift holds.
 const IDEAS = /^ *- package: OuroUIApple\n *product: OuroIdeas(Service)?\n/gm;
 // exactVersion is Ouro UI's: its buttons, sheets and the Duo's fold, which Ouro Feel checks before each TestFlight build.
 const HARMLESS_SETTING = /^\s*(#.*|(MARKETING_VERSION|CURRENT_PROJECT_VERSION|exactVersion): .*)?$/;
@@ -44,7 +47,7 @@ function released(text) {
 }
 
 /** The lines of Swift that do something in the app as the App Store gets it, whatever an animation is called. */
-function code(text) {
+export function code(text) {
   // Comments can't be told from words, or from code, by the line in a file with these.
   if (/"""|\/\*/.test(text)) return [text];
   text = released(text);
@@ -69,6 +72,7 @@ export function matters(file, before, after) {
     return was.length !== is.length || is.some((line, index) => line !== was[index] && line !== was[index] + AT_ONCE);
   };
   if (HARMLESS.test(file)) return false;
+  if (file === IDEAS_FILE && ![before, after].some((text) => code(`${text}\n`).some((line) => REMOTE.test(line)))) return false;
   if (VIEW.test(file)) return differs(reaches);
   if (file === "project.yml") return differs((text) => text.replace(TEST_TARGET, "").replace(IDEAS, "").split("\n").filter((line) => !HARMLESS_SETTING.test(line)));
   if (file === "DriftRemote/Model/RemoteSession.swift") return differs((text) => code(text.replace(SAYS, (says) => says.replace(WORDS, ': ""'))));

@@ -61,6 +61,7 @@ export function checkListing(listing, spec) {
     if (key === "userGeneratedContent") { if (value !== true) errors.push("ageRating.userGeneratedContent is true: Help shows other people's ideas"); continue; }
     if (value !== "NONE" && value !== false) errors.push(`ageRating.${key} is ${JSON.stringify(value)}; Drift has no such content, so it is NONE or false`);
   }
+  if (listing.ageRating && !("userGeneratedContent" in listing.ageRating)) errors.push("ageRating.userGeneratedContent is true: Help shows other people's ideas");
   const en = listing.localizations?.["en-US"];
   if (!en) return [...errors, "localizations has en-US"];
   for (const field of ["name", "description", "keywords", "supportUrl", "privacyPolicyUrl"]) if (!en[field]) errors.push(`en-US.${field} is required`);

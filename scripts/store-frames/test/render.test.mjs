@@ -140,6 +140,12 @@ test("the listing refuses prices, other platforms, partnerships, overlong copy a
   }
 });
 
+test("the listing says Drift shows other people's ideas", () => {
+  const silent = listing();
+  delete silent.ageRating.userGeneratedContent;
+  assert.match(checkListing(silent, loadSpec(SPEC)).join("\n"), /ageRating\.userGeneratedContent is true/);
+});
+
 test("only the first version goes without What's New", () => {
   const first = listing();
   first.version.versionString = "1.0";

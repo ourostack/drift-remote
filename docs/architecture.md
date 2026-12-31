@@ -40,4 +40,9 @@ Typed keys wait in order. Each goes only when the last has gone down and come up
 
 ## What leaves the device
 
-Nothing by itself. Help can make a small file for support: versions, connection states and whether Type was used. It leaves only through the share sheet.
+Two things, both from Help:
+
+- **A small file for support:** versions, connection states and whether Type was used. It leaves only through the share sheet.
+- **"Got an idea?":** the words and picture someone sends, which ideas they want, report or have seen, and a random code the phone makes the first time they do any of that. Opening the page loads the ideas from Ouro's service. Once the phone has a code, opening Help also looks for an answer. Nothing goes before then, and nothing they are still writing goes before Send.
+
+`scripts/checks/goes-online.mjs` stops a change to what "Got an idea?" sends, in Drift or in Ouro UI, until someone has read it against what Drift tells people.
