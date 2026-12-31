@@ -3,6 +3,8 @@ import OuroFeelCore
 import OuroHXTesting
 import XCTest
 
+// No feel.picturesMoveOn: Drift shows no picture that becomes another. Its drawings are symbols and a small moon.
+
 /// Drift on a real iPhone Duo simulator, folded by Xcode's Device Hub: open wide, the book held half open, shut on
 /// the cover screen, stood half open on a table, open tall, and shut sideways, with Help and the keyboard up. In
 /// every pose nothing to touch or read sits on the fold, and the remote uses the whole screen.
