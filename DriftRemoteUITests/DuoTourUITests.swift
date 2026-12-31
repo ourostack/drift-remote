@@ -165,6 +165,11 @@ final class DuoTourUITests: XCTestCase {
         openHelp()
         XCTAssertFalse(app.buttons["Close Help"].firstMatch.frame.intersects(fold.frame), "open wide: Help stays off the fold")
         try keep("03-open-wide-help")
+        app.openIdeas()
+        XCTAssertFalse(app.buttons["Close"].firstMatch.frame.intersects(fold.frame), "open wide: the ideas stay off the fold")
+        XCTAssertFalse(app.ideasPaper.frame.intersects(fold.frame), "open wide: the ideas stay off the fold")
+        try keep("03-open-wide-ideas")
+        app.closeIdeas()
         closeHelp()
 
         // The book held half open is still a book.
@@ -193,9 +198,16 @@ final class DuoTourUITests: XCTestCase {
         openHelp()
         XCTAssertTrue(app.buttons["Close Help"].firstMatch.isHittable, "closed: Help can be closed")
         try keep("07-closed-help")
+        app.openIdeas()
+        app.ideasPaper.tap()
+        app.ideasPaper.typeText("a night light")
+        try keep("07-closed-ideas")
         try hinge.set(.open)
         XCTAssertTrue(fold.waitForExistence(timeout: patience))
         XCTAssertTrue(element("help.content").waitForExistence(timeout: patience), "opened with Help up: Help should still be open")
+        XCTAssertTrue(app.ideasPaper.waitForExistence(timeout: patience), "opened with the ideas up: they should still be open")
+        XCTAssertEqual(app.ideasPaper.value as? String, "a night light", "what was being written should still be there")
+        app.closeIdeas()
         closeHelp()
 
         // Typing on the open book.

@@ -130,11 +130,12 @@ test("the listing refuses prices, other platforms, partnerships, overlong copy a
   bad.price = { customerPrice: "0.99" };
   delete bad.categories;
   bad.ageRating.violenceRealistic = "INFREQUENT_OR_MILD";
+  bad.ageRating.userGeneratedContent = false;
   const spec = loadSpec(SPEC);
   spec.sets["iphone-69"].shots[0].subline = "Controls work in the background";
   const errors = checkListing(bad, spec).join("\n");
   for (const what of ["promotionalText is 171 characters", "no spaces around commas", "a price", "a ranking", "Apple TV", "another platform", "works with everything",
-    "qualification", "whatsNew is required", "price.customerPrice is 0.0", "categories is required", "ageRating.violenceRealistic", "iphone-69/01-remote.subline names background control"]) {
+    "qualification", "whatsNew is required", "price.customerPrice is 0.0", "categories is required", "ageRating.violenceRealistic", "ageRating.userGeneratedContent is true", "iphone-69/01-remote.subline names background control"]) {
     assert.match(errors, new RegExp(what.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
 });

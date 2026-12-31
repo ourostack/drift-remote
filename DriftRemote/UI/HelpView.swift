@@ -1,5 +1,6 @@
 import CoreTransferable
 import OuroHX
+import OuroIdeas
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -16,6 +17,9 @@ struct HelpSheet: ViewModifier {
 
 struct HelpView: View {
     @ObservedObject var coordinator: RemoteCoordinator
+    /// Kept, so folding or turning a Duo doesn't close the page someone is writing on.
+    @OuroKeptState private var ideasShown = false
+    @Environment(\.scenePhase) private var scenePhase
 
     private var target: String { coordinator.selectedTarget.label }
 
@@ -30,14 +34,25 @@ struct HelpView: View {
         }
     }
 
+    private var ideas: some View {
+        IdeasRow(.drift) { ideasShown = true }
+            .font(.driftRounded(.headline))
+            .padding(.horizontal, 18)
+            .padding(.vertical, 6)
+            .background(DriftStyle.surface, in: .rect(cornerRadius: DriftStyle.buttonCorner, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: DriftStyle.buttonCorner, style: .continuous).strokeBorder(DriftStyle.edge) }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 30) {
             // Whoever opens Help before connecting is stuck on connecting.
             if coordinator.session.isConnected {
+                ideas
                 trackpad
                 connect
             } else {
                 connect
+                ideas
                 trackpad
             }
 
@@ -60,7 +75,7 @@ struct HelpView: View {
             }
 
             section("Private") {
-                words("No account, no ads, no tracking. What you type goes to the \(target) and is never kept.")
+                words("No account, no ads, no tracking. What you type goes to the \(target) and is never kept, except an idea you send us.")
                 ShareLink(item: SupportFile(details: coordinator.supportDetails()), preview: SharePreview("Drift Remote details")) {
                     Label("Send details to support", systemImage: "square.and.arrow.up")
                 }
@@ -71,6 +86,9 @@ struct HelpView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityIdentifier("help.content")
+        .task(id: scenePhase) { if scenePhase == .active, Ideas.driftMayHaveNews { await Ideas.drift.refresh() } }
+        // It has a close button of its own, because only one on a book's page is given one.
+        .ouroFoldSheet(isPresented: $ideasShown, surface: DriftStyle.night, closeLabel: nil) { IdeasSheet() }
     }
 
     private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
@@ -89,6 +107,26 @@ struct HelpView: View {
             .font(.driftRounded(.body))
             .foregroundStyle(DriftStyle.quietWords)
             .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The page behind "Got an idea?". Everything on it is Ouro UI's.
+private struct IdeasSheet: View {
+    @Environment(\.ouroFoldSheetClose) private var close
+
+    var body: some View {
+        NavigationStack {
+            IdeasBoard(.drift)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Close", systemImage: "xmark") { close() }.keyboardShortcut(.cancelAction)
+                    }
+                }
+        }
+        .fontDesign(.rounded)
+        .ouroTheme(DriftStyle.theme)
+        .presentationDetents([.large])
     }
 }
 

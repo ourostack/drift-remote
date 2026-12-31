@@ -57,6 +57,8 @@ export function checkListing(listing, spec) {
   if ("price" in listing && listing.price?.customerPrice !== "0.0") errors.push("price.customerPrice is 0.0, as Ari decided");
   if ("availability" in listing && listing.availability?.allTerritories !== true) errors.push("availability.allTerritories is true, as Ari decided");
   for (const [key, value] of Object.entries(listing.ageRating ?? {})) {
+    // "Got an idea?" in Help shows other people's ideas (#67). Apple rates that 4+ too.
+    if (key === "userGeneratedContent") { if (value !== true) errors.push("ageRating.userGeneratedContent is true: Help shows other people's ideas"); continue; }
     if (value !== "NONE" && value !== false) errors.push(`ageRating.${key} is ${JSON.stringify(value)}; Drift has no such content, so it is NONE or false`);
   }
   const en = listing.localizations?.["en-US"];

@@ -13,6 +13,9 @@ plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$2" 2>/dev/null; }
 [[ "$(plist UIUserInterfaceStyle "$info")" == "Dark" ]] || fail "Drift would flash white in a dark room"
 privacy="DriftRemote/Resources/PrivacyInfo.xcprivacy"
 [[ "$(plist NSPrivacyTracking "$privacy")" == "false" ]] || fail "The privacy manifest claims tracking"
+for kind in OtherUserContent PhotosorVideos UserID; do
+  grep -q "NSPrivacyCollectedDataType$kind<" "$privacy" || fail "The privacy manifest must say an idea sends $kind"
+done
 grep -q 'CA92.1' "$privacy" || fail "The privacy manifest must say why Drift uses UserDefaults"
 
 grep -q 'PRODUCT_BUNDLE_IDENTIFIER: app.driftremote$' project.yml
@@ -34,7 +37,7 @@ if grep -rn 'RestoreIdentifierKey' DriftRemote --include='*.swift'; then
   fail "Don't ask iOS to save Bluetooth state: Drift crashed in the background while it was handed back"
 fi
 
-# No networking, analytics or tracking in the app (AGENTS.md).
+# Only "Got an idea?" goes online, through Ouro UI (AGENTS.md).
 if grep -rnE 'URLSession|import Network|WKWebView|ATTrackingManager|FirebaseApp' DriftRemote --include='*.swift'; then
-  fail "Drift never connects to the internet"
+  fail "Only an idea someone sends may go online"
 fi

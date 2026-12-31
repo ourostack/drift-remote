@@ -22,6 +22,9 @@ final class FeelUITests: XCTestCase {
     func testLookingAgain() { check("lookingLonger") { $0.buttons["pad.steps"] } }
     func testTyping() { check("typing") { $0.descendants(matching: .any)["type.line"].firstMatch } }
     func testHelp() { check("help") { $0.descendants(matching: .any)["help.content"].firstMatch } }
+    func testTheIdeas() {
+        check("help", named: "ideas", then: { $0.openIdeas() }) { $0.descendants(matching: .any)["help.content"].firstMatch }
+    }
     func testTheNight() { check("night") { $0.descendants(matching: .any)["night.cover"].firstMatch } }
 
     /// Straight after launch: the first, and one that knows a device.
@@ -76,10 +79,12 @@ final class FeelUITests: XCTestCase {
     }
 
     /// Opens the app on one screen and looks at it upright and on its side, with a picture of each.
-    private func check(_ screen: String, sign: (XCUIApplication) -> XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    /// `then` opens what is shown over the screen a fixture starts with, and `named` is what to call it.
+    private func check(_ fixture: String, named: String? = nil, then: (XCUIApplication) -> Void = { _ in }, sign: (XCUIApplication) -> XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let screen = named ?? fixture
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments = ["-drift-fixture", screen, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-drift-fixture", fixture, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         defer { app.terminate() }
         var drawn = false
         for launch in 1...2 where !drawn {
@@ -100,6 +105,7 @@ final class FeelUITests: XCTestCase {
             return XCTFail("\(screen) stayed black on two launches, so it was not checked", file: file, line: line)
         }
         if screen == "typing" { app.putKeyboardTipAway() }
+        then(app)
         for (turned, at) in [(UIDeviceOrientation.portrait, "upright"), (.landscapeLeft, "on its side")] {
             XCUIDevice.shared.orientation = turned
             RunLoop.current.run(until: Date().addingTimeInterval(2.5))
@@ -108,7 +114,7 @@ final class FeelUITests: XCTestCase {
             shot.lifetime = .keepAlways
             add(shot)
             // Turning a large iPhone on its side once opened Help beside the remote, unasked.
-            if screen != "help" {
+            if fixture != "help" {
                 XCTAssertFalse(app.buttons["Close Help"].exists, "\(screen), \(at): Help opened by itself", file: file, line: line)
             }
             let feel = OuroFeel(app)
