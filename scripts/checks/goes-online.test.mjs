@@ -31,6 +31,12 @@ test("a kit that sends something new needs a read, and one with a new look doesn
   assert.equal(changed("Sources/OuroIdeasService/IdeasService.swift", "let a = 2\n"), true);
   assert.equal(changed("Sources/OuroIdeas/IdeasRow.swift", "Text(words)\n    .padding(4)\n    .task { await ideas.refresh() }\n"), true);
   assert.equal(changed("Sources/OuroIdeas/IdeasRow.swift", "Text(words)\n    .padding(8)\n"), false);
+
+  const writer = "Sources/OuroIdeas/IdeasWriter.swift", lines = 'ideas.photo = data.flatMap { IdeasPictures.plain($0) }\ntry? await Task.sleep(for: .milliseconds(400))\nLabel("Add a picture", systemImage: "photo")\n';
+  kit[writer] = lines;
+  assert.equal(changed(writer, lines.replace("IdeasPictures.plain($0)", "$0")), true, "a picture that keeps where it was taken");
+  assert.equal(changed(writer, lines.replace("400", "0")), true, "sooner");
+  assert.equal(changed(writer, lines.replace("Add a picture", "Add a photo")), false);
 });
 
 test("it reads the version project.yml pins", () => assert.match(pinned(readFileSync("project.yml", "utf8")), /^\d+\.\d+\.\d+$/));

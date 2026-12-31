@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Stops a change to what Drift sends, or when, until someone has read it. A merge goes to App Review by itself, and Help,
 // the privacy manifest, the listing and the privacy page all say what an idea sends (#67). Reads Drift's own code for "Got an
-// idea?" and Ouro UI's, at the version project.yml pins. Words, questions and the rest of the kit change freely.
+// idea?" and Ouro UI's, at the version project.yml pins. Words and layout change freely.
 //
 //   node scripts/checks/goes-online.mjs            fails when it isn't what distribution/goes-online.json holds
 //   node scripts/checks/goes-online.mjs approve    after reading it: writes that file
@@ -25,10 +25,16 @@ export function drifts(files) {
     .filter((line) => path.endsWith("/DriftIdeas.swift") || /Ideas|\.drift\b/.test(line)).map((line) => `${path}: ${line}`));
 }
 
-/** The kit's: all that talks to the service, and each line of the screens that calls the store or runs unasked. */
+const LAYOUT = new RegExp(`^\\.(${["padding", "font", "frame", "foregroundStyle", "background", "overlay", "opacity", "lineLimit", "multilineTextAlignment", "fixedSize",
+  "minimumScaleFactor", "clipShape", "contentShape", "cornerRadius", "shadow", "tint", "textCase", "layoutPriority", "listRowInsets", "listRowSeparator", "listRowBackground",
+  "scrollContentBackground", "transition", "animation", "ignoresSafeArea", "accessibilityLabel", "accessibilityHint", "accessibilityHidden", "accessibilityIdentifier", "accessibilityAddTraits"].join("|")})\\(|^(Spacer|Divider)\\(`);
+
+/** The kit's: all that talks to the service, and the screens without their words and layout. A line nobody has listed as
+ * layout counts, so a new way to send something can't slip by. */
 export function kits(files) {
   return Object.keys(files).sort().flatMap((path) => code(`${files[path]}\n`)
-    .filter((line) => path.includes("OuroIdeasService/") || /\bstore\b|refresh|\.task\b|onAppear|onChange|phoneID|URL/.test(line)).map((line) => `${path}: ${line}`));
+    .map((line) => path.includes("OuroIdeasService/") ? line : unworded(line).trim())
+    .filter((line) => path.includes("OuroIdeasService/") || !(LAYOUT.test(line) && !/[{}]/.test(line))).map((line) => `${path}: ${line}`));
 }
 
 export function pinned(project) {
