@@ -15,6 +15,8 @@ test("sending more, or sooner, needs a read", () => {
   assert.equal(same(IDEAS, "        store.find = nil\n", ""), false);
   assert.equal(same(IDEAS, 'board = "drift"', 'board = "other"'), false);
   assert.equal(same(HELP, ", Ideas.driftMayHaveNews", ""), false);
+  assert.equal(same(HELP, "ideasShown = false", "ideasShown = true"), false, "the page open from the start");
+  assert.equal(same(HELP, "        .task(id: scenePhase)", "        .onAppear { ideasShown = true }\n        .task(id: scenePhase)"), false, "the page opening itself");
   assert.equal(same("DriftRemote/App.swift", "{}", "{\ninit() { Task { await Ideas.drift.refresh() } }\n}"), false);
 });
 

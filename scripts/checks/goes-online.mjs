@@ -22,7 +22,7 @@ const unworded = (line) => /board|service|http|readBy/i.test(line) ? line : line
 /** Drift's lines that decide it: all of DriftIdeas.swift, and each line elsewhere that names the board. files: {path: text}. */
 export function drifts(files) {
   return Object.keys(files).sort().flatMap((path) => code(`${files[path]}\n`).map(unworded)
-    .filter((line) => path.endsWith("/DriftIdeas.swift") || /Ideas|\.drift\b/.test(line)).map((line) => `${path}: ${line}`));
+    .filter((line) => path.endsWith("/DriftIdeas.swift") || /ideas|\.drift\b/i.test(line)).map((line) => `${path}: ${line}`));
 }
 
 const LAYOUT = new RegExp(`^\\.(${["padding", "font", "frame", "foregroundStyle", "background", "overlay", "opacity", "lineLimit", "multilineTextAlignment", "fixedSize",

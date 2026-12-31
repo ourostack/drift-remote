@@ -64,7 +64,7 @@ What was decided and set in App Store Connect:
 - Age rating 4+: every questionnaire item is answered "none" or "no", except that Drift has user-generated content since "Got an idea?" (#67), which Apple also rates 4+.
 - Categories: Utilities, then Entertainment.
 - Content rights: no third-party content.
-- App Privacy: Data Not Collected up to 1.2.3. With "Got an idea?", other user content, photos and a user ID, none linked to a person or used for tracking, matching `PrivacyInfo.xcprivacy` and the privacy policy.
+- App Privacy: Data Not Collected up to 1.2.3. With "Got an idea?", other user content, photos, a user ID and product interaction (which ideas someone wants, reported or has seen). All are linked to a person, because the idea board keeps them under a code the phone makes. None is used for tracking. It matches `PrivacyInfo.xcprivacy` and the privacy policy.
 - Version 1.0 ships build 4, archived from `main` at `3c33b77` so it carries the iPad layout the screenshots show. Build 3 predates that layout.
 
 The listing copy and these decisions live in `distribution/app-store/listing.json`; `scripts/store-frames/check-listing.mjs` keeps them as decided.

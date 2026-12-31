@@ -13,9 +13,12 @@ plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$2" 2>/dev/null; }
 [[ "$(plist UIUserInterfaceStyle "$info")" == "Dark" ]] || fail "Drift would flash white in a dark room"
 privacy="DriftRemote/Resources/PrivacyInfo.xcprivacy"
 [[ "$(plist NSPrivacyTracking "$privacy")" == "false" ]] || fail "The privacy manifest claims tracking"
-for kind in OtherUserContent PhotosorVideos UserID; do
-  grep -q "NSPrivacyCollectedDataType$kind<" "$privacy" || fail "The privacy manifest must say an idea sends $kind"
+# The idea board keeps all of it under a code the phone makes, so all of it is linked.
+for kind in OtherUserContent PhotosorVideos UserID ProductInteraction; do
+  grep -A2 "NSPrivacyCollectedDataType$kind<" "$privacy" | grep -q "<true/>" || fail "The privacy manifest must say the idea board keeps $kind, linked to a person"
 done
+jq -e '[.. | objects | select(has("collectsData")) | .collectsData] == [true]' distribution/apple-distribution.json >/dev/null || fail "distribution/apple-distribution.json must say Drift collects data: ideas"
+grep -q 'is never kept, except an idea you send us\.' DriftRemote/UI/HelpView.swift || fail "Help must say an idea is kept"
 grep -q 'CA92.1' "$privacy" || fail "The privacy manifest must say why Drift uses UserDefaults"
 
 grep -q 'PRODUCT_BUNDLE_IDENTIFIER: app.driftremote$' project.yml
@@ -38,6 +41,6 @@ if grep -rn 'RestoreIdentifierKey' DriftRemote --include='*.swift'; then
 fi
 
 # Only "Got an idea?" goes online, through Ouro UI (AGENTS.md).
-if grep -rnE 'URLSession|import Network|WKWebView|ATTrackingManager|FirebaseApp' DriftRemote --include='*.swift'; then
+if grep -rnE 'https?://|URLSession|AsyncImage|import Network|WKWebView|ATTrackingManager|FirebaseApp' DriftRemote --include='*.swift'; then
   fail "Only an idea someone sends may go online"
 fi

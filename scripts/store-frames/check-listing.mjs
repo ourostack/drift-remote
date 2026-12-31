@@ -31,6 +31,7 @@ export const BANNED = [
   [/\bqualified\b|\bqualification\b|\bcertified\b|\bbluetooth sig\b/i, "a Bluetooth qualification claim"],
   [/\b(every|any|all) (tv|device|app)s?\b|\buniversal\b/i, "a promise that it works with everything"],
   [/command-h/i, "Command-H"],
+  [/\bnever (connects?|goes? online|sends?)\b|\boffline\b|\bno internet\b|\bcollects? nothing\b/i, "a promise that Drift never goes online: \"Got an idea?\" does"],
   [/background (remote|control)|controls? works? in the background/i, "background control"],
   [/apple account/i, "an Apple Account claim"],
   [/(home|drag|scroll).*(worked on hardware|physically passed|confirmed working)/i, "a hardware pass claim"],
