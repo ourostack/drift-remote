@@ -141,12 +141,16 @@ test("the listing refuses prices, other platforms, partnerships, overlong copy a
 });
 
 test("nothing people read before installing says Drift stays offline", () => {
-  for (const line of ["Drift never connects to the internet.", "It works offline.", "Drift collects nothing."]) {
+  for (const line of ["Drift never connects to the internet.", "It works offline.", "Drift collects nothing.", "Drift doesn't connect to the internet.", "It works without the internet.", "There is no network service.", "Data not collected."]) {
     const said = listing(), spec = loadSpec(SPEC);
     said.localizations["en-US"].description += `\n${line}`;
     spec.sets["iphone-69"].shots[2].subline = line;
-    assert.equal(checkListing(said, spec).filter((error) => /never goes online/.test(error)).length, 2, line);
+    said.review.notes += ` ${line}`;
+    assert.equal(checkListing(said, spec).filter((error) => /never goes online/.test(error)).length, 3, line);
   }
+  const untold = listing();
+  untold.review.notes = untold.review.notes.replace(/got an idea\?/gi, "a page");
+  assert.match(checkListing(untold, loadSpec(SPEC)).join("\n"), /must tell App Review/);
 });
 
 test("the listing says Drift shows other people's ideas", () => {
