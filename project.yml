@@ -17,7 +17,8 @@ settings:
     CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED: true
 packages:
   # Ouro HX reads the iPhone Duo's fold and hinge (OuroFoldReader, OuroFoldPosture); OuroHXTesting folds the Duo
-  # simulator for the Duo tour. Ari's own kit, used for the fold only: no networking, analytics or accounts.
+  # simulator for the Duo tour. OuroIdeas and OuroIdeasService are "Got an idea?" in Help, the only part of Drift that goes
+  # online (#67). Ari's own kit: no analytics or accounts.
   OuroUIApple:
     url: https://github.com/ourostack/ouro-ui-apple
     # Exact, so TestFlight gets the version Ouro Feel ran with: nothing here records which one `from:` picked.
@@ -29,6 +30,10 @@ targets:
     dependencies:
       - package: OuroUIApple
         product: OuroHX
+      - package: OuroUIApple
+        product: OuroIdeas
+      - package: OuroUIApple
+        product: OuroIdeasService
     sources:
       - path: DriftRemote
         excludes:

@@ -130,13 +130,33 @@ test("the listing refuses prices, other platforms, partnerships, overlong copy a
   bad.price = { customerPrice: "0.99" };
   delete bad.categories;
   bad.ageRating.violenceRealistic = "INFREQUENT_OR_MILD";
+  bad.ageRating.userGeneratedContent = false;
   const spec = loadSpec(SPEC);
   spec.sets["iphone-69"].shots[0].subline = "Controls work in the background";
   const errors = checkListing(bad, spec).join("\n");
   for (const what of ["promotionalText is 171 characters", "no spaces around commas", "a price", "a ranking", "Apple TV", "another platform", "works with everything",
-    "qualification", "whatsNew is required", "price.customerPrice is 0.0", "categories is required", "ageRating.violenceRealistic", "iphone-69/01-remote.subline names background control"]) {
+    "qualification", "whatsNew is required", "price.customerPrice is 0.0", "categories is required", "ageRating.violenceRealistic", "ageRating.userGeneratedContent is true", "iphone-69/01-remote.subline names background control"]) {
     assert.match(errors, new RegExp(what.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
+});
+
+test("nothing people read before installing says Drift stays offline", () => {
+  for (const line of ["Drift never connects to the internet.", "It works offline.", "Drift collects nothing.", "Drift doesn't connect to the internet.", "It works without the internet.", "There is no network service.", "Data not collected."]) {
+    const said = listing(), spec = loadSpec(SPEC);
+    said.localizations["en-US"].description += `\n${line}`;
+    spec.sets["iphone-69"].shots[2].subline = line;
+    said.review.notes += ` ${line}`;
+    assert.equal(checkListing(said, spec).filter((error) => /never goes online/.test(error)).length, 3, line);
+  }
+  const untold = listing();
+  untold.review.notes = untold.review.notes.replace(/got an idea\?/gi, "a page");
+  assert.match(checkListing(untold, loadSpec(SPEC)).join("\n"), /must tell App Review/);
+});
+
+test("the listing says Drift shows other people's ideas", () => {
+  const silent = listing();
+  delete silent.ageRating.userGeneratedContent;
+  assert.match(checkListing(silent, loadSpec(SPEC)).join("\n"), /ageRating\.userGeneratedContent is true/);
 });
 
 test("only the first version goes without What's New", () => {

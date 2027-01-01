@@ -31,6 +31,7 @@ export const BANNED = [
   [/\bqualified\b|\bqualification\b|\bcertified\b|\bbluetooth sig\b/i, "a Bluetooth qualification claim"],
   [/\b(every|any|all) (tv|device|app)s?\b|\buniversal\b/i, "a promise that it works with everything"],
   [/command-h/i, "Command-H"],
+  [/\b(never|doesn['’]t|does not|won['’]t|can['’]t) (connects?|go(es)? online|sends?|collects?|uses? the (internet|network))\b|\boffline\b|\b(no|without( the| an)?) (internet|network)\b|\bcollects? nothing\b|\bdata not collected\b/i, "a promise that Drift never goes online: \"Got an idea?\" does"],
   [/background (remote|control)|controls? works? in the background/i, "background control"],
   [/apple account/i, "an Apple Account claim"],
   [/(home|drag|scroll).*(worked on hardware|physically passed|confirmed working)/i, "a hardware pass claim"],
@@ -57,8 +58,11 @@ export function checkListing(listing, spec) {
   if ("price" in listing && listing.price?.customerPrice !== "0.0") errors.push("price.customerPrice is 0.0, as Ari decided");
   if ("availability" in listing && listing.availability?.allTerritories !== true) errors.push("availability.allTerritories is true, as Ari decided");
   for (const [key, value] of Object.entries(listing.ageRating ?? {})) {
+    // "Got an idea?" in Help shows other people's ideas (#67). Apple rates that 4+ too.
+    if (key === "userGeneratedContent") { if (value !== true) errors.push("ageRating.userGeneratedContent is true: Help shows other people's ideas"); continue; }
     if (value !== "NONE" && value !== false) errors.push(`ageRating.${key} is ${JSON.stringify(value)}; Drift has no such content, so it is NONE or false`);
   }
+  if (listing.ageRating && !("userGeneratedContent" in listing.ageRating)) errors.push("ageRating.userGeneratedContent is true: Help shows other people's ideas");
   const en = listing.localizations?.["en-US"];
   if (!en) return [...errors, "localizations has en-US"];
   for (const field of ["name", "description", "keywords", "supportUrl", "privacyPolicyUrl"]) if (!en[field]) errors.push(`en-US.${field} is required`);
@@ -76,6 +80,7 @@ export function checkListing(listing, spec) {
   for (const [where, text] of copyOf(listing, spec)) {
     for (const [pattern, what] of BANNED) if (pattern.test(text)) errors.push(`${where} names ${what}: ${JSON.stringify(text.match(pattern)[0])}`);
   }
+  if (!/got an idea\?[^\n]*(internet|online|server)/i.test(listing.review?.notes ?? "")) errors.push('review.notes must tell App Review that "Got an idea?" goes online');
   for (const [name, set] of Object.entries(spec.sets ?? {})) {
     const sizes = listing.screenshots?.[name]?.sizes ?? [];
     if (!sizes.some(([w, h]) => w === set.size[0] && h === set.size[1])) errors.push(`${name} frames are ${set.size.join("x")}, not a size listing.json allows`);

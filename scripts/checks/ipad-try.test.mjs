@@ -114,7 +114,12 @@ test("making room for the keyboard, naming an animation, what Drift says and wha
     [link, "func start", "#if DEBUG\nimport notify\n#endif\nfunc start"],
     [session, '"Wake it up."', '"It connects when your \\(target.label) is awake."'],
     [project, "      - product: OuroFeel", "      # Films a movement.\n      - product: OuroFeel\n      - product: OuroFeelRecorderInjectable"],
+    [project, "      - product: OuroHX\n", "      - product: OuroHX\n      - package: OuroUIApple\n        product: OuroIdeas\n      - package: OuroUIApple\n        product: OuroIdeasService\n"],
   ]) assert.equal(holds(...change), false, change[2]);
+  const ideas = 'extension Ideas {\n  static let words = ["what does your iPad do?"]\n}\n';
+  assert.equal(matters("DriftRemote/Model/DriftIdeas.swift", "", ideas), false);
+  assert.equal(matters("DriftRemote/Model/DriftIdeas.swift", ideas, ideas.replace("do?", "miss?")), false);
+  assert.equal(matters("DriftRemote/Model/DriftIdeas.swift", ideas, `${ideas}extension RemoteCoordinator { func home() { perform(.key(.home)) } }\n`), true);
 });
 
 test("a change to what is sent still needs a try when it comes with one that doesn't", () => {
@@ -148,6 +153,7 @@ test("a change to what is sent still needs a try when it comes with one that doe
     [session, '"Wake it up."', '"\\(send())"'],
     [session, '"consumer"', '"keyboard"'],
     [project, "      - product: OuroHX", "      - product: OuroHX\n      - product: OuroReins"],
+    [project, "      - product: OuroHX\n", "      - product: OuroHX\n      - package: OuroUIApple\n        product: OuroIdeasEverywhere\n"],
     [project, "archive: Release", "archive: Debug"],
   ]) assert.equal(holds(...change), true, change[2]);
 });

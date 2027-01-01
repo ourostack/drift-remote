@@ -2,7 +2,7 @@
 
 The iPad is on the hotel TV and you're in bed. Drift turns the iPhone in your hand into its remote: a trackpad, Back, Type, Home, Volume and Play/Pause. The iPad needs no app, because to it Drift is a Bluetooth mouse and keyboard. An iPad can be the remote too, and Drift can steer an iPhone.
 
-There is no account, no network, no analytics and no tracking. Drift works while it is on screen.
+There is no account, no analytics and no tracking. Only "Got an idea?" in Help goes online, once someone opens it. Drift works while it is on screen.
 
 Simulators can't send Bluetooth, so a green test says a key is right on this side, never that it did something on another device. [docs/testing.md](docs/testing.md) lists what only two real devices can show and what has been tried. Being on the App Store is not a claim of Bluetooth qualification: HOGP 1.2 asks for a PnP ID that Drift doesn't have, and [docs/distribution-feasibility.md](docs/distribution-feasibility.md) records that and Ari's decision to release.
 

@@ -72,7 +72,7 @@
         "screenshots": [],
         "privacy": {
           "policyUrl": "https://mendelow.me/drift/privacy/",
-          "collectsData": false
+          "collectsData": true
         },
         "exportCompliance": {
           "usesEncryption": false,

@@ -140,6 +140,36 @@ final class RemoteUITests: XCTestCase {
         XCTAssertTrue(element(app, "remote.trackpad").waitForExistence(timeout: patience))
     }
 
+    func testAnIdeaIsSentFromHelp() {
+        let app = launch("connected")
+        app.buttons["remote.more"].tap()
+        app.buttons["Help"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Got an idea?'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: patience))
+        row.tap()
+        let paper = app.ideasPaper
+        XCTAssertTrue(paper.waitForExistence(timeout: patience), "there's nothing to write on")
+        paper.tap()
+        paper.typeText("a night light")
+        let send = app.buttons["Send"].firstMatch
+        for _ in 0..<5 where !send.isHittable { app.swipeUp() }
+        send.tap()
+        XCTAssertTrue(app.staticTexts["Yours"].waitForExistence(timeout: patience), "it isn't under Yours")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(paper.waitForNonExistence(timeout: patience))
+        XCTAssertTrue(element(app, "help.content").exists, "closing the ideas should go back to Help")
+    }
+
+    /// Whoever opens Help before connecting is stuck on that, so it comes first, and the idea right after.
+    func testHelpBeforeConnectingStartsWithConnecting() {
+        let app = launch("readyToPair")
+        app.buttons["setup.help"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Got an idea?'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: patience))
+        XCTAssertLessThan(app.staticTexts["Connect"].firstMatch.frame.minY, row.frame.minY)
+        XCTAssertLessThan(row.frame.minY, app.staticTexts["On the trackpad"].firstMatch.frame.minY)
+    }
+
     func testTheFirstTouchInTheNightOnlyWakesThePhone() {
         let app = launch("night")
         let cover = element(app, "night.cover")
